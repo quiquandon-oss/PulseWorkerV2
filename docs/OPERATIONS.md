@@ -335,3 +335,17 @@ Worker, which is why the internal budget is enforced.
 | V2 persistence | `written` per hourly run and the newest V2 decision served |
 | D1 queries | cumulative queries after each step and the total against 50 per invocation |
 | D1 rows | the day's recorded rows read / written against the collector stop |
+
+## 12. Ops health route for the Settings control panel (OD-20)
+- **Route:** `GET /api/ops/health` (`observability/ops-health.js`). Read-only. Edge-cached 5 min.
+- **Reads:** 18 isolated reads, each one the latest row by rowid or a window of at most 60 rows. Plus the cached
+  `/prediction-freshness` result and the memoised Chronos ledger. Never writes.
+- **Output:**
+  - every Worker-side function with LIVE / DELAYED / DOWN / DISABLED / UNKNOWN from evidence (rules in `opsClassify`);
+  - D1 usage: rows against the collector stop, queries per hourly run against 50;
+  - GLM ledger: actual, reserved-not-reconciled and committed against the budget;
+  - Worker analytics.
+- **Worker requests and CPU:** shown only when the owner sets the Worker secrets `CF_ANALYTICS_TOKEN` (Account
+  Analytics: Read) and `CF_ACCOUNT_ID`. Until then they show NOT AVAILABLE. The token never reaches the browser.
+- **GitHub workflow status and usage:** read by the browser from the public GitHub API (no token). Billable minutes and
+  the plan allowance are not readable that way and are shown as NOT AVAILABLE.

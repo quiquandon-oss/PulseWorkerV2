@@ -13,6 +13,7 @@ import { handleComparisonRoutes } from './comparison/v1-v2.js';
 import { handleSv2ForecastRoute } from './comparison/sv2-forecast.js';
 import { glmDailySignalRun, glmTickAdjust, handleGlmRoutes, glmTickProbe, glmStagingProbesEnabled, glmForecastTrigger, glmRecordCoveredByDaily } from './glm/runner.js';
 import { fetchChronosLedger } from './glm/adapters.js';
+import { getOpsHealth } from './observability/ops-health.js';
 import { sv2fModelSource, sv2fForecastSource, sv2fGlm, sv2ForecastResearch, SV2F_EVAL_WINDOW_MS, SV2F_VERSION } from './sentiment-v2/forecast-family.js';
 // ---- BTC k-NN historical analog model ----
 // Feature vector: the 4 headline gauges already computed and logged by the
@@ -11082,6 +11083,26 @@ const pulseWorkerHandlers = {
     }
 
     // knn-core-v2 shadow vs served knn-core-v1 (OD-18). Read-only, bounded (<= 200 rows), cached 5 min.
+    // Operational health and usage for the Settings control panel (OD-20). Read-only, bounded reads, cached 5 min; never
+    // writes. Freshness comes from the cached /prediction-freshness result and Chronos from the memoised ledger read.
+    if (url.pathname === '/api/ops/health' && request.method === 'GET') {
+      try {
+        const edge = typeof caches !== 'undefined' && caches.default ? caches.default : null;
+        const cacheKey = new Request(`${url.origin}/api/ops/health`, { method: 'GET' });
+        if (edge) { const hit = await edge.match(cacheKey); if (hit) return new Response(hit.body, { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300', 'X-Ops-Cache': 'edge' } }); }
+        const now = Date.now();
+        const [fr, chron] = await Promise.all([
+          getPredictionFreshnessCached(env, now).then((x) => x.result).catch(() => null),
+          fetchChronosLedger(fetch).catch((e) => ({ error: String(e) })),
+        ]);
+        const body = JSON.stringify(await getOpsHealth(env, { now, freshness: fr, chronos: chron, glmBudget: glmDeps(env).budget, readStop: sv2CollectorD1Stops(env).reads, queryCeiling: SV2_D1_QUERIES_PER_INVOCATION }));
+        if (edge) { try { await edge.put(cacheKey, new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' } })); } catch (_e) { /* best effort */ } }
+        return new Response(body, { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300', 'X-Ops-Cache': 'miss' } });
+      } catch (err) {
+        return new Response(JSON.stringify({ ok: false, error: String(err).slice(0, 200) }), { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+      }
+    }
+
     if (url.pathname === '/api/knn-v2-shadow' && request.method === 'GET') {
       const limit = Math.max(1, Math.min(200, parseInt(url.searchParams.get('limit') || '100', 10) || 100));
       try {

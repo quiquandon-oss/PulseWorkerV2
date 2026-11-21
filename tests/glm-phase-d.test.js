@@ -626,17 +626,52 @@ describe('forecast-triggered GLM: independent triggers, idempotent, honest, budg
     expect(later.ran).toBe(true);
   });
 
-  it('due rule: interrupted runs do not count; one more chance after the daily reset only after a single budget skip', async () => {
+  it('due rule: interrupted runs do not count; the hourly trigger never retries a budget skip', async () => {
     const { glmDueForecasts } = await import('../glm/runner.js');
-    const c = [{ ref: 'tfm:1', forecast_ts: 1000 }];
     const now = Date.UTC(2026, 10, 22, 2), cutoff = Math.floor(now / H) * H, yday = Date.UTC(2026, 10, 21, 23);
+    const c = [{ source: 'timesfm', ref: 'tfm:1', forecast_ts: yday - 2 * H }];
     const m = (status, ts, started_ts = ts) => ({ reason: 'trigger:tfm:1; x', status, ts, started_ts });
     expect(glmDueForecasts(c, [], cutoff, now)).toHaveLength(1);
     expect(glmDueForecasts(c, [m('ok', yday)], cutoff, now)).toHaveLength(0);
     expect(glmDueForecasts(c, [m('started', yday, yday)], cutoff, now)).toHaveLength(1);           // cut short, > 1 h old
-    expect(glmDueForecasts(c, [m('skipped_budget', yday)], cutoff, now)).toHaveLength(1);          // re-offered after reset
-    expect(glmDueForecasts(c, [m('skipped_budget', cutoff)], cutoff, now)).toHaveLength(0);        // same day: no
-    expect(glmDueForecasts(c, [m('skipped_budget', yday - 5 * H), m('skipped_budget', yday)], cutoff, now)).toHaveLength(0);  // once only
+    expect(glmDueForecasts(c, [m('skipped_budget', yday)], cutoff, now)).toHaveLength(0);          // hourly: no retry, ever
+    expect(glmDueForecasts(c, [m('skipped_budget', yday)], cutoff, now, { allowRetry: true })).toHaveLength(1);   // daily run: one retry
+    expect(glmDueForecasts(c, [m('skipped_budget', cutoff)], cutoff, now, { allowRetry: true })).toHaveLength(0);         // same day: no
+    expect(glmDueForecasts(c, [m('skipped_budget', yday - H), m('skipped_budget', yday)], cutoff, now, { allowRetry: true })).toHaveLength(0);  // once only
+    expect(glmDueForecasts(c, [m('skipped_budget', yday), m('duplicate_package', cutoff)], cutoff, now, { allowRetry: true })).toHaveLength(0);     // retried already
+  });
+
+  it('budget retry only for the newest forecast of each provider and at most 24 h old (no backlog replay)', async () => {
+    const { glmDueForecasts, glmRetryEligible, GLM_RETRY_MAX_AGE_MS } = await import('../glm/runner.js');
+    expect(GLM_RETRY_MAX_AGE_MS).toBe(24 * H);
+    // Replay of 2026-11-21: three budget skips (Chronos 11-20 15:01, Chronos 11-21 15:01, TimesFM 162 11-21 15:31).
+    const c20 = { source: 'chronos', ref: 'chr:20', forecast_ts: Date.UTC(2026, 10, 20, 15, 1) };
+    const c21 = { source: 'chronos', ref: 'chr:21', forecast_ts: Date.UTC(2026, 10, 21, 15, 1) };
+    const t162 = { source: 'timesfm', ref: 'tfm:162', forecast_ts: Date.UTC(2026, 10, 21, 15, 31) };
+    const cands = [c20, c21, t162];
+    const skip = (ref, ts) => ({ reason: `trigger:${ref}; x`, status: 'skipped_budget', ts, started_ts: ts });
+    const marks = [skip('chr:20', Date.UTC(2026, 10, 20, 16)), skip('chr:21', Date.UTC(2026, 10, 21, 16)), skip('tfm:162', Date.UTC(2026, 10, 21, 16))];
+    // After midnight, in the hourly chain: nothing at all (no 01:00 call that would starve the 07:00 run).
+    for (const h of [1, 2, 4, 5]) { const cut = Date.UTC(2026, 10, 22, h); expect(glmDueForecasts(cands, marks, cut, cut + 60e3)).toEqual([]); }
+    // 07:00 daily run: only the newest per provider, within 24 h -> chr:21 and tfm:162; chr:20 is superseded and 40 h old.
+    const daily = Date.UTC(2026, 10, 22, 7);
+    expect(glmDueForecasts(cands, marks, daily, daily + 60e3, { allowRetry: true }).map((x) => x.ref)).toEqual(['chr:21', 'tfm:162']);
+    expect(glmRetryEligible(c20, cands, daily)).toBe(false);
+    // A day later the survivors are too old: no retry even if their single skip were still the only record.
+    const later = Date.UTC(2026, 10, 23, 7);
+    expect(glmDueForecasts([c21, t162], marks, later, later + 60e3, { allowRetry: true })).toEqual([]);
+  });
+
+  it('the hourly trigger does nothing in the 07:00 hour (the daily run owns it): no query, no marker, no model call', async () => {
+    const { glmForecastTrigger, GLM_DAILY_HOUR_UTC } = await import('../glm/runner.js');
+    expect(GLM_DAILY_HOUR_UTC).toBe(7);
+    const db = { prepare: vi.fn(() => { throw new Error('no query expected'); }) };
+    const ai = { run: vi.fn() };
+    const env = { DB: db, AI: ai, GLM_SIGNAL_ENABLED: '1', GLM_INFERENCE_ENABLED: '1' };
+    const r = await glmForecastTrigger(env, {}, { now: Date.UTC(2026, 10, 22, 7, 0, 30) });
+    expect(r).toMatchObject({ ran: false, status: 'daily_window' });
+    expect(db.prepare).not.toHaveBeenCalled();
+    expect(ai.run).not.toHaveBeenCalled();
   });
 
   it('nothing due -> exactly one D1 query (2026-11-21: the hourly chain shares 50 queries with detection and V2)', async () => {
@@ -695,5 +730,23 @@ describe('hourly chain record (OPERATIONS.md §2-3): per-step D1 counts and the 
     expect(W).toMatch(/UPDATE event_runs SET summary_json = json_set\(COALESCE\(summary_json, '\{\}'\), '\$\.chain', json\(\?\)\) WHERE run_id = \?/);
     expect(W).toMatch(/url\.pathname === '\/api\/sentiment-v2\/chain' && request\.method === 'GET'/);
     expect(W).toMatch(/Math\.min\(48, parseInt\(url\.searchParams\.get\('limit'\)/);
+  });
+  it('a skipped collector step persists its reason, the guard that stopped it and the usage it compared', async () => {
+    const { readFileSync } = await import('node:fs');
+    const W = readFileSync(new URL('../worker.js', import.meta.url), 'utf8');
+    const line = W.slice(W.indexOf('chain.steps.collector = {'), W.indexOf('chain.steps.collector = {') + 600);
+    expect(line).toMatch(/r\.skipped \? \{ reason: String\(r\.reason \|\| 'unspecified'\)/);
+    expect(line).toMatch(/auto_stop: r\.auto_stop \|\| null/);
+    expect(line).toMatch(/d1_today: r\.d1_today \|\| null/);
+    expect(line).toMatch(/stops: r\.stops \?/);
+    // every skip path of the guard and of the collector returns a reason (so 'unspecified' never appears in practice)
+    const guard = W.slice(W.indexOf('async function sv2CollectGuarded'), W.indexOf('async function recordD1UsageDaily'));
+    for (const m of guard.matchAll(/return \{[^}]*skipped: true[^}]*\}/g)) expect(m[0]).toMatch(/reason/);
+    expect(guard).toMatch(/auto_stop: 'd1_daily_budget', reason, d1_today: \{ rows_read: r, rows_written: w \}, stops/);
+  });
+  it('the GLM step persists the trigger outcome reason and run id', async () => {
+    const { readFileSync } = await import('node:fs');
+    const W = readFileSync(new URL('../worker.js', import.meta.url), 'utf8');
+    expect(W).toMatch(/chain\.steps\.glm = \{ status: r \? r\.status : null, ran: !!\(r && r\.ran\), q: sv2Q\.n, \.\.\.\(r && r\.reason \? \{ reason:/);
   });
 });

@@ -227,3 +227,111 @@ Until then all budgets stay as they are.
   `v2_deferred`, `v2_no_decision` or `current`. It raises a finding when none is current, and falls back to the newest
   decision's age while the route is not deployed.
 - **Tests:** they include a replay of the 2026-11-21 gap.
+
+## 11. Orchestration validation (owner review 2026-11-21, evening)
+
+The new hourly order is not considered validated until the evidence in §11.6 has been collected on 2026-11-22.
+
+### 11.1 Collector skip reason (implemented)
+- **Recorded fields:** `chain.steps.collector` now records `reason`, `auto_stop` (`d1_daily_budget`, `usage_stale`,
+  `usage_unreadable`, `usage_recording_off`, or none for a query-headroom skip), `d1_today` (the rows read/written the
+  guard compared) and `stops` (the thresholds).
+- **Coverage:** every skip path of `sv2CollectGuarded` and `sv2CollectEvidence` returns a reason (tested).
+- **19:00 skip on 2026-11-21: very likely, not proven.**
+  - Evidence: the step used one D1 query, which is exactly the usage read of the guard, and returned `ok: true`.
+    That leaves only the daily-budget stop, since the stale and unreadable stops return `ok: false`. The query-headroom
+    skips were impossible with 11 queries left.
+  - The day's recorded usage reached 3.69M rows read against the 2.5M stop (50 % of the free 5M).
+  - Daily totals cannot show the exact figure at 19:00. Routes last used before 19:00 already account for about 1.9M,
+    plus about 0.5M from the hourly cron by then.
+  - From the next deploy on, the reason is recorded, not inferred.
+- **Where the reads come from:**
+  - On 2026-11-21, 3.1M of the 3.7M rows read came from HTTP routes, not the crons:
+    - `/chart-data`: 0.92M, 217 calls;
+    - `/api/comparison/v1-v2` plus `/summary`: 1.22M, 427 calls;
+    - the calibration routes: about 0.6M.
+  - The navigation browser smoke (`stage2-smoke`, mandatory in CI by §8) loads these live routes on every run. It ran
+    many times on 2026-11-21, in CI and locally. Each page visit also reads them.
+  - Owner decision needed: run `stage2-smoke` against fixtures in CI, keeping a live run manual, or accept that a busy
+    test day can stop the collector.
+
+### 11.2 GLM budget retry (implemented, stricter than decision 4 as first built)
+- **One retry only.** A forecast skipped for budget gets a single further chance, and only when all of these hold:
+  - it is offered by the **07:00 daily run** (`glmRecordCoveredByDaily`, `allowRetry`). It is never offered by the
+    hourly trigger.
+  - the budget skip happened on an earlier UTC day, and is the forecast's only record.
+  - it is still the **newest forecast of its provider**. A newer TimesFM or Chronos forecast supersedes it.
+  - it is at most **24 h old** at the cutoff (`GLM_RETRY_MAX_AGE_MS`).
+- **No extra model call.** The daily run's package already contains every forecast issued before 07:00, so the retry
+  is recorded as `covered by daily run <id>`. The hourly chain therefore cannot spend the day's budget at 01:00 and
+  starve the 07:00 run.
+- **Replay of 2026-11-21:**
+  - The three budget skips were Chronos 11-20 15:01, Chronos 11-21 15:01 and TimesFM 162.
+  - In the hourly chain after midnight: none is offered.
+  - At 07:00 on 11-22: Chronos 11-21 and TimesFM 162 are covered.
+  - Chronos 11-20 is never retried: it is superseded and 40 h old.
+- **Idempotency.**
+  - The retry writes a second record, so the "only record" condition fails afterwards and there is no third chance.
+  - Model calls are keyed by `package_hash` (UNIQUE).
+  - Influence: `glm_adjustments` has PRIMARY KEY (coin, horizon, prediction_ts) with INSERT OR IGNORE, so a
+    prediction is adjusted at most once, by the latest signal at or before it.
+  - The 0.03 cap and the qualification thresholds are unchanged.
+- **07:00 overlap.**
+  - The hourly cron and the daily cron fire in the same minute. In the 07:00 hour the hourly trigger now returns
+    `daily_window` without reading, writing or calling the model.
+  - Before this change the Neuron reservation already prevented an overrun (one atomic conditional INSERT). But the
+    hourly trigger could win the race and leave the daily run without budget.
+
+### 11.3 GLM 120 s timeout: verification (no change needed beyond §11.2)
+Sources: Cloudflare docs, Workers limits, "Duration" and "Wall time limits by invocation type"; Workers AI limits;
+Workers AI bindings (checked 2026-11-21).
+
+| Constraint | Finding | Consequence |
+|---|---|---|
+| Wall time | Cron Triggers: 15 min per invocation; the runtime waits for the `scheduled()` promise. | 120 s fits, in both the 07:00 and the hourly invocation. |
+| CPU time | Waiting for the model is I/O, not CPU. | The Free 10 ms CPU limit is not consumed while waiting; parsing the answer is. |
+| Caller timeout | Our own `Promise.race` at `GLM_LIMITS.aiTimeoutMs` (120 s). The binding call is not aborted: it may finish later. | The Neurons reserved before the call (about 206–214) stay counted, so a late completion cannot exceed the ledger. |
+| Retries | `env.AI.run` does not retry by itself (retries exist only through AI Gateway, which is not used). The code makes exactly one call per run. | At most one call's Neurons per analysis. |
+| Rate limit | Text generation: 300 requests/min per account. | Not reachable (at most two calls per day). |
+| Concurrency | Two cron invocations at 07:00, and HTTP owner routes. | Budget: atomic reservation. Daily run's priority: §11.2. |
+| Fallback | timeout, 3036, 429 and errors all record a status and produce no signal, so the adjustment stays 0. | V2 and predictions are unaffected. |
+
+The 300-Neuron internal budget is unchanged. The account's 10,000 free Neurons per day are not readable from the
+Worker, which is why the internal budget is enforced.
+
+### 11.4 GitHub Pages: production only from `main`
+- **Workflow guard (in place):** `deploy.yml` deploys only when `github.ref == 'refs/heads/main'`.
+- **Not sufficient alone.** A run started from another branch uses that branch's copy of the workflow, which could
+  drop the guard.
+- **Owner action, required:** Settings → Environments → `github-pages` → Deployment branches and tags → "Selected
+  branches and tags" → add `main` (remove any other rule).
+- **Verification after the setting:** a probe workflow on a feature branch requests the `github-pages` environment
+  without publishing anything. GitHub must reject it with "not allowed to deploy to github-pages due to environment
+  protection rules". The probe is then deleted.
+- **Concurrency fix (frontend PR):** the deploy concurrency group is now per ref. A run from another branch no longer
+  cancels a `main` deploy in progress.
+
+### 11.5 Account Analytics token (owner-provided, read-only)
+- **Permission:** Account → **Account Analytics** → **Read**, scoped to this account only. Nothing else (no Workers
+  Scripts, D1 or Pages permissions). It must be provided as an encrypted secret, never committed.
+- **Query:** GraphQL `https://api.cloudflare.com/client/v4/graphql`, dataset `workersInvocationsAdaptive`, filter
+  `scriptName: "pulseworker-v2"`.
+- **Fields:**
+  - `sum { requests errors }` and `quantiles { cpuTimeP50 cpuTimeP99 }`;
+  - status dimensions, to count `exceededCpu`;
+  - D1 per database: `d1AnalyticsAdaptiveGroups`.
+- **Scope:** this measures CPU per cron (needed before `KNN_V2_SHADOW_ENABLED` can be considered). The shadow stays off.
+
+### 11.6 Evidence for 2026-11-22 (`ops/verify_orchestration.py`)
+- **How it runs:** read-only GETs to `/api/sentiment-v2/chain`, `/api/glm/runs`, `/api/sentiment-v2/status`,
+  `/api/sentiment-v2/comparison` and `/d1-usage`. Output is one JSON document.
+
+| Item | Evidence used |
+|---|---|
+| Collector recovery | ran / skip reason per hourly run, plus the collector's fetch log (subrequests, sources, items) |
+| GLM inference | each run's origin, status, cutoff, items / exclusions, covered forecasts |
+| Neuron consumption | reserved and actual Neurons and tokens per call, the day's total against 300 |
+| Source completeness | `n_items` / `n_excluded` per run and the collector's per-source status |
+| V2 persistence | `written` per hourly run and the newest V2 decision served |
+| D1 queries | cumulative queries after each step and the total against 50 per invocation |
+| D1 rows | the day's recorded rows read / written against the collector stop |

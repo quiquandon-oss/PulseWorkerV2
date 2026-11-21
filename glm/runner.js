@@ -29,9 +29,10 @@ export function glmFlags(env) {
 }
 
 // The information cutoff of a daily run: 07:00:00 UTC of the scheduled day (or of the previous day before 07:00).
+export const GLM_DAILY_HOUR_UTC = 7;   // the '0 7 * * *' cron
 export function glmCutoff(ts) {
   const d = new Date(ts);
-  let c = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 7, 0, 0);
+  let c = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), GLM_DAILY_HOUR_UTC, 0, 0);
   if (c > ts) c -= 24 * H;
   return c;
 }
@@ -239,14 +240,26 @@ async function glmWriteMarkers(db, rows) {
   return rows.length;
 }
 // Which forecasts still need an opportunity. Pure (exported for tests).
-export function glmDueForecasts(cands, marks, cutoff, now) {
+// Budget retry (owner decision 4, tightened 2026-11-21 after review): a forecast skipped for budget gets ONE more chance,
+// and only when ALL of these hold, so an old backlog is never replayed after midnight:
+//   - it is offered by the 07:00 daily run (allowRetry), never by the hourly trigger: the daily run owns the day's budget,
+//     its package already holds every forecast issued before its cutoff, and the retry costs no extra model call;
+//   - the budget skip was on an earlier UTC day than this cutoff, and it is the forecast's only record;
+//   - it is still the newest forecast of its provider (a newer TimesFM / Chronos forecast supersedes it);
+//   - it is at most GLM_RETRY_MAX_AGE_MS old at the cutoff (its 24 h forecast window has not passed).
+export const GLM_RETRY_MAX_AGE_MS = 24 * H;
+export function glmRetryEligible(c, cands, cutoff) {
+  const newest = !cands.some((x) => x.source === c.source && x.forecast_ts > c.forecast_ts);
+  return newest && cutoff - c.forecast_ts <= GLM_RETRY_MAX_AGE_MS;
+}
+export function glmDueForecasts(cands, marks, cutoff, now, { allowRetry = false } = {}) {
   const day = (ts) => new Date(ts).toISOString().slice(0, 10);
   return cands.filter((c) => {
     const mine = marks.filter((m) => Number(m.ts) >= c.forecast_ts && String(m.reason || '').startsWith(`trigger:${c.ref};`))
       .filter((m) => !(m.status === 'started' && now - Number(m.started_ts || m.ts) > H));   // interrupted run: not an opportunity
     if (!mine.length) return true;
-    // decision 4: one more chance after the daily reset, only after a single budget skip on an earlier UTC day
-    return mine.length === 1 && mine[0].status === 'skipped_budget' && day(Number(mine[0].ts)) < day(cutoff);
+    return allowRetry && mine.length === 1 && mine[0].status === 'skipped_budget' && day(Number(mine[0].ts)) < day(cutoff)
+      && glmRetryEligible(c, cands, cutoff);
   });
 }
 async function glmTriggerScan(db, cutoff, fetchImpl) {
@@ -276,9 +289,14 @@ export async function glmForecastTrigger(env, deps = {}, { now = Date.now(), fet
   if (queryBudget < 1) return { ran: false, status: 'deferred_d1_budget', reason: 'no D1 query left for the trigger scan this hour' };
   const db = env.DB;
   const cutoff = Math.floor(now / H) * H;
+  // The 07:00 daily run fires in the same minute as this hourly chain (two cron invocations in parallel). Both may reach a
+  // model call; the Neuron reservation is atomic, so the budget holds, but the hourly trigger could win the race and leave
+  // the daily run without budget. In the daily run's hour the trigger therefore does nothing and writes nothing: the daily
+  // run's package holds every forecast issued before 07:00 and records them as covered.
+  if (new Date(cutoff).getUTCHours() === GLM_DAILY_HOUR_UTC) return { ran: false, status: 'daily_window', reason: 'the 07:00 daily run covers this hour' };
   try {
     const { cands, marks, chronos_error } = await glmTriggerScan(db, cutoff, fetchImpl || deps.fetchImpl || fetch);
-    const due = glmDueForecasts(cands, marks, cutoff, now);
+    const due = glmDueForecasts(cands, marks, cutoff, now);   // hourly: new forecasts only, never budget retries
     if (!due.length) return { ran: false, status: 'nothing_due', candidates: cands.map((c) => c.ref), chronos_error };
     for (const c of due) c.counterpart = glmCounterpart(c, cands, chronos_error);
     if (queryBudget < 3) return { ran: false, status: 'deferred_d1_budget', due: due.map((c) => c.ref), reason: 'not enough D1 queries left for the budget gate' };
@@ -313,7 +331,7 @@ export async function glmRecordCoveredByDaily(env, deps = {}, { cutoff, runId, n
   try {
     if (!runId) return { recorded: 0 };
     const { cands, marks, chronos_error } = await glmTriggerScan(env.DB, cutoff, fetchImpl || deps.fetchImpl || fetch);
-    const due = glmDueForecasts(cands, marks, cutoff, now);
+    const due = glmDueForecasts(cands, marks, cutoff, now, { allowRetry: true });   // the one place a budget retry happens
     for (const c of due) c.counterpart = glmCounterpart(c, cands, chronos_error);
     const n = await glmWriteMarkers(env.DB, due.map((c) => ({ ref: c.ref, cutoff, now, status: 'duplicate_package', packageHash: `covered:${c.ref}:${cutoff}`,
       reason: `trigger:${c.ref}; counterpart ${c.counterpart}; covered by daily run ${runId}`, usage: { trigger: c, covered_by: runId } })));

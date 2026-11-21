@@ -11929,13 +11929,16 @@ const pulseWorkerHandlers = {
           // anyway (point-in-time), and V2 gets the D1 query headroom first. The collector spends what is left before GLM.
           .then(() => sv2CollectGuarded(env, event.scheduledTime, () => SV2_D1_QUERIES_PER_INVOCATION - SV2_D1_QUERY_RESERVE - sv2Q.n))
           .then(r => { const line = ({ ok: r.ok, skipped: r.skipped || false, items_new: r.items_new || 0, items_duplicate: r.items_duplicate || 0, budget: r.budget || null, sources: (r.sources || []).map(x => `${x.id}:${x.status}`), errors: r.errors || [], d1_queries_after: sv2Q.n });
-            chain.steps.collector = { ok: !!r.ok, skipped: !!r.skipped, sources: (r.sources || []).length, items_new: r.items_new || 0, q: sv2Q.n };
+            // Skip reason persisted with the step (2026-11-21 review): which guard stopped it and the figures it compared.
+            chain.steps.collector = { ok: !!r.ok, skipped: !!r.skipped, sources: (r.sources || []).length, items_new: r.items_new || 0, q: sv2Q.n,
+              ...(r.skipped ? { reason: String(r.reason || 'unspecified').slice(0, 200), auto_stop: r.auto_stop || null,
+                d1_today: r.d1_today || null, stops: r.stops ? { reads: r.stops.reads, writes: r.stops.writes } : null } : {}) };
             if (r.ok) logBounded('log', 'sv2 evidence (cron):', line); else logBounded('error', 'sv2 evidence (cron) FAILED:', line); })
           .catch(err => { chain.steps.collector = { error: String(err).slice(0, 120), q: sv2Q.n }; console.error('SV2 evidence (cron) failed:', err); })
           // Forecast-triggered GLM last, on the remaining D1 queries (it defers itself, without a marker, when they do not
           // cover one analysis). A CPU or wall-time overrun here can only cut GLM: V2 and evidence are already written.
           .then(() => glmForecastTrigger(env, glmDeps(env), { now: event.scheduledTime, queryBudget: SV2_D1_QUERIES_PER_INVOCATION - SV2_D1_QUERY_RESERVE - sv2Q.n }))
-          .then(r => { chain.steps.glm = { status: r ? r.status : null, ran: !!(r && r.ran), q: sv2Q.n }; if (r && r.status !== 'disabled' && r.status !== 'nothing_due') logBounded('log', 'glm forecast trigger (cron):', ({ status: r.status, ran: r.ran, trigger: r.trigger ? r.trigger.ref : null, run_id: r.run_id || null, covered: r.covered || r.recorded || r.due || [], reason: r.reason || null, d1_queries_after: sv2Q.n })); })
+          .then(r => { chain.steps.glm = { status: r ? r.status : null, ran: !!(r && r.ran), q: sv2Q.n, ...(r && r.reason ? { reason: String(r.reason).slice(0, 200) } : {}), ...(r && r.run_id ? { run_id: r.run_id } : {}) }; if (r && r.status !== 'disabled' && r.status !== 'nothing_due') logBounded('log', 'glm forecast trigger (cron):', ({ status: r.status, ran: r.ran, trigger: r.trigger ? r.trigger.ref : null, run_id: r.run_id || null, covered: r.covered || r.recorded || r.due || [], reason: r.reason || null, d1_queries_after: sv2Q.n })); })
           .catch(err => { chain.steps.glm = { error: String(err).slice(0, 120), q: sv2Q.n }; console.error('GLM forecast trigger (cron) failed:', err); })
           // Per-step D1 counts and the V2 outcome, kept on this invocation's existing event_runs record (OPERATIONS.md §2-3):
           // one bounded UPDATE from the reserved queries. Read by GET /api/sentiment-v2/chain and the V2 freshness alert.

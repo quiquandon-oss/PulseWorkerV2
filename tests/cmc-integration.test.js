@@ -65,6 +65,7 @@ describe('client: enablement and configuration (fails closed)', () => {
     expect(cmcConfig({}).reason).toMatch(/no CMC_API_KEY/);
     expect(cmcConfig({ CMC_API_KEY: KEY, CMC_ENABLED: '0' })).toMatchObject({ enabled: false, reason: expect.stringMatching(/switched off/) });
     expect(cmcConfig({ CMC_API_KEY: KEY, CMC_BASE_URL: 'http://evil.example' }).enabled).toBe(false);
+    expect(cmcConfig({ CMC_API_KEY: KEY, CMC_BASE_URL: 'https://evil.example' }).enabled).toBe(false);
     expect(cmcConfig({ CMC_API_KEY: KEY }).enabled).toBe(true);
     expect(cmcConfig({ CMC_API_KEY: '   ' }).enabled).toBe(false);
   });
@@ -711,12 +712,14 @@ describe('public exposure and abuse protection of /api/cmc/*', () => {
     expect((await checkRateLimit(new Request('https://w'), {}, cfg)).status).toBe(503);
     for (const f of ['wrangler.toml', 'wrangler.staging.toml']) expect(readFileSync(join(ROOT, f), 'utf8')).not.toMatch(/CMC_ALLOW_NO_RATE_LIMITER/);
   });
-  it('staging declares both rate-limit bindings; production declares none and keeps the integration off', () => {
+  it('staging and production declare both rate-limit bindings in separate namespaces; production keeps the integration off', () => {
     const st = readFileSync(join(ROOT, 'wrangler.staging.toml'), 'utf8');
     expect(st).toMatch(/name = "CMC_RATE_LIMITER"/);
     expect(st).toMatch(/name = "CMC_GLOBAL_RATE_LIMITER"/);
     const pr = readFileSync(join(ROOT, 'wrangler.toml'), 'utf8');
-    expect(pr).not.toMatch(/ratelimits/);
+    expect(pr).toMatch(/name = "CMC_RATE_LIMITER"\nnamespace_id = "7311"/);
+    expect(pr).toMatch(/name = "CMC_GLOBAL_RATE_LIMITER"\nnamespace_id = "7312"/);
+    expect(st).toMatch(/namespace_id = "7301"/);
     expect(pr).toMatch(/^CMC_ENABLED = "0"$/m);
     expect(readFileSync(join(ROOT, '.github/workflows/deploy-sv2-staging.yml'), 'utf8')).toMatch(/'workers_dev', 'ratelimits'\}/);
   });
@@ -745,5 +748,44 @@ describe('migration 0034 and its rollback', () => {
     const targets = [...down.matchAll(/DROP (?:TABLE|INDEX) IF EXISTS (\w+)/g)].map((m) => m[1]);
     expect(targets.length).toBe(5);
     expect(targets.every((t) => /cmc_/.test(t))).toBe(true);
+  });
+});
+
+// ---- Licensing / production readiness (2026-11-22): strict host allowlist and the attribution required by the Commercial Terms ----
+describe('CMC host allowlist (the key is only ever sent to https://pro-api.coinmarketcap.com)', () => {
+  it('accepts only the exact CMC Pro API origin', async () => {
+    const { isAllowedCmcBase, isAllowedCmcUrl } = await import('../cmc/client.js');
+    expect(isAllowedCmcBase('https://pro-api.coinmarketcap.com')).toBe(true);
+    expect(isAllowedCmcBase('https://pro-api.coinmarketcap.com/')).toBe(true);
+    for (const bad of ['http://pro-api.coinmarketcap.com', 'https://pro-api.coinmarketcap.com.evil.example', 'https://evil.example/pro-api.coinmarketcap.com',
+      'https://sandbox-api.coinmarketcap.com', 'https://pro-api.coinmarketcap.com:8443', 'https://user:pw@pro-api.coinmarketcap.com', 'https://pro-api.coinmarketcap.com/v1',
+      'https://pro-api.coinmarketcap.com/?x=1', 'https://pulseworker-v2-staging.quiquandon.workers.dev', 'not a url', '']) {
+      expect(isAllowedCmcBase(bad), bad).toBe(false);
+    }
+    expect(isAllowedCmcUrl('https://pro-api.coinmarketcap.com/v1/key/info')).toBe(true);
+    expect(isAllowedCmcUrl('https://pro-api.coinmarketcap.com.evil.example/v1/key/info')).toBe(false);
+  });
+  it('a non-allowlisted CMC_BASE_URL disables the integration: no request is sent and the key is never attached', async () => {
+    const calls = [];
+    const fetchImpl = async (u, init) => { calls.push({ u, key: init && init.headers && init.headers['X-CMC_PRO_API_KEY'] }); return res(200, G); };
+    for (const base of ['https://evil.example', 'https://pro-api.coinmarketcap.com.evil.example', 'http://pro-api.coinmarketcap.com']) {
+      const env = env0({ CMC_BASE_URL: base });
+      expect(cmcConfig(env)).toMatchObject({ enabled: false, reason: expect.stringMatching(/only https:\/\/pro-api\.coinmarketcap\.com/) });
+      const r = await creq(env, 'global_latest', {}, { fetchImpl });
+      expect(r.error).toBe('disabled');
+    }
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe('CMC attribution (Commercial Terms wording)', () => {
+  it('every data route carries "Data provided by CoinMarketCap.com" with the hyperlink target and a non-endorsement note', async () => {
+    const m = mockCmc(); const env = env0({ DB: world().binding });
+    for (const p of ['/api/cmc/market', '/api/cmc/history?range=24H', '/api/cmc/assets', `/api/cmc/context?ts=${NOW}`, '/api/cmc/status']) {
+      const r = await handleCmcRoutes(new Request('https://w' + p), env, new URL('https://w' + p), {}, { fetchImpl: m.fetchImpl, now: () => NOW, sleepImpl: noSleep });
+      const j = await r.json();
+      expect(j.attribution, p).toMatch(/^Data provided by CoinMarketCap\.com \(https:\/\/coinmarketcap\.com\)/);
+      expect(j.attribution).toMatch(/not affiliated with, sponsored by or endorsed by CoinMarketCap/);
+    }
   });
 });

@@ -147,3 +147,22 @@ persist = true
 enabled = false
 head_sampling_rate = 1
 persist = true
+
+# CMC integration abuse protection (cmc/api.js checkRateLimit): Cloudflare Workers Rate Limiting, per client IP and one global key.
+# Inactive while CMC_ENABLED = "0" (the routes answer from configuration only). Required before enabling: without these bindings an
+# enabled integration answers 503 (fail closed). Namespaces 7311/7312 are production-only (staging uses 7301/7302).
+[[ratelimits]]
+name = "CMC_RATE_LIMITER"
+namespace_id = "7311"
+
+  [ratelimits.simple]
+  limit = 30
+  period = 60
+
+[[ratelimits]]
+name = "CMC_GLOBAL_RATE_LIMITER"
+namespace_id = "7312"
+
+  [ratelimits.simple]
+  limit = 300
+  period = 60

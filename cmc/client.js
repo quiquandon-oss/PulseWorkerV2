@@ -22,7 +22,12 @@
 
 export const CMC_CLIENT_VERSION = 'cmc-client-1';
 export const CMC_PROVIDER = 'CoinMarketCap';
-export const CMC_ATTRIBUTION = 'Market data provided by CoinMarketCap (pro-api.coinmarketcap.com) under the CoinMarketCap API licence. Integrated, derived view only: not for redistribution.';
+// Wording required by the CoinMarketCap API Commercial Terms ("Data provided by CoinMarketCap.com", with a hyperlink to that website).
+export const CMC_ATTRIBUTION_TEXT = 'Data provided by CoinMarketCap.com';
+export const CMC_ATTRIBUTION_URL = 'https://coinmarketcap.com';
+export const CMC_ATTRIBUTION = 'Data provided by CoinMarketCap.com (https://coinmarketcap.com). Shown inside CryptoPulse only, as derived research indicators; not a standalone data feed and not for redistribution. CryptoPulse is not affiliated with, sponsored by or endorsed by CoinMarketCap.';
+// The only host the key may ever be sent to.
+export const CMC_ALLOWED_HOST = 'pro-api.coinmarketcap.com';
 
 export const CMC_DEFAULTS = Object.freeze({
   baseUrl: 'https://pro-api.coinmarketcap.com',
@@ -81,7 +86,7 @@ export function cmcConfig(env = {}) {
   let enabled = hasKey && flag !== '0';
   let reason = enabled ? 'enabled' : (flag === '0' ? 'switched off (CMC_ENABLED = "0")' : 'no CMC_API_KEY secret configured');
   const baseUrl = String(env.CMC_BASE_URL || CMC_DEFAULTS.baseUrl).replace(/\/+$/, '');
-  if (enabled && !/^https:\/\//.test(baseUrl)) { enabled = false; reason = 'CMC_BASE_URL must be https'; }
+  if (enabled && !isAllowedCmcBase(baseUrl)) { enabled = false; reason = `CMC_BASE_URL refused: only https://${CMC_ALLOWED_HOST} is allowed`; }
   return {
     enabled, reason, has_key: hasKey, base_url: baseUrl,
     timeout_ms: Math.min(Math.max(num(env.CMC_TIMEOUT_MS, CMC_DEFAULTS.timeoutMs), 1000), 20000),
@@ -89,6 +94,20 @@ export function cmcConfig(env = {}) {
     monthly_credit_cap: Math.max(0, num(env.CMC_MONTHLY_CREDIT_CAP, CMC_DEFAULTS.monthlyCreditCap)),
     max_calls_per_minute: Math.max(1, Math.min(50, num(env.CMC_MAX_CALLS_PER_MINUTE, CMC_DEFAULTS.maxCallsPerMinute))),
   };
+}
+
+// Strict host allowlist: exactly https://pro-api.coinmarketcap.com (no other host, port, credentials, path or query). The key is never
+// attached to a request for any other URL.
+export function isAllowedCmcBase(base) {
+  let u;
+  try { u = new URL(String(base)); } catch { return false; }
+  return u.protocol === 'https:' && u.hostname === CMC_ALLOWED_HOST && u.port === '' && u.username === '' && u.password === ''
+    && (u.pathname === '/' || u.pathname === '') && u.search === '' && u.hash === '';
+}
+export function isAllowedCmcUrl(url) {
+  let u;
+  try { u = new URL(String(url)); } catch { return false; }
+  return u.protocol === 'https:' && u.hostname === CMC_ALLOWED_HOST && u.port === '' && u.username === '' && u.password === '';
 }
 
 // Removes the key (and anything shaped like a CMC key header) from any text before it is returned or logged.
@@ -146,6 +165,7 @@ export async function cmcRequest(env, endpointKey, params = {}, deps = {}) {
   const ep = CMC_ENDPOINTS[endpointKey];
   let url;
   try { url = buildCmcUrl(cfg, endpointKey, params); } catch (e) { return done({ ok: false, error: 'bad_request', message: e.message }); }
+  if (!isAllowedCmcUrl(url)) return done({ ok: false, error: 'bad_request', message: `refused: request URL is not on ${CMC_ALLOWED_HOST}` });
   const t0 = now();
   if (state.ledgerFailedUntil > t0) return done({ ok: false, error: 'ledger_unavailable', message: `credit ledger write failed (${state.lastLedgerError || 'unknown'}); CMC requests paused until ${new Date(state.ledgerFailedUntil).toISOString()}` });
   if (state.cooldownUntil > t0) return done({ ok: false, error: 'cooldown', message: `rate-limit cooldown until ${new Date(state.cooldownUntil).toISOString()}` });
@@ -201,6 +221,7 @@ export async function cmcRequest(env, endpointKey, params = {}, deps = {}) {
 }
 
 async function attemptOnce(url, cfg, env, fetchImpl) {
+  if (!isAllowedCmcUrl(url)) return { ok: false, http: null, credits: 0, credits_known: true, error: 'bad_request', message: 'refused: host not allowlisted' };   // defence in depth: the key is attached only below
   const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = ctl ? setTimeout(() => ctl.abort(), cfg.timeout_ms) : null;
   try {

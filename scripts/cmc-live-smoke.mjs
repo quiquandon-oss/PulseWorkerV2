@@ -52,7 +52,7 @@ if (seed) {
 
 let sha = 'unknown';
 try { sha = execFileSync('git', ['-C', ROOT, 'rev-parse', 'HEAD']).toString().trim(); } catch { /* not a checkout */ }
-const env = { DB: d1.binding, CMC_API_KEY: key, CMC_ENABLED: '1', GIT_COMMIT_SHA: sha, CMC_DAILY_CREDIT_CAP: '300', CMC_MONTHLY_CREDIT_CAP: '9000' };
+const env = { DB: d1.binding, CMC_API_KEY: key, CMC_ENABLED: '1', CMC_ALLOW_NO_RATE_LIMITER: '1' /* local only: no Cloudflare rate-limit binding here */, GIT_COMMIT_SHA: sha, CMC_DAILY_CREDIT_CAP: '300', CMC_MONTHLY_CREDIT_CAP: '9000' };
 const { default: worker } = await import(join(ROOT, 'worker.js'));
 const waits = [];
 const ctx = { waitUntil: (p) => waits.push(p), passThroughOnException() {} };
@@ -86,6 +86,7 @@ await call('09-context-before', `/api/cmc/context?ts=${Date.now() - 24 * 3600e3}
 await call('10-status-after', '/api/cmc/status');
 const snaps = d1.db.prepare('SELECT dataset, endpoint, fetched_ts, observed_ts, credits, payload_hash, norm_version, client_version, git_sha, correlation_id FROM cmc_snapshots ORDER BY id').all();
 const usage = d1.db.prepare('SELECT * FROM cmc_usage_daily ORDER BY endpoint').all();
-const summary = { run_ts: Date.now(), git_sha: sha, seeded, calls: results, snapshots: snaps, usage_ledger: usage };
+const budget = d1.db.prepare('SELECT * FROM cmc_credit_budget ORDER BY day').all();
+const summary = { run_ts: Date.now(), git_sha: sha, seeded, calls: results, snapshots: snaps, credit_budget: budget, usage_ledger: usage };
 writeFileSync(join(out, 'summary.json'), JSON.stringify(summary, null, 2));
-console.log(`credits spent by this run (ledger): ${usage.reduce((s, u) => s + u.credits, 0)}; snapshots stored: ${snaps.length}`);
+console.log(`credits spent by this run (usage ledger): ${usage.reduce((s, u) => s + u.credits, 0)}; budget ledger: ${JSON.stringify(budget)}; snapshots stored: ${snaps.length}`);

@@ -3,3 +3,5 @@
 DROP INDEX IF EXISTS idx_cmc_snapshots_dataset_fetched;
 DROP TABLE IF EXISTS cmc_snapshots;
 DROP TABLE IF EXISTS cmc_usage_daily;
+DROP INDEX IF EXISTS idx_cmc_credit_budget_month;
+DROP TABLE IF EXISTS cmc_credit_budget;

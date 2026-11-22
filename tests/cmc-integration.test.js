@@ -6,11 +6,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { makeD1 } from './replay/d1-sqlite.mjs';
-import { cmcConfig, cmcRequest, buildCmcUrl, redact, resetCmcClientState, cmcClientState, CMC_ENDPOINTS, CMC_DEFAULTS } from '../cmc/client.js';
+import { cmcConfig, cmcRequest, buildCmcUrl, redact, resetCmcClientState, cmcClientState, estimateCredits, CMC_ENDPOINTS, CMC_DEFAULTS } from '../cmc/client.js';
 import { normGlobal, normListings, normFearGreed, normAltcoinSeason, normGlobalHistory, normQuotesHistory, fts } from '../cmc/normalise.js';
 import { marketBreadth, marketRegime, globalPulse, assetVsMarket, volatilityTrend, dominanceMonitor, topMovers, concentration, buildMarketIntelligence } from '../cmc/intelligence.js';
-import { readUsage, d1Budget, snapshotAsOf, resetCmcStoreState, utcDay } from '../cmc/store.js';
-import { getDataset, handleCmcRoutes, resetCmcApiState, historyParams, cmcContextAsOf } from '../cmc/api.js';
+import { readUsage, d1Budget, reserveCredits, settleCredits, snapshotAsOf, resetCmcStoreState, utcDay } from '../cmc/store.js';
+import { getDataset, handleCmcRoutes, resetCmcApiState, historyParams, cmcContextAsOf, checkRateLimit } from '../cmc/api.js';
 import { windowCheck, readKnn } from '../cmc/prediction-context.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -49,7 +49,11 @@ function mockCmc(overrides = {}) {
   };
   return { fetchImpl, calls, cmcCalls: () => calls.filter((c) => c.url.startsWith('https://pro-api.coinmarketcap.com')) };
 }
-const env0 = (extra = {}) => ({ CMC_API_KEY: KEY, CMC_ENABLED: '1', ...extra });
+const allowRL = () => ({ calls: [], async limit(o) { this.calls.push(o); return { success: true }; } });
+const env0 = (extra = {}) => ({ CMC_API_KEY: KEY, CMC_ENABLED: '1', CMC_RATE_LIMITER: allowRL(), CMC_GLOBAL_RATE_LIMITER: allowRL(), ...extra });
+// Direct client calls need a credit budget (a credit-costing call without one is refused): an always-open in-memory budget.
+const openBudget = () => ({ reserved: 0, settled: [], async reserve(est) { this.reserved += est; return { ok: true, token: { day: 'test', est } }; }, async settle(t, ev) { this.settled.push({ t, ev }); } });
+const creq = (env, k, p, d = {}) => cmcRequest(env, k, p, { budget: openBudget(), ...d });
 const noSleep = async () => {};
 const world = () => makeD1([MIGRATION]);
 
@@ -84,7 +88,7 @@ describe('client: enablement and configuration (fails closed)', () => {
 describe('client: request construction, authentication and parsing', () => {
   it('sends the key only as the X-CMC_PRO_API_KEY header, never in the URL, and returns data + actual credits', async () => {
     const m = mockCmc();
-    const r = await cmcRequest(env0(), 'global_latest', {}, { fetchImpl: m.fetchImpl, sleepImpl: noSleep });
+    const r = await creq(env0(), 'global_latest', {}, { fetchImpl: m.fetchImpl, sleepImpl: noSleep });
     expect(r).toMatchObject({ ok: true, credits: 1, attempts: 1, http: 200, error: null });
     expect(r.data.btc_dominance).toBeGreaterThan(0);
     expect(m.calls[0].headers['X-CMC_PRO_API_KEY']).toBe(KEY);
@@ -93,7 +97,7 @@ describe('client: request construction, authentication and parsing', () => {
   });
   it('disabled: no request at all', async () => {
     const m = mockCmc();
-    const r = await cmcRequest({ CMC_ENABLED: '1' }, 'global_latest', {}, { fetchImpl: m.fetchImpl });
+    const r = await creq({ CMC_ENABLED: '1' }, 'global_latest', {}, { fetchImpl: m.fetchImpl });
     expect(r).toMatchObject({ ok: false, error: 'disabled' });
     expect(m.calls).toHaveLength(0);
   });
@@ -103,70 +107,70 @@ describe('client: resilience (timeouts, 5xx, 429, invalid key, plan, malformed)'
   it('network timeout: one retry, then timeout', async () => {
     let n = 0;
     const fetchImpl = async () => { n++; const e = new Error('aborted'); e.name = 'AbortError'; throw e; };
-    const r = await cmcRequest(env0(), 'global_latest', {}, { fetchImpl, sleepImpl: noSleep });
+    const r = await creq(env0(), 'global_latest', {}, { fetchImpl, sleepImpl: noSleep });
     expect(r).toMatchObject({ ok: false, error: 'timeout', attempts: 2 });
     expect(n).toBe(2);
   });
   it('real timeout fires through AbortController within the configured limit', async () => {
     const fetchImpl = (url, init) => new Promise((_, rej) => init.signal.addEventListener('abort', () => { const e = new Error('abort'); e.name = 'AbortError'; rej(e); }));
     const t0 = Date.now();
-    const r = await cmcRequest(env0({ CMC_TIMEOUT_MS: '1000' }), 'fear_greed', {}, { fetchImpl, sleepImpl: noSleep });
+    const r = await creq(env0({ CMC_TIMEOUT_MS: '1000' }), 'fear_greed', {}, { fetchImpl, sleepImpl: noSleep });
     expect(r.error).toBe('timeout');
     expect(Date.now() - t0).toBeLessThan(5000);
   });
   it('HTTP 500 then 200: recovers on the single retry', async () => {
     let n = 0;
     const m = mockCmc({ '/v1/global-metrics/quotes/latest': () => (++n === 1 ? res(500, { status: { error_code: 500, error_message: 'An internal server error occurred.' } }) : res(200, G)) });
-    const r = await cmcRequest(env0(), 'global_latest', {}, { fetchImpl: m.fetchImpl, sleepImpl: noSleep });
+    const r = await creq(env0(), 'global_latest', {}, { fetchImpl: m.fetchImpl, sleepImpl: noSleep });
     expect(r).toMatchObject({ ok: true, attempts: 2 });
     expect(cmcClientState().counters.retries).toBe(1);
   });
   it('HTTP 500 twice: http_5xx after exactly two attempts (no retry storm)', async () => {
     const m = mockCmc({ '/v1/global-metrics/quotes/latest': () => res(503, 'upstream down') });
-    const r = await cmcRequest(env0(), 'global_latest', {}, { fetchImpl: m.fetchImpl, sleepImpl: noSleep });
+    const r = await creq(env0(), 'global_latest', {}, { fetchImpl: m.fetchImpl, sleepImpl: noSleep });
     expect(r).toMatchObject({ ok: false, error: 'http_5xx', attempts: 2 });
     expect(m.calls).toHaveLength(2);
   });
   it('HTTP 429: no retry, cooldown blocks the next request without any network call', async () => {
     const m = mockCmc({ '/v1/global-metrics/quotes/latest': () => res(429, { status: { error_code: 1008, error_message: "You've exceeded your API Key's HTTP request rate limit." } }) });
-    const r = await cmcRequest(env0(), 'global_latest', {}, { fetchImpl: m.fetchImpl, sleepImpl: noSleep, now: () => NOW });
+    const r = await creq(env0(), 'global_latest', {}, { fetchImpl: m.fetchImpl, sleepImpl: noSleep, now: () => NOW });
     expect(r).toMatchObject({ ok: false, error: 'rate_limited', attempts: 1 });
-    const r2 = await cmcRequest(env0(), 'listings_top100', {}, { fetchImpl: m.fetchImpl, now: () => NOW + 1000 });
+    const r2 = await creq(env0(), 'listings_top100', {}, { fetchImpl: m.fetchImpl, now: () => NOW + 1000 });
     expect(r2.error).toBe('cooldown');
     expect(m.calls).toHaveLength(1);
-    const r3 = await cmcRequest(env0(), 'listings_top100', {}, { fetchImpl: m.fetchImpl, now: () => NOW + CMC_DEFAULTS.cooldownMs + 1 });
+    const r3 = await creq(env0(), 'listings_top100', {}, { fetchImpl: m.fetchImpl, now: () => NOW + CMC_DEFAULTS.cooldownMs + 1 });
     expect(r3.ok).toBe(true);
   });
   it('credit-limit error codes (1009/1010) are treated as rate limits even with HTTP 200-class transport', async () => {
     const m = mockCmc({ '/v3/fear-and-greed/latest': () => res(403, { status: { error_code: 1010, error_message: 'monthly credit limit reached' } }) });
-    expect((await cmcRequest(env0(), 'fear_greed', {}, { fetchImpl: m.fetchImpl })).error).toBe('rate_limited');
+    expect((await creq(env0(), 'fear_greed', {}, { fetchImpl: m.fetchImpl })).error).toBe('rate_limited');
   });
   it('invalid key (401 / 1001): unauthorized, no retry', async () => {
     const m = mockCmc({ '/v1/global-metrics/quotes/latest': () => res(401, { status: { error_code: 1001, error_message: 'This API Key is invalid.' } }) });
-    const r = await cmcRequest(env0(), 'global_latest', {}, { fetchImpl: m.fetchImpl, sleepImpl: noSleep });
+    const r = await creq(env0(), 'global_latest', {}, { fetchImpl: m.fetchImpl, sleepImpl: noSleep });
     expect(r).toMatchObject({ ok: false, error: 'unauthorized', attempts: 1, error_code: 1001 });
   });
   it('endpoint outside the plan (recorded real 403 / 1006): plan_unsupported, 0 credits', async () => {
     const m = mockCmc({ '/v3/fear-and-greed/latest': () => res(403, ERR1006) });
-    const r = await cmcRequest(env0(), 'fear_greed', {}, { fetchImpl: m.fetchImpl, sleepImpl: noSleep });
+    const r = await creq(env0(), 'fear_greed', {}, { fetchImpl: m.fetchImpl, sleepImpl: noSleep });
     expect(r).toMatchObject({ ok: false, error: 'plan_unsupported', credits: 0, error_code: 1006, attempts: 1 });
   });
   it('malformed JSON, missing data and oversize bodies are rejected', async () => {
     let m = mockCmc({ '/v3/fear-and-greed/latest': () => res(200, '<html>gateway</html>') });
-    expect((await cmcRequest(env0(), 'fear_greed', {}, { fetchImpl: m.fetchImpl })).error).toBe('malformed_json');
+    expect((await creq(env0(), 'fear_greed', {}, { fetchImpl: m.fetchImpl })).error).toBe('malformed_json');
     resetCmcClientState();
     m = mockCmc({ '/v3/fear-and-greed/latest': () => res(200, { status: { error_code: 0, credit_count: 1 } }) });
-    expect((await cmcRequest(env0(), 'fear_greed', {}, { fetchImpl: m.fetchImpl })).error).toBe('invalid_response');
+    expect((await creq(env0(), 'fear_greed', {}, { fetchImpl: m.fetchImpl })).error).toBe('invalid_response');
     resetCmcClientState();
     m = mockCmc({ '/v3/fear-and-greed/latest': () => res(200, 'x', { 'content-length': String(5 * 1024 * 1024) }) });
-    expect((await cmcRequest(env0(), 'fear_greed', {}, { fetchImpl: m.fetchImpl })).error).toBe('too_large');
+    expect((await creq(env0(), 'fear_greed', {}, { fetchImpl: m.fetchImpl })).error).toBe('too_large');
   });
   it('per-isolate throttle caps upstream calls per minute', async () => {
     const m = mockCmc();
     const env = env0({ CMC_MAX_CALLS_PER_MINUTE: '2' });
-    await cmcRequest(env, 'fear_greed', {}, { fetchImpl: m.fetchImpl, now: () => NOW });
-    await cmcRequest(env, 'fear_greed', {}, { fetchImpl: m.fetchImpl, now: () => NOW });
-    const r = await cmcRequest(env, 'fear_greed', {}, { fetchImpl: m.fetchImpl, now: () => NOW });
+    await creq(env, 'fear_greed', {}, { fetchImpl: m.fetchImpl, now: () => NOW });
+    await creq(env, 'fear_greed', {}, { fetchImpl: m.fetchImpl, now: () => NOW });
+    const r = await creq(env, 'fear_greed', {}, { fetchImpl: m.fetchImpl, now: () => NOW });
     expect(r.error).toBe('throttled');
     expect(m.calls).toHaveLength(2);
   });
@@ -180,7 +184,7 @@ describe('security: the key never leaves the client', () => {
   it('an upstream error message echoing the key is redacted in the result and in the log line', async () => {
     const logs = [];
     const fetchImpl = async () => { throw new Error(`proxy refused key ${KEY}`); };
-    const r = await cmcRequest(env0(), 'global_latest', {}, { fetchImpl, sleepImpl: noSleep, log: (o) => logs.push(JSON.stringify(o)) });
+    const r = await creq(env0(), 'global_latest', {}, { fetchImpl, sleepImpl: noSleep, log: (o) => logs.push(JSON.stringify(o)) });
     expect(JSON.stringify(r)).not.toContain(KEY);
     expect(logs.join('\n')).not.toContain(KEY);
   });
@@ -352,15 +356,15 @@ describe('storage, cache and credit budget (local D1 with migration 0034)', () =
   });
   it('daily credit ceiling: blocks the request before any network call', async () => {
     const d1 = world(); const m = mockCmc();
-    d1.db.prepare('INSERT INTO cmc_usage_daily (day, endpoint, calls, credits, errors, rate_limited, updated_ts) VALUES (?,?,?,?,?,?,?)').run(utcDay(NOW), 'listings_top100', 300, 300, 0, 0, NOW);
+    d1.db.prepare('INSERT INTO cmc_credit_budget (day, month, reserved, updated_ts) VALUES (?,?,?,?)').run(utcDay(NOW), '2026-11', 300, NOW);
     const r = await getDataset(env0({ DB: d1.binding }), 'global_latest', 'global_latest', {}, { fetchImpl: m.fetchImpl, now: () => NOW });
     expect(r).toMatchObject({ state: 'unavailable', error: 'budget_exhausted' });
     expect(m.cmcCalls()).toHaveLength(0);
   });
   it('monthly credit ceiling counts every day of the month', async () => {
     const d1 = world(); const m = mockCmc();
-    const ins = d1.db.prepare('INSERT INTO cmc_usage_daily (day, endpoint, calls, credits, errors, rate_limited, updated_ts) VALUES (?,?,?,?,?,?,?)');
-    ins.run('2026-11-01', 'x', 1, 50, 0, 0, NOW); ins.run('2026-11-10', 'x', 1, 50, 0, 0, NOW); ins.run('2026-10-31', 'x', 1, 9999, 0, 0, NOW);
+    const ins = d1.db.prepare('INSERT INTO cmc_credit_budget (day, month, reserved, updated_ts) VALUES (?,?,?,?)');
+    ins.run('2026-11-01', '2026-11', 50, NOW); ins.run('2026-11-10', '2026-11', 50, NOW); ins.run('2026-10-31', '2026-10', 9999, NOW);
     const r = await getDataset(env0({ DB: d1.binding, CMC_MONTHLY_CREDIT_CAP: '100' }), 'global_latest', 'global_latest', {}, { fetchImpl: m.fetchImpl, now: () => NOW });
     expect(r.error).toBe('budget_exhausted');
     const u = await readUsage(d1.binding, NOW);
@@ -372,9 +376,13 @@ describe('storage, cache and credit budget (local D1 with migration 0034)', () =
     expect(r).toMatchObject({ state: 'unavailable', error: 'storage_unavailable' });
     expect(m.cmcCalls()).toHaveLength(0);
   });
-  it('d1Budget.check fails closed when the ledger is unreadable', async () => {
+  it('reservation fails closed when the ledger is unreadable: the reservation throws and no request is sent', async () => {
     const b = d1Budget(makeD1([]).binding, () => NOW);
-    expect((await b.check(1, cmcConfig(env0()))).error).toBe('budget_unavailable');
+    await expect(b.reserve(1, cmcConfig(env0()))).rejects.toThrow();
+    const m = mockCmc();
+    const r = await cmcRequest(env0(), 'global_latest', {}, { fetchImpl: m.fetchImpl, budget: b });
+    expect(r.error).toBe('budget_unavailable');
+    expect(m.calls).toHaveLength(0);
   });
   it('429 is recorded in the usage ledger', async () => {
     const d1 = world();
@@ -509,7 +517,7 @@ describe('worker.js wiring and governance', () => {
     const body = MIGRATION.split('\n').filter((l) => !l.trim().startsWith('--')).join('\n');
     expect(body).not.toMatch(/\b(ALTER|DROP|DELETE|UPDATE|INSERT)\b/i);
     const created = [...body.matchAll(/CREATE (?:TABLE|INDEX) IF NOT EXISTS (\w+)/g)].map((x) => x[1]);
-    expect(created).toEqual(['cmc_snapshots', 'idx_cmc_snapshots_dataset_fetched', 'cmc_usage_daily']);
+    expect(created).toEqual(['cmc_snapshots', 'idx_cmc_snapshots_dataset_fetched', 'cmc_credit_budget', 'idx_cmc_credit_budget_month', 'cmc_usage_daily']);
   });
   it('the real worker.js entry point serves /api/cmc/status (disabled by default config) without touching other tables', async () => {
     const { default: worker } = await import('../worker.js');
@@ -518,5 +526,224 @@ describe('worker.js wiring and governance', () => {
     const j = await r.json();
     expect(j).toMatchObject({ ok: true, health: 'DISABLED' });
     expect(d1.log.every((l) => /cmc_|d1_usage/.test(l.sql))).toBe(true);
+  });
+});
+
+// ---- Audit remediation (2026-11-22): atomic credit reservation, ledger fail-closed, abuse protection, migration rollback ----
+const budgetRow = (d1, day = utcDay(NOW)) => d1.db.prepare('SELECT reserved, actual, unknown, attempts FROM cmc_credit_budget WHERE day = ?').get(day);
+const CFG = (daily = 300, monthly = 9000) => ({ daily_credit_cap: daily, monthly_credit_cap: monthly });
+
+describe('atomic credit reservation (cmc_credit_budget)', () => {
+  it('reserveCredits is one conditional statement: allowed up to the daily ceiling, refused beyond it', async () => {
+    const d1 = world();
+    for (let i = 0; i < 3; i++) expect((await reserveCredits(d1.binding, 1, CFG(3), NOW)).ok).toBe(true);
+    const r = await reserveCredits(d1.binding, 1, CFG(3), NOW);
+    expect(r).toMatchObject({ ok: false, error: 'budget_exhausted' });
+    expect(budgetRow(d1).reserved).toBe(3);
+    expect(d1.log.filter((l) => /cmc_credit_budget/.test(l.sql) && /^INSERT/.test(l.sql))).toHaveLength(4);
+  });
+  it('monthly ceiling counts every day of the month and ignores other months', async () => {
+    const d1 = world();
+    d1.db.prepare("INSERT INTO cmc_credit_budget (day, month, reserved, updated_ts) VALUES ('2026-11-01','2026-11',8,0), ('2026-10-31','2026-10',500,0)").run();
+    expect((await reserveCredits(d1.binding, 2, CFG(300, 10), NOW)).ok).toBe(true);
+    expect((await reserveCredits(d1.binding, 1, CFG(300, 10), NOW)).ok).toBe(false);
+  });
+  it('CONCURRENCY: 40 simultaneous requests (any isolate) against a ceiling of 10 send exactly 10 upstream calls', async () => {
+    const d1 = world(); const m = mockCmc();
+    const env = env0({ DB: d1.binding, CMC_DAILY_CREDIT_CAP: '10', CMC_MAX_CALLS_PER_MINUTE: '50' });
+    // a separate budget object per request models separate isolates sharing only the D1 database
+    const rs = await Promise.all(Array.from({ length: 40 }, () => cmcRequest(env, 'fear_greed', {}, { fetchImpl: m.fetchImpl, budget: d1Budget(d1.binding, () => NOW), now: () => NOW })));
+    expect(m.cmcCalls()).toHaveLength(10);
+    expect(rs.filter((r) => r.ok)).toHaveLength(10);
+    expect(rs.filter((r) => r.error === 'budget_exhausted')).toHaveLength(30);
+    expect(budgetRow(d1)).toMatchObject({ reserved: 10, actual: 10, attempts: 10 });
+  });
+  it('CONCURRENCY with mixed costs never exceeds the ceiling (reserved total <= cap at every point)', async () => {
+    const d1 = world();
+    const results = await Promise.all(Array.from({ length: 60 }, (_, i) => reserveCredits(d1.binding, 1 + (i % 3), CFG(25), NOW)));
+    const granted = results.filter((r) => r.ok).reduce((s, r) => s + r.token.est, 0);
+    expect(granted).toBeLessThanOrEqual(25);
+    expect(budgetRow(d1).reserved).toBe(granted);
+  });
+  it('settlement replaces the estimate by CMC\'s reported credit_count (lower and higher)', async () => {
+    const d1 = world();
+    const t = (await reserveCredits(d1.binding, 3, CFG(), NOW)).token;
+    await settleCredits(d1.binding, t, { endpoint: 'quotes_history', credits: 2, known: true, ts: NOW });
+    expect(budgetRow(d1)).toMatchObject({ reserved: 2, actual: 2, unknown: 0, attempts: 1 });
+    const t2 = (await reserveCredits(d1.binding, 1, CFG(), NOW)).token;
+    await settleCredits(d1.binding, t2, { endpoint: 'quotes_history', credits: 4, known: true, ts: NOW });
+    expect(budgetRow(d1)).toMatchObject({ reserved: 6, actual: 6 });
+  });
+  it('unknown cost (timeout / non-JSON): the estimate stays reserved and is counted as unknown', async () => {
+    const d1 = world();
+    const fetchImpl = async () => { const e = new Error('x'); e.name = 'AbortError'; throw e; };
+    const r = await cmcRequest(env0(), 'global_latest', {}, { fetchImpl, budget: d1Budget(d1.binding, () => NOW), sleepImpl: noSleep, now: () => NOW });
+    expect(r).toMatchObject({ ok: false, error: 'timeout', attempts: 2 });
+    expect(budgetRow(d1)).toMatchObject({ reserved: 2, actual: 0, unknown: 2, attempts: 2 });
+  });
+  it('RETRIES: every attempt is reserved and settled separately; known 5xx cost of 0 is released', async () => {
+    const d1 = world(); let n = 0;
+    const m = mockCmc({ '/v1/global-metrics/quotes/latest': () => (++n === 1 ? res(500, { status: { error_code: 500, credit_count: 0 } }) : res(200, G)) });
+    const r = await cmcRequest(env0(), 'global_latest', {}, { fetchImpl: m.fetchImpl, budget: d1Budget(d1.binding, () => NOW), sleepImpl: noSleep, now: () => NOW });
+    expect(r).toMatchObject({ ok: true, attempts: 2 });
+    expect(budgetRow(d1)).toMatchObject({ reserved: 1, actual: 1, attempts: 2 });
+    expect(d1.db.prepare('SELECT calls, credits, errors FROM cmc_usage_daily').get()).toEqual({ calls: 2, credits: 1, errors: 1 });
+  });
+  it('RETRY without budget: the retry is not sent when it cannot be reserved', async () => {
+    const d1 = world(); const m = mockCmc({ '/v1/global-metrics/quotes/latest': () => res(503, 'down') });
+    const r = await cmcRequest(env0({ CMC_DAILY_CREDIT_CAP: '1' }), 'global_latest', {}, { fetchImpl: m.fetchImpl, budget: d1Budget(d1.binding, () => NOW), sleepImpl: noSleep, now: () => NOW });
+    expect(m.calls).toHaveLength(1);
+    expect(r).toMatchObject({ ok: false, error: 'http_5xx', attempts: 1 });
+    expect(r.message).toMatch(/retry not sent/);
+  });
+  it('a credit-costing request without any budget is refused (fail closed); key/info (0 credits) needs none', async () => {
+    const m = mockCmc();
+    expect((await cmcRequest(env0(), 'global_latest', {}, { fetchImpl: m.fetchImpl })).error).toBe('budget_unavailable');
+    expect((await cmcRequest(env0(), 'key_info', {}, { fetchImpl: m.fetchImpl })).ok).toBe(true);
+    expect(m.cmcCalls().map((c) => c.path)).toEqual(['/v1/key/info']);
+  });
+  it('credit estimates are upper bounds sized from the request', () => {
+    expect(estimateCredits('global_latest')).toBe(1);
+    expect(estimateCredits('global_history', historyParams('24H', NOW))).toBe(1);
+    expect(estimateCredits('global_history', historyParams('3M', NOW))).toBe(1);
+    expect(estimateCredits('quotes_history', { id: '1', interval: '15m', time_start: '2026-11-21T00:00:00Z', time_end: '2026-11-22T01:00:00Z' })).toBe(2);
+    expect(estimateCredits('quotes_history', { id: '1' })).toBe(5);
+    expect(estimateCredits('key_info')).toBe(0);
+  });
+});
+
+describe('ledger write failures fail closed (no silent swallow)', () => {
+  const failingSettle = (d1) => ({ reserve: (est, cfg) => reserveCredits(d1.binding, est, cfg, NOW), settle: async () => { throw new Error('D1_ERROR: write failed'); } });
+  it('settlement failure: data already received is returned with ledger_error, then this isolate pauses CMC requests', async () => {
+    const d1 = world(); const m = mockCmc(); const logs = [];
+    const r = await cmcRequest(env0(), 'global_latest', {}, { fetchImpl: m.fetchImpl, budget: failingSettle(d1), now: () => NOW, log: (o) => logs.push(o) });
+    expect(r.ok).toBe(true);
+    expect(r.ledger_error).toMatch(/write failed/);
+    expect(logs.some((l) => l.msg === 'cmc_ledger_write_failed')).toBe(true);
+    const r2 = await cmcRequest(env0(), 'listings_top100', {}, { fetchImpl: m.fetchImpl, budget: d1Budget(d1.binding, () => NOW), now: () => NOW + 60e3 });
+    expect(r2.error).toBe('ledger_unavailable');
+    expect(m.cmcCalls()).toHaveLength(1);
+    expect(cmcClientState().counters.ledger_failures).toBe(1);
+    // the reservation of the failed settlement stays counted at its estimate (conservative)
+    expect(budgetRow(d1).reserved).toBe(1);
+    const r3 = await cmcRequest(env0(), 'listings_top100', {}, { fetchImpl: m.fetchImpl, budget: d1Budget(d1.binding, () => NOW), now: () => NOW + CMC_DEFAULTS.ledgerFailCooldownMs + 1 });
+    expect(r3.ok).toBe(true);
+  });
+  it('usage-statistics write failure rolls back the settlement too (one transaction) and fails closed', async () => {
+    const d1 = world();
+    d1.db.exec('DROP TABLE cmc_usage_daily');
+    const m = mockCmc();
+    const r = await cmcRequest(env0(), 'fear_greed', {}, { fetchImpl: m.fetchImpl, budget: d1Budget(d1.binding, () => NOW), now: () => NOW });
+    expect(r.ledger_error).toBeTruthy();
+    expect(budgetRow(d1)).toMatchObject({ reserved: 1, actual: 0, attempts: 0 });   // settlement rolled back; estimate kept
+    expect((await cmcRequest(env0(), 'fear_greed', {}, { fetchImpl: m.fetchImpl, budget: d1Budget(d1.binding, () => NOW), now: () => NOW + 1 })).error).toBe('ledger_unavailable');
+  });
+  it('status reports DEGRADED while the ledger pause is active', async () => {
+    const d1 = world(); const m = mockCmc();
+    await cmcRequest(env0(), 'global_latest', {}, { fetchImpl: m.fetchImpl, budget: failingSettle(d1), now: () => NOW });
+    const r = await handleCmcRoutes(new Request('https://w/api/cmc/status'), env0({ DB: d1.binding }), new URL('https://w/api/cmc/status'), {}, { fetchImpl: m.fetchImpl, now: () => NOW + 1000 });
+    const j = await r.json();
+    expect(j.health).toBe('DEGRADED');
+    expect(j.isolate.client.last_ledger_error).toMatch(/write failed/);
+  });
+});
+
+describe('public exposure and abuse protection of /api/cmc/*', () => {
+  const route = (path, env, extra = {}) => handleCmcRoutes(new Request('https://w' + path, { headers: { 'CF-Connecting-IP': '203.0.113.7' } }), env, new URL('https://w' + path), {}, { fetchImpl: mockCmc().fetchImpl, now: () => NOW, sleepImpl: noSleep, ...extra });
+  it('enabled without rate-limit bindings: every route fails closed (503), no D1 read, no CMC call', async () => {
+    const d1 = world(); const m = mockCmc();
+    for (const p of ['/api/cmc/status', '/api/cmc/market', '/api/cmc/history?range=7D', '/api/cmc/assets', '/api/cmc/context?ts=' + NOW]) {
+      const r = await handleCmcRoutes(new Request('https://w' + p), { CMC_API_KEY: KEY, CMC_ENABLED: '1', DB: d1.binding }, new URL('https://w' + p), {}, { fetchImpl: m.fetchImpl, now: () => NOW });
+      expect(r.status).toBe(503);
+    }
+    expect(m.calls).toHaveLength(0);
+    expect(d1.log).toHaveLength(0);
+  });
+  it('per-IP and global limiters are both consulted with the client IP; a refusal returns 429 + Retry-After before any work', async () => {
+    const d1 = world();
+    const deny = { async limit() { return { success: false }; } };
+    const ip = allowRL(), gl = allowRL();
+    await route('/api/cmc/context?ts=' + NOW, env0({ DB: d1.binding, CMC_RATE_LIMITER: ip, CMC_GLOBAL_RATE_LIMITER: gl }));
+    expect(ip.calls[0]).toEqual({ key: 'cmc:ip:203.0.113.7' });
+    expect(gl.calls[0]).toEqual({ key: 'cmc:all' });
+    d1.log.length = 0;
+    const r = await route('/api/cmc/market', env0({ DB: d1.binding, CMC_RATE_LIMITER: deny }));
+    expect(r.status).toBe(429);
+    expect(r.headers.get('Retry-After')).toBe('60');
+    expect(d1.log).toHaveLength(0);
+    const r2 = await route('/api/cmc/market', env0({ DB: d1.binding, CMC_GLOBAL_RATE_LIMITER: deny }));
+    expect(r2.status).toBe(429);
+  });
+  it('a throwing rate limiter fails closed (503)', async () => {
+    const boom = { async limit() { throw new Error('rl down'); } };
+    expect((await route('/api/cmc/market', env0({ DB: world().binding, CMC_RATE_LIMITER: boom }))).status).toBe(503);
+  });
+  it('disabled (production): every route answers from configuration only, with no D1 read and no CMC call', async () => {
+    const d1 = world(); const m = mockCmc();
+    for (const p of ['/api/cmc/status', '/api/cmc/market', '/api/cmc/history', '/api/cmc/assets', '/api/cmc/context?ts=1']) {
+      const r = await handleCmcRoutes(new Request('https://w' + p), { CMC_ENABLED: '0', DB: d1.binding }, new URL('https://w' + p), {}, { fetchImpl: m.fetchImpl, now: () => NOW });
+      expect(r.status).toBe(200);
+      const j = await r.json();
+      expect(j.ok === false || j.health === 'DISABLED').toBe(true);
+    }
+    expect(d1.log).toHaveLength(0);
+    expect(m.calls).toHaveLength(0);
+  });
+  it('edge cache absorbs repeated requests: the second identical request reads nothing from D1', async () => {
+    const store = new Map();
+    const edge = { async match(k) { const v = store.get(k.url); return v ? new Response(v) : undefined; }, async put(k, r) { store.set(k.url, await r.text()); } };
+    const d1 = world();
+    const env = env0({ DB: d1.binding });
+    const a = await route('/api/cmc/history?range=7d&junk=1', env, { edge });
+    expect(a.status).toBe(200);
+    d1.log.length = 0; resetCmcApiState();
+    const b = await route('/api/cmc/history?range=7D', env, { edge });
+    expect(b.headers.get('X-CMC-Edge-Cache')).toBe('hit');
+    expect(d1.log).toHaveLength(0);
+    expect([...store.keys()]).toEqual(['https://w/api/cmc/history?range=7D']);   // normalised key: unknown params ignored
+  });
+  it('context rejects future timestamps (no look-ahead, no cache poisoning with future keys)', async () => {
+    expect((await route('/api/cmc/context?ts=' + (NOW + 3600e3), env0({ DB: world().binding }))).status).toBe(400);
+  });
+  it('checkRateLimit: local opt-out flag only works when explicitly set, and wrangler files never set it', async () => {
+    const cfg = cmcConfig(env0());
+    expect((await checkRateLimit(new Request('https://w'), { CMC_ALLOW_NO_RATE_LIMITER: '1' }, cfg)).ok).toBe(true);
+    expect((await checkRateLimit(new Request('https://w'), {}, cfg)).status).toBe(503);
+    for (const f of ['wrangler.toml', 'wrangler.staging.toml']) expect(readFileSync(join(ROOT, f), 'utf8')).not.toMatch(/CMC_ALLOW_NO_RATE_LIMITER/);
+  });
+  it('staging declares both rate-limit bindings; production declares none and keeps the integration off', () => {
+    const st = readFileSync(join(ROOT, 'wrangler.staging.toml'), 'utf8');
+    expect(st).toMatch(/name = "CMC_RATE_LIMITER"/);
+    expect(st).toMatch(/name = "CMC_GLOBAL_RATE_LIMITER"/);
+    const pr = readFileSync(join(ROOT, 'wrangler.toml'), 'utf8');
+    expect(pr).not.toMatch(/ratelimits/);
+    expect(pr).toMatch(/^CMC_ENABLED = "0"$/m);
+    expect(readFileSync(join(ROOT, '.github/workflows/deploy-sv2-staging.yml'), 'utf8')).toMatch(/'workers_dev', 'ratelimits'\}/);
+  });
+});
+
+describe('migration 0034 and its rollback', () => {
+  it('applies, rolls back completely, and re-applies cleanly (idempotent)', async () => {
+    const down = readFileSync(join(ROOT, '.ai/rollback/0034_cmc_market_intelligence.down.sql'), 'utf8');
+    const d1 = makeD1([MIGRATION]);
+    const objs = () => d1.db.prepare("SELECT name FROM sqlite_master WHERE name LIKE '%cmc%' ORDER BY name").all().map((r) => r.name);
+    expect(objs()).toEqual(['cmc_credit_budget', 'cmc_snapshots', 'cmc_usage_daily', 'idx_cmc_credit_budget_month', 'idx_cmc_snapshots_dataset_fetched',
+      'sqlite_autoindex_cmc_credit_budget_1', 'sqlite_autoindex_cmc_usage_daily_1']);
+    d1.db.exec(MIGRATION);   // IF NOT EXISTS: re-running is harmless
+    d1.db.exec(down);
+    expect(objs()).toEqual([]);
+    d1.db.exec(MIGRATION);
+    expect(objs()).toHaveLength(7);
+  });
+  it('passes the staging runner\'s additive-SQL validator and is in its plan', async () => {
+    const sm = await import('../scripts/staging-migrations.mjs');
+    expect(() => sm.assertAdditive('0034_cmc_market_intelligence.sql', MIGRATION)).not.toThrow();
+    expect(sm.PLAN.map((p) => p.file)).toContain('0034_cmc_market_intelligence.sql');
+  });
+  it('the rollback only touches cmc_* objects', () => {
+    const down = readFileSync(join(ROOT, '.ai/rollback/0034_cmc_market_intelligence.down.sql'), 'utf8').split('\n').filter((l) => !l.trim().startsWith('--')).join('\n');
+    const targets = [...down.matchAll(/DROP (?:TABLE|INDEX) IF EXISTS (\w+)/g)].map((m) => m[1]);
+    expect(targets.length).toBe(5);
+    expect(targets.every((t) => /cmc_/.test(t))).toBe(true);
   });
 });

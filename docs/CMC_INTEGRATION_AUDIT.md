@@ -61,16 +61,36 @@ Discovery cost: **16 credits** (CMC counter 16 after the probes).
 
 ## 3. Licensing assessment (not legal advice: needs real legal review)
 
-- The CMC pricing page states the API licence (Basic included: "Commercial use"): *"you can use the data inside your own product, but you may not
+What the sources say (read 2026-11-22):
+- **CMC API licence** (pricing page; Basic included, labelled "Commercial use"): *"you can use the data inside your own product, but you may not
   redistribute or resell it as a standalone service, whether through your own API or as part of a data distribution product. The data must remain an
-  integrated component of a larger product offering."* The coinmarketcap.com Terms of Use (24 Nov 2025) cover the website and forbid copying
-  Content and using CMC trademarks/logos without permission.
-- Design consequences: the `/api/cmc/*` routes return **derived, normalised subsets** used by the CryptoPulse dashboard (no raw pass-through,
-  no bulk listing dumps: top 100 is reduced to indicators and 5+5 movers); responses carry an attribution and "not for redistribution"; the
-  UI uses a **text attribution, not the CMC logo**; test fixtures are small trimmed excerpts.
-- **Risk to review:** the Worker routes are public (CORS `*`, like every PulseWorkerV2 route under OD-06). A third party could call them. That is
-  arguably "access through your own API". Mitigations available without a design change: production stays disabled; a later step could restrict
-  `/api/cmc/*` by Origin. **Olivier should have this checked before any public production enablement.**
+  integrated component of a larger product offering."*
+- **coinmarketcap.com Terms of Use** (24 Nov 2025): cover the website; they forbid copying Content and using CMC trademarks or logos without permission.
+
+Implications for this integration:
+1. **Integrated use.** CMC data appears only inside the CryptoPulse dashboard, next to CryptoPulse's own forecasts, as derived indicators. No raw
+   pass-through: the top-100 listing is reduced to indicators and 5 + 5 movers; history is reduced to the charted fields.
+2. **Public Worker routes are the grey zone.** `/api/cmc/*` is callable by anyone (CORS `*`, no login: OD-06), so a third party could consume the
+   derived JSON directly. That is arguably "access through your own API". Rate limiting reduces *volume*; it does **not** change who can access the
+   data, and neither would an Origin check: Origin is a client-supplied header, not authentication.
+   Options for the owner: (a) accept it for the hackathon demo on staging only; (b) before production, add real access control (e.g. Cloudflare
+   Access on `/api/cmc/*`, which OD-06 deferred); (c) serve CMC-derived data only to authenticated sessions. **Decision and legal check needed
+   before any production enablement.**
+3. **Attribution.** Every response and the UI carry "Market data provided by CoinMarketCap… not for redistribution". The UI uses a text attribution
+   and no CMC logo, and states non-affiliation.
+4. **Repository.** Test fixtures and the evidence pack are small trimmed excerpts of real responses, labelled "not for redistribution". If counsel
+   reads the licence strictly, they can be replaced by synthetic fixtures of the same schema without changing any test logic.
+5. **Plan.** Basic is free and labelled commercial use. The key is still on Basic (§2).
+
+## 3b. Audit remediation (2026-11-22)
+
+| Finding | Remediation |
+|---|---|
+| Non-atomic credit check (check-then-record) | Atomic conditional upsert per attempt (`cmc_credit_budget`); concurrency test: 40 requests, ceiling 10 → exactly 10 calls (the old pattern: 40) |
+| Ceilings across isolates | Enforced in D1, the only shared state; per-isolate memos are no longer part of the guarantee |
+| Retries and actual cost | Each attempt reserved and settled separately to CMC's `credit_count`; unknown cost kept at the estimate |
+| Swallowed ledger failures | Settlement + statistics in one transaction; failure → `ledger_error`, 10-min isolate pause, DEGRADED status, log line |
+| Public exposure | Route-by-route review (architecture doc); disabled mode does no D1/CMC work; Workers Rate Limiting per IP + global, fail closed if missing; normalised edge cache |
 
 ## 4. Isolation strategy chosen
 

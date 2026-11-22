@@ -57,38 +57,67 @@ export async function pruneSnapshots(db, now = Date.now()) {
   return { pruned: true };
 }
 
-export async function recordUsage(db, { endpoint, credits = 0, ok = true, rate_limited = false, ts = Date.now() }) {
-  await db.prepare(`INSERT INTO cmc_usage_daily (day, endpoint, calls, credits, errors, rate_limited, updated_ts) VALUES (?, ?, 1, ?, ?, ?, ?)
+// ---- Credit ledger (cmc_credit_budget, authoritative) ----
+const monthOf = (ts) => utcDay(ts).slice(0, 7);
+
+// ONE statement: insert-or-increment today's reservation only if today's total and the month's total stay within the ceilings.
+// D1 executes statements one at a time on its primary, so two isolates can never both pass a check that only one fits:
+// the second statement sees the first one's increment. meta.changes === 1 <=> reserved.
+export async function reserveCredits(db, est, { daily_credit_cap, monthly_credit_cap }, now = Date.now()) {
+  if (!(est > 0)) return { ok: true, token: null };
+  const day = utcDay(now), month = monthOf(now);
+  const r = await db.prepare(`INSERT INTO cmc_credit_budget (day, month, reserved, updated_ts)
+    SELECT ?, ?, ?, ?
+    WHERE COALESCE((SELECT reserved FROM cmc_credit_budget WHERE day = ?), 0) + ? <= ?
+      AND COALESCE((SELECT SUM(reserved) FROM cmc_credit_budget WHERE month = ?), 0) + ? <= ?
+    ON CONFLICT(day) DO UPDATE SET reserved = reserved + excluded.reserved, updated_ts = excluded.updated_ts`)
+    .bind(day, month, est, now, day, est, daily_credit_cap, month, est, monthly_credit_cap).run();
+  const changes = Number(r && r.meta && r.meta.changes);
+  if (changes === 1) return { ok: true, token: { day, est } };
+  if (!Number.isFinite(changes)) throw new Error('reservation result unreadable');
+  return { ok: false, error: 'budget_exhausted', message: `credit ceiling reached (daily ${daily_credit_cap}, monthly ${monthly_credit_cap}; this request needs up to ${est})` };
+}
+
+// Settlement and usage statistics in ONE transaction (D1 batch). Known cost: reserved += actual - est. Unknown cost: the
+// estimate stays reserved and is counted as unknown. Throws if the reservation row is missing or the write fails (the
+// client then fails closed).
+export async function settleCredits(db, token, { endpoint, credits = 0, known = true, ok = true, rate_limited = false, ts = Date.now() }) {
+  const stmts = [];
+  if (token) {
+    const actual = known ? credits : 0;
+    stmts.push(db.prepare('UPDATE cmc_credit_budget SET reserved = reserved - ? + ?, actual = actual + ?, unknown = unknown + ?, attempts = attempts + 1, updated_ts = ? WHERE day = ?')
+      .bind(token.est, known ? credits : token.est, actual, known ? 0 : token.est, ts, token.day));
+  }
+  stmts.push(db.prepare(`INSERT INTO cmc_usage_daily (day, endpoint, calls, credits, errors, rate_limited, updated_ts) VALUES (?, ?, 1, ?, ?, ?, ?)
     ON CONFLICT(day, endpoint) DO UPDATE SET calls = calls + 1, credits = credits + excluded.credits, errors = errors + excluded.errors,
     rate_limited = rate_limited + excluded.rate_limited, updated_ts = excluded.updated_ts`)
-    .bind(utcDay(ts), endpoint, credits, ok ? 0 : 1, rate_limited ? 1 : 0, ts).run();
+    .bind(token ? token.day : utcDay(ts), endpoint, known ? credits : 0, ok ? 0 : 1, rate_limited ? 1 : 0, ts));
+  const out = await db.batch(stmts);
+  if (token && !(out && out[0] && out[0].meta && Number(out[0].meta.changes) === 1)) throw new Error('reservation row missing at settlement');
+}
+
+export function d1Budget(db, now = () => Date.now()) {
+  return {
+    reserve: (est, cfg) => reserveCredits(db, est, cfg, now()),
+    settle: (token, ev) => settleCredits(db, token, ev),
+  };
 }
 
 export async function readUsage(db, now = Date.now()) {
-  const r = await db.prepare('SELECT day, endpoint, calls, credits, errors, rate_limited FROM cmc_usage_daily WHERE day >= ? ORDER BY day DESC, endpoint LIMIT 400')
-    .bind(monthStart(now)).all();
-  const rows = (r && r.results) || [];
+  const [u, b] = await Promise.all([
+    db.prepare('SELECT day, endpoint, calls, credits, errors, rate_limited FROM cmc_usage_daily WHERE day >= ? ORDER BY day DESC, endpoint LIMIT 400').bind(monthStart(now)).all(),
+    db.prepare('SELECT day, reserved, actual, unknown, attempts FROM cmc_credit_budget WHERE month = ? ORDER BY day DESC LIMIT 31').bind(monthOf(now)).all(),
+  ]);
+  const rows = (u && u.results) || [], brows = (b && b.results) || [];
   const today = utcDay(now);
   const sum = (xs, k) => xs.reduce((s, x) => s + (Number(x[k]) || 0), 0);
-  const t = rows.filter((x) => x.day === today);
+  const t = rows.filter((x) => x.day === today), bt = brows.filter((x) => x.day === today);
   const byEndpoint = {};
   for (const x of rows) { const e = byEndpoint[x.endpoint] || (byEndpoint[x.endpoint] = { calls: 0, credits: 0, errors: 0, rate_limited: 0 }); for (const k of ['calls', 'credits', 'errors', 'rate_limited']) e[k] += Number(x[k]) || 0; }
   return { day: today, month_start: monthStart(now),
-    today: { calls: sum(t, 'calls'), credits: sum(t, 'credits'), errors: sum(t, 'errors'), rate_limited: sum(t, 'rate_limited') },
-    month: { calls: sum(rows, 'calls'), credits: sum(rows, 'credits'), errors: sum(rows, 'errors'), rate_limited: sum(rows, 'rate_limited') },
+    budget: { today: { reserved: sum(bt, 'reserved'), actual: sum(bt, 'actual'), unknown: sum(bt, 'unknown') },
+      month: { reserved: sum(brows, 'reserved'), actual: sum(brows, 'actual'), unknown: sum(brows, 'unknown') } },
+    today: { calls: sum(t, 'calls'), credits: sum(bt, 'reserved'), actual_credits: sum(t, 'credits'), errors: sum(t, 'errors'), rate_limited: sum(t, 'rate_limited') },
+    month: { calls: sum(rows, 'calls'), credits: sum(brows, 'reserved'), actual_credits: sum(rows, 'credits'), errors: sum(rows, 'errors'), rate_limited: sum(rows, 'rate_limited') },
     by_endpoint_month: byEndpoint, rows };
-}
-
-// Budget object for cmcRequest: check() fails closed when the ledger cannot be read.
-export function d1Budget(db, now = () => Date.now()) {
-  return {
-    async check(est, cfg) {
-      let u;
-      try { u = await readUsage(db, now()); } catch (e) { return { ok: false, error: 'budget_unavailable', message: 'credit ledger unreadable (migration 0034 applied?)' }; }
-      if (u.today.credits + est > cfg.daily_credit_cap) return { ok: false, error: 'budget_exhausted', message: `daily credit ceiling ${cfg.daily_credit_cap} reached (${u.today.credits} used)` };
-      if (u.month.credits + est > cfg.monthly_credit_cap) return { ok: false, error: 'budget_exhausted', message: `monthly credit ceiling ${cfg.monthly_credit_cap} reached (${u.month.credits} used)` };
-      return { ok: true, usage: u };
-    },
-    async record(ev) { await recordUsage(db, ev); },
-  };
 }

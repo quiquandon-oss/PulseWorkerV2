@@ -27,7 +27,7 @@ const t = await (await fetch(PROD + '/research/timesfm-recent?horizon=24')).json
 const ts = d1.db.prepare('INSERT INTO experiment_4_timesfm (id, coin, horizon_hours, ts, target_ts, predicted_return_pct, direction, model_version, correct, resolved_ts) VALUES (?,?,?,?,?,?,?,?,?,?)');
 for (const r of t.forecasts || []) ts.run(r.id, r.coin, r.horizon_hours, r.ts, r.target_ts, r.predicted_return_pct, r.direction, r.model_version, r.correct == null ? null : Number(r.correct), r.resolved_ts ?? null);
 
-const env = { DB: d1.binding, CMC_API_KEY: process.env.CMC_API_KEY, CMC_ENABLED: '1', GIT_COMMIT_SHA: 'local-demo' };
+const env = { DB: d1.binding, CMC_API_KEY: process.env.CMC_API_KEY, CMC_ENABLED: '1', CMC_ALLOW_NO_RATE_LIMITER: '1' /* local only: no Cloudflare rate-limit binding here */, GIT_COMMIT_SHA: 'local-demo' };
 const { default: worker } = await import(join(ROOT, 'worker.js'));
 http.createServer(async (req, res) => {
   try {

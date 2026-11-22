@@ -11,7 +11,7 @@
 // paths and nothing here is read by a prediction, selection, calibration or GLM path. Responses carry only normalised,
 // derived fields (CMC licence: integrated use, no redistribution of raw responses).
 
-import { cmcConfig, cmcRequest, cmcClientState, CMC_ENDPOINTS, CMC_ATTRIBUTION, CMC_PROVIDER, CMC_CLIENT_VERSION, CMC_DEFAULTS } from './client.js';
+import { cmcConfig, cmcRequest, cmcClientState, redact, CMC_ENDPOINTS, CMC_ATTRIBUTION, CMC_PROVIDER, CMC_CLIENT_VERSION, CMC_DEFAULTS } from './client.js';
 import { CMC_NORM_VERSION, normGlobal, normListings, normFearGreed, normAltcoinSeason, normCmc100, normAssetInfo, normGlobalHistory, normQuotesHistory } from './normalise.js';
 import { buildMarketIntelligence, assetVsMarket, topMovers, marketBreadth, globalPulse, dominanceMonitor, CMC_TRACKED_ASSETS, CMC_INTEL_VERSION } from './intelligence.js';
 import { latestSnapshot, snapshotAsOf, putSnapshot, pruneSnapshots, d1Budget, readUsage, latestSnapshotTimes } from './store.js';
@@ -210,6 +210,11 @@ let keyInfoMemo = null;
 export async function cmcStatus(env, deps) {
   const now = (deps.now || Date.now)();
   const cfg = cmcConfig(env);
+  if (!cfg.enabled) {
+    // Disabled (production): answer from configuration only. No D1 read, no CMC request, whatever the traffic.
+    return { ok: true, generated_ts: now, versions: versions(), health: 'DISABLED',
+      config: { enabled: false, reason: cfg.reason, key_configured: cfg.has_key }, attribution: CMC_ATTRIBUTION };
+  }
   let usage = null, usageError = null, snaps = [];
   if (env.DB) {
     try { usage = await readUsage(env.DB, now); } catch { usageError = 'cmc_usage_daily unreadable (migration 0034 not applied?)'; }
@@ -227,13 +232,15 @@ export async function cmcStatus(env, deps) {
       if (account.ok) keyInfoMemo = { at: now, value: account };
     }
   }
-  const health = !cfg.enabled ? 'DISABLED' : usageError ? 'DEGRADED' : 'OK';
+  const client = cmcClientState();
+  const health = usageError || (client.ledger_failed_until && client.ledger_failed_until > now) ? 'DEGRADED' : 'OK';
   return { ok: true, generated_ts: now, versions: versions(), health,
     config: { enabled: cfg.enabled, reason: cfg.reason, key_configured: cfg.has_key, base_url: cfg.base_url, timeout_ms: cfg.timeout_ms,
       daily_credit_cap: cfg.daily_credit_cap, monthly_credit_cap: cfg.monthly_credit_cap, max_calls_per_minute: cfg.max_calls_per_minute,
       retries: CMC_DEFAULTS.retries, cooldown_ms_after_429: CMC_DEFAULTS.cooldownMs },
     usage, usage_error: usageError, cmc_account: account,
-    isolate: { client: cmcClientState(), cache: { ...cacheCounters } },
+    isolate: { client, cache: { ...cacheCounters } },
+    abuse_protection: rateLimitInfo(env),
     datasets: snaps, endpoints: Object.fromEntries(Object.entries(CMC_ENDPOINTS).map(([k, v]) => [k, { path: v.path, ttl_ms: v.ttlMs, est_credits: v.estCredits, kind: v.kind }])),
     attribution: CMC_ATTRIBUTION };
 }
@@ -241,28 +248,75 @@ export async function cmcStatus(env, deps) {
 function versions() { return { api: CMC_API_VERSION, client: CMC_CLIENT_VERSION, norm: CMC_NORM_VERSION, intel: CMC_INTEL_VERSION }; }
 
 const JSON_H = { 'Content-Type': 'application/json' };
+
+// ---- Abuse protection for the public /api/cmc/* routes ----
+// Two Cloudflare Workers Rate Limiting bindings (wrangler [[ratelimits]]): CMC_RATE_LIMITER keyed by client IP and
+// CMC_GLOBAL_RATE_LIMITER with one shared key. Cloudflare documents these limits as approximate and per location: they curb
+// abuse (D1 reads, Worker requests); the HARD credit guarantee is the atomic D1 reservation, which no traffic can exceed.
+// When the integration is enabled and a binding is missing, every route fails closed (503) unless CMC_ALLOW_NO_RATE_LIMITER = "1"
+// (local tools and tests only; config tests forbid it in wrangler files). Origin/Referer are NOT checked: they are not
+// authentication and anyone can send any value.
+export const CMC_RATE_LIMITS = Object.freeze({ per_ip: { binding: 'CMC_RATE_LIMITER', limit: 30, period_s: 60 }, global: { binding: 'CMC_GLOBAL_RATE_LIMITER', limit: 300, period_s: 60 } });
+export function rateLimitInfo(env) {
+  return { per_ip: { ...CMC_RATE_LIMITS.per_ip, configured: !!(env && env.CMC_RATE_LIMITER && typeof env.CMC_RATE_LIMITER.limit === 'function') },
+    global: { ...CMC_RATE_LIMITS.global, configured: !!(env && env.CMC_GLOBAL_RATE_LIMITER && typeof env.CMC_GLOBAL_RATE_LIMITER.limit === 'function') },
+    note: 'Cloudflare rate limits are approximate and per location; the credit ceiling is enforced separately by the atomic D1 reservation. No authentication: the routes are public by design (OD-06).' };
+}
+export async function checkRateLimit(request, env, cfg) {
+  const rl = env && env.CMC_RATE_LIMITER, gl = env && env.CMC_GLOBAL_RATE_LIMITER;
+  const have = rl && typeof rl.limit === 'function' && gl && typeof gl.limit === 'function';
+  if (!have) {
+    if (!cfg.enabled || String(env && env.CMC_ALLOW_NO_RATE_LIMITER) === '1') return { ok: true, limited: false, skipped: true };
+    return { ok: false, status: 503, error: 'rate limiter not configured: CMC routes are closed (fail closed)' };
+  }
+  const ip = (request.headers.get('CF-Connecting-IP') || 'unknown').slice(0, 64);
+  try {
+    const [a, b] = await Promise.all([rl.limit({ key: `cmc:ip:${ip}` }), gl.limit({ key: 'cmc:all' })]);
+    if (!a || !a.success || !b || !b.success) return { ok: false, status: 429, error: 'rate limit exceeded' };
+    return { ok: true, limited: true };
+  } catch {
+    return { ok: false, status: 503, error: 'rate limiter unavailable (fail closed)' };
+  }
+}
+
+// Shared edge cache (Cache API) for the GET routes whose result does not depend on who asks: absorbs bursts before any D1 read.
+const EDGE_TTL_S = { status: 30, market: 60, history: 60, assets: 60, context: 300 };
+function edgeCache(deps) { if (deps && deps.edge !== undefined) return deps.edge; return typeof caches !== 'undefined' && caches.default ? caches.default : null; }
+function edgeKey(url, route) {
+  const u = new URL(url.origin + url.pathname);
+  if (route === 'history') u.searchParams.set('range', String(url.searchParams.get('range') || '24H').toUpperCase());
+  if (route === 'context') u.searchParams.set('ts', String(Math.floor(Number(url.searchParams.get('ts')))));
+  return new Request(u.toString(), { method: 'GET' });
+}
+
 export async function handleCmcRoutes(request, env, url, corsHeaders = {}, deps = {}) {
   if (!url.pathname.startsWith('/api/cmc/')) return null;
-  const send = (obj, status = 200, cache = 'public, max-age=60') => new Response(JSON.stringify(obj), { status, headers: { ...corsHeaders, ...JSON_H, 'Cache-Control': cache, 'X-CMC-Integration': CMC_API_VERSION } });
+  const send = (obj, status = 200, cache = 'public, max-age=60', extra = {}) => new Response(JSON.stringify(obj), { status, headers: { ...corsHeaders, ...JSON_H, 'Cache-Control': cache, 'X-CMC-Integration': CMC_API_VERSION, ...extra } });
   const route = url.pathname.slice('/api/cmc/'.length);
   if (!['status', 'market', 'history', 'assets', 'context'].includes(route)) return send({ ok: false, error: 'unknown CMC route' }, 404, 'no-store');
   if (request.method !== 'GET') return send({ ok: false, error: 'method not allowed' }, 405, 'no-store');
   const cfg = cmcConfig(env);
+  if (!cfg.enabled) return send(route === 'status' ? await cmcStatus(env, deps) : { ok: false, enabled: false, state: 'disabled', reason: cfg.reason, attribution: CMC_ATTRIBUTION }, 200, 'public, max-age=60');
+  const lim = await checkRateLimit(request, env, cfg);
+  if (!lim.ok) return send({ ok: false, error: lim.error }, lim.status, 'no-store', lim.status === 429 ? { 'Retry-After': '60' } : {});
+  // input validation before any cache or D1 access
+  let range = null, ts = null;
+  if (route === 'history') { range = String(url.searchParams.get('range') || '24H').toUpperCase(); if (!CMC_RANGES[range]) return send({ ok: false, error: 'range must be 24H, 7D, 1M or 3M' }, 400, 'no-store'); }
+  if (route === 'context') { ts = Number(url.searchParams.get('ts')); if (!Number.isFinite(ts) || ts <= 0 || ts > (deps.now || Date.now)() + 60e3) return send({ ok: false, error: 'ts (UTC ms, not in the future) required' }, 400, 'no-store'); if (!env.DB) return send({ ok: false, error: 'storage unavailable' }, 503, 'no-store'); }
+  const edge = edgeCache(deps);
+  const key = edge ? edgeKey(url, route) : null;
+  if (edge) { try { const hit = await edge.match(key); if (hit) return new Response(hit.body, { status: 200, headers: { ...corsHeaders, ...JSON_H, 'Cache-Control': `public, max-age=${EDGE_TTL_S[route]}`, 'X-CMC-Integration': CMC_API_VERSION, 'X-CMC-Edge-Cache': 'hit' } }); } catch { /* cache is best effort */ } }
   try {
-    if (route === 'status') return send(await cmcStatus(env, deps), 200, 'public, max-age=30');
-    if (route === 'context') {
-      const ts = Number(url.searchParams.get('ts'));
-      if (!Number.isFinite(ts) || ts <= 0) return send({ ok: false, error: 'ts (UTC ms) required' }, 400, 'no-store');
-      if (!env.DB) return send({ ok: false, error: 'storage unavailable' }, 503, 'no-store');
-      return send(await cmcContextAsOf(env, ts), 200, 'public, max-age=300');
-    }
-    if (!cfg.enabled) return send({ ok: false, enabled: false, state: 'disabled', reason: cfg.reason, attribution: CMC_ATTRIBUTION }, 200, 'public, max-age=60');
-    if (route === 'market') return send(await cmcMarket(env, deps));
-    if (route === 'assets') return send(await cmcAssets(env, deps));
-    const range = String(url.searchParams.get('range') || '24H').toUpperCase();
-    if (!CMC_RANGES[range]) return send({ ok: false, error: 'range must be 24H, 7D, 1M or 3M' }, 400, 'no-store');
-    return send(await cmcHistory(env, range, deps));
+    let body;
+    if (route === 'status') body = await cmcStatus(env, deps);
+    else if (route === 'context') body = await cmcContextAsOf(env, Math.floor(ts));
+    else if (route === 'market') body = await cmcMarket(env, deps);
+    else if (route === 'assets') body = await cmcAssets(env, deps);
+    else body = await cmcHistory(env, range, deps);
+    const text = JSON.stringify(body);
+    if (edge) { try { const put = edge.put(key, new Response(text, { headers: { ...JSON_H, 'Cache-Control': `public, max-age=${EDGE_TTL_S[route]}` } })); if (deps.ctx && deps.ctx.waitUntil) deps.ctx.waitUntil(put.catch(() => {})); else await put; } catch { /* best effort */ } }
+    return new Response(text, { status: 200, headers: { ...corsHeaders, ...JSON_H, 'Cache-Control': `public, max-age=${EDGE_TTL_S[route]}`, 'X-CMC-Integration': CMC_API_VERSION } });
   } catch (e) {
-    return send({ ok: false, error: 'cmc integration error', detail: String((e && e.message) || e).replace(env.CMC_API_KEY || '\u0000', '[redacted]').slice(0, 160) }, 503, 'no-store');
+    return send({ ok: false, error: 'cmc integration error', detail: redact(String((e && e.message) || e), env).slice(0, 160) }, 503, 'no-store');
   }
 }

@@ -81,3 +81,22 @@ CMC_MONTHLY_CREDIT_CAP = "9000"
 binding = "DB"
 database_name = "pulseworker-v2-staging"
 database_id = "5458d504-2778-49ae-bd25-7751f1c49d50"
+
+# CMC integration abuse protection (cmc/api.js checkRateLimit): Cloudflare Workers Rate Limiting, approximate and per location.
+# Per client IP and one global key. The hard credit ceiling is the atomic D1 reservation (cmc/store.js), not these limits.
+# If the account refuses these bindings, remove them: the CMC routes then answer 503 (fail closed), nothing else changes.
+[[ratelimits]]
+name = "CMC_RATE_LIMITER"
+namespace_id = "7301"
+
+  [ratelimits.simple]
+  limit = 30
+  period = 60
+
+[[ratelimits]]
+name = "CMC_GLOBAL_RATE_LIMITER"
+namespace_id = "7302"
+
+  [ratelimits.simple]
+  limit = 300
+  period = 60

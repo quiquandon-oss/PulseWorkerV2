@@ -10,8 +10,14 @@
 //     or key problem, and a 429 is a rate limit);
 //   - HTTP 429 (or CMC error codes 1008-1011) starts a per-isolate cooldown (default 60 s) during which no request is sent;
 //   - a per-isolate token bucket keeps upstream calls under CMC_MAX_CALLS_PER_MINUTE (default 20; the plan allows 50);
-//   - the credit budget (daily and monthly ceilings) is checked by the caller-supplied budget.check() BEFORE the request,
-//     and the actual credit_count CMC reports is recorded by budget.record() after it.
+//   - CREDIT RESERVATION (atomic, global): before EVERY attempt (retries included) budget.reserve(est) must succeed. In D1 it is a
+//     single conditional statement that checks the daily and monthly ceilings and adds the reservation at once, so concurrent
+//     isolates can never both pass a check that only one of them fits (cmc/store.js reserveCredits). est is an upper bound
+//     computed from the request (estimateCredits). After the attempt budget.settle() replaces the reservation by CMC's reported
+//     status.credit_count; when CMC's answer carries no credit count (timeout, network error, non-JSON body) the reservation is
+//     KEPT at its estimate (conservative). A call that would cost credits is refused when no budget is supplied (fail closed);
+//   - LEDGER FAIL-CLOSED: if the reservation or the settlement cannot be written, no request is sent (reservation) or, after a
+//     call, this isolate makes no further CMC request for ledgerFailCooldownMs and the failure is returned and logged.
 // Enablement fails closed: no key -> disabled; CMC_ENABLED = "0" -> disabled (production wrangler.toml ships "0").
 
 export const CMC_CLIENT_VERSION = 'cmc-client-1';
@@ -28,6 +34,7 @@ export const CMC_DEFAULTS = Object.freeze({
   monthlyCreditCap: 9000,   // hard ceiling per calendar month (Basic plan: 15,000; 6,000 kept as headroom for other use)
   cooldownMs: 60 * 1000,    // after a 429
   maxCallsPerMinute: 20,    // per isolate; the plan allows 50/min
+  ledgerFailCooldownMs: 10 * 60 * 1000,
 });
 
 const MIN = 60e3, H = 60 * MIN;
@@ -47,6 +54,21 @@ export const CMC_ENDPOINTS = Object.freeze({
     allowed: ['id', 'time_start', 'time_end', 'interval', 'count', 'convert'] },
   key_info:        { path: '/v1/key/info', ttlMs: 5 * MIN, estCredits: 0, kind: 'account' },
 });
+
+// Upper bound of the credits one request can cost (CMC: 1 credit per call, plus 1 per 100 data points on historical endpoints
+// and per 100/200 records on listings). Historical windows are sized from the request itself, with a margin of 2 points.
+const INTERVAL_MS = { '5m': 5 * 60e3, '10m': 10 * 60e3, '15m': 15 * 60e3, '30m': 30 * 60e3, '1h': 3600e3, '2h': 7200e3, '6h': 6 * 3600e3, '12h': 12 * 3600e3, daily: 24 * 3600e3 };
+export function estimateCredits(endpointKey, params = {}) {
+  const ep = CMC_ENDPOINTS[endpointKey];
+  if (!ep) return Infinity;
+  if (ep.kind !== 'historical') return ep.estCredits;
+  const step = INTERVAL_MS[params.interval];
+  const a = Date.parse(params.time_start), b = Date.parse(params.time_end);
+  if (!step || !Number.isFinite(a) || !Number.isFinite(b) || b < a) return Math.max(ep.estCredits, 5);
+  const points = Math.floor((b - a) / step) + 1;
+  const ids = params.id ? String(params.id).split(',').length : 1;
+  return Math.max(1, Math.ceil((points + 2) / 100)) * ids;
+}
 
 // CMC status.error_code values that mean "rate or credit limit" (documented: 1008 minute, 1009 daily, 1010 monthly, 1011 IP).
 const RATE_CODES = new Set([1008, 1009, 1010, 1011]);
@@ -83,9 +105,10 @@ export function correlationId(now = Date.now()) {
 }
 
 // Per-isolate operational state: cooldown and token bucket. Exposed for /api/cmc/status and for tests (resetCmcClientState).
-const state = { cooldownUntil: 0, calls: [], counters: { upstream_calls: 0, ok: 0, failed: 0, rate_limited: 0, retries: 0, budget_blocked: 0 } };
-export function cmcClientState() { return { cooldown_until: state.cooldownUntil || null, counters: { ...state.counters } }; }
-export function resetCmcClientState() { state.cooldownUntil = 0; state.calls = []; for (const k of Object.keys(state.counters)) state.counters[k] = 0; }
+const state = { cooldownUntil: 0, ledgerFailedUntil: 0, lastLedgerError: null, calls: [],
+  counters: { upstream_calls: 0, ok: 0, failed: 0, rate_limited: 0, retries: 0, budget_blocked: 0, ledger_failures: 0, estimate_exceeded: 0 } };
+export function cmcClientState() { return { cooldown_until: state.cooldownUntil || null, ledger_failed_until: state.ledgerFailedUntil || null, last_ledger_error: state.lastLedgerError, counters: { ...state.counters } }; }
+export function resetCmcClientState() { state.cooldownUntil = 0; state.ledgerFailedUntil = 0; state.lastLedgerError = null; state.calls = []; for (const k of Object.keys(state.counters)) state.counters[k] = 0; }
 
 export function buildCmcUrl(cfg, endpointKey, params = {}) {
   const ep = CMC_ENDPOINTS[endpointKey];
@@ -106,7 +129,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // One allowlisted request. Never throws: returns
 //   { ok, endpoint, http, error, error_code, message, data, credits, cmc_timestamp, attempts, correlation_id, fetched_ts }
-// error is one of: disabled, cooldown, throttled, budget_exhausted, budget_unavailable, timeout, network, http_5xx,
+// error is one of: disabled, cooldown, throttled, ledger_unavailable, budget_exhausted, budget_unavailable, timeout, network, http_5xx,
 //   rate_limited, unauthorized, plan_unsupported, bad_request, too_large, malformed_json, invalid_response, api_error.
 export async function cmcRequest(env, endpointKey, params = {}, deps = {}) {
   const { fetchImpl = fetch, now = () => Date.now(), budget = null, log = null, sleepImpl = sleep } = deps;
@@ -124,23 +147,49 @@ export async function cmcRequest(env, endpointKey, params = {}, deps = {}) {
   let url;
   try { url = buildCmcUrl(cfg, endpointKey, params); } catch (e) { return done({ ok: false, error: 'bad_request', message: e.message }); }
   const t0 = now();
+  if (state.ledgerFailedUntil > t0) return done({ ok: false, error: 'ledger_unavailable', message: `credit ledger write failed (${state.lastLedgerError || 'unknown'}); CMC requests paused until ${new Date(state.ledgerFailedUntil).toISOString()}` });
   if (state.cooldownUntil > t0) return done({ ok: false, error: 'cooldown', message: `rate-limit cooldown until ${new Date(state.cooldownUntil).toISOString()}` });
   state.calls = state.calls.filter((t) => t > t0 - MIN);
   if (state.calls.length >= cfg.max_calls_per_minute) return done({ ok: false, error: 'throttled', message: `per-isolate limit of ${cfg.max_calls_per_minute} calls/minute reached` });
-  if (budget && ep.estCredits > 0) {
-    let b;
-    try { b = await budget.check(ep.estCredits, cfg); } catch (e) { b = { ok: false, error: 'budget_unavailable', message: String(e && e.message || e) }; }
-    if (!b || !b.ok) { state.counters.budget_blocked++; return done({ ok: false, error: (b && b.error) || 'budget_exhausted', message: (b && b.message) || 'credit ceiling reached' }); }
-  }
+  const est = estimateCredits(endpointKey, params);
   const maxAttempts = 1 + CMC_DEFAULTS.retries;
   let last = null;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    // 1) reserve before EVERY attempt (retries included); fail closed on any doubt
+    let token = null;
+    if (est > 0) {
+      if (!budget) { state.counters.budget_blocked++; return done(last ? { ...last, attempts: attempt - 1 } : { ok: false, error: 'budget_unavailable', message: 'no credit budget supplied: request refused' }); }
+      let rsv;
+      try { rsv = await budget.reserve(est, cfg); } catch (e) { rsv = { ok: false, error: 'budget_unavailable', message: `credit reservation failed: ${String(e && e.message || e)}` }; }
+      if (!rsv || !rsv.ok) {
+        state.counters.budget_blocked++;
+        const err = { ok: false, error: (rsv && rsv.error) || 'budget_exhausted', message: (rsv && rsv.message) || 'credit ceiling reached' };
+        if (last) { state.counters.failed++; return done({ ...last, message: `${last.error}; retry not sent: ${err.message}` }); }
+        return done(err);
+      }
+      token = rsv.token;
+    }
+    // 2) one attempt
     state.calls.push(now()); state.counters.upstream_calls++;
     if (attempt > 1) state.counters.retries++;
     last = await attemptOnce(url, cfg, env, fetchImpl);
     last.attempts = attempt;
-    if (budget && (last.credits > 0 || last.http != null)) {
-      try { await budget.record({ endpoint: endpointKey, credits: last.credits || 0, ok: !!last.ok, rate_limited: last.error === 'rate_limited', ts: now() }); } catch { /* recorded best effort; check() fails closed */ }
+    last.est_credits = est;
+    if (last.credits_known && last.credits > est) state.counters.estimate_exceeded++;
+    // 3) settle against CMC's reported cost, in one transaction with the usage statistics; failure -> fail closed
+    if (budget && (token || est === 0)) {
+      try {
+        await budget.settle(token, { endpoint: endpointKey, credits: last.credits || 0, known: !!last.credits_known, ok: !!last.ok, rate_limited: last.error === 'rate_limited', ts: now() });
+      } catch (e) {
+        state.counters.ledger_failures++;
+        state.ledgerFailedUntil = now() + CMC_DEFAULTS.ledgerFailCooldownMs;
+        state.lastLedgerError = redact(String(e && e.message || e), env).slice(0, 120);
+        last.ledger_error = state.lastLedgerError;
+        if (log) { try { log({ msg: 'cmc_ledger_write_failed', endpoint: endpointKey, error: state.lastLedgerError, paused_until: new Date(state.ledgerFailedUntil).toISOString(), correlation_id: cid }); } catch { /* never breaks */ } }
+        // data already received is returned (its reservation stays counted at the estimate); no further CMC request from this isolate
+        if (last.ok) state.counters.ok++; else state.counters.failed++;
+        return done(last);
+      }
     }
     if (last.ok) { state.counters.ok++; return done(last); }
     if (last.error === 'rate_limited') { state.counters.rate_limited++; state.cooldownUntil = now() + CMC_DEFAULTS.cooldownMs; break; }
@@ -166,8 +215,9 @@ async function attemptOnce(url, cfg, env, fetchImpl) {
     try { j = JSON.parse(text); } catch { /* handled below */ }
     const st = j && typeof j === 'object' && j.status && typeof j.status === 'object' ? j.status : null;
     const code = st ? Number(st.error_code) : null;
-    const credits = st && Number.isFinite(Number(st.credit_count)) ? Number(st.credit_count) : 0;
-    const meta = { http, credits, error_code: Number.isFinite(code) ? code : null, message: st && st.error_message ? String(st.error_message) : null,
+    const known = !!st && st.credit_count != null && Number.isFinite(Number(st.credit_count));
+    const credits = known ? Number(st.credit_count) : 0;
+    const meta = { http, credits, credits_known: known, error_code: Number.isFinite(code) ? code : null, message: st && st.error_message ? String(st.error_message) : null,
       cmc_timestamp: st && st.timestamp ? String(st.timestamp) : null };
     if (http === 429 || RATE_CODES.has(code)) return { ok: false, ...meta, error: 'rate_limited' };
     if (http >= 500) return { ok: false, ...meta, error: 'http_5xx' };
@@ -179,7 +229,7 @@ async function attemptOnce(url, cfg, env, fetchImpl) {
     if (!('data' in j) || j.data == null) return { ok: false, ...meta, error: 'invalid_response', message: 'no data field' };
     return { ok: true, ...meta, error: null, data: j.data };
   } catch (e) {
-    return { ok: false, http: null, credits: 0, error: e?.name === 'AbortError' ? 'timeout' : 'network', message: String(e?.message || e) };
+    return { ok: false, http: null, credits: 0, credits_known: false, error: e?.name === 'AbortError' ? 'timeout' : 'network', message: String(e?.message || e) };
   } finally {
     if (timer) clearTimeout(timer);
   }

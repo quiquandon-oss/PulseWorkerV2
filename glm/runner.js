@@ -231,7 +231,12 @@ export async function glmDailySignalRun(env, deps = {}, opts = {}) {
       if (ai.status !== 'answered') { runStatus = ai.status; reason = ai.reason; }
       else {
         const v = validateGlmOutput(ai.raw, pkg, { ungroundedNumbers: deps.ungroundedNumbers });
-        if (!v.ok) { runStatus = 'invalid_output'; validationErrors = v.errors; await ai.record({ ...ai.meta, status: 'invalid_output' }); }
+        if (!v.ok) {
+          runStatus = 'invalid_output';
+          // a cut-off answer is named as such (it used every allowed output token), not only as malformed JSON
+          validationErrors = Number(ai.meta?.output_tokens) >= GLM_LIMITS.maxCompletionTokens ? ['output_truncated_at_max_completion_tokens', ...v.errors] : v.errors;
+          await ai.record({ ...ai.meta, status: 'invalid_output' });
+        }
         else { output = v.value; runStatus = output.status; await ai.record({ ...ai.meta, status: 'ok' }); }
         if (v.dropped && v.dropped.length) { droppedFindings = v.dropped; reason = `dropped ${v.dropped.length} finding(s) with invalid type: ${v.dropped.map((d) => d.type).join(',')}`; }
       }

@@ -120,7 +120,7 @@ describe('07:00 daily run', () => {
     const [model, opts] = ai.run.mock.calls[0];
     expect(model).toBe(GLM_MODEL);
     expect(opts.chat_template_kwargs).toEqual({ enable_thinking: false });
-    expect(opts.max_completion_tokens).toBe(1500);
+    expect(opts.max_completion_tokens).toBe(2200);
     const s = d1.db.prepare("SELECT * FROM glm_signals WHERE horizon_hours = 24").get();
     expect(s.direction).toBe('DOWN');
     expect(s.eligibility).toBe('CANDIDATE');

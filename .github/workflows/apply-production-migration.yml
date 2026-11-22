@@ -1,0 +1,68 @@
+name: Apply production D1 migration
+# Owner authorisation 2026-11-22: apply migration 0033 (GLM decision outcomes) to the production database
+# sentiment-history. Manual only, main only, behind the same fail-closed approval gate and `production` environment
+# (required reviewers) as the Worker deploy. Only allow-listed, purely additive migrations (scripts/production-migration.mjs);
+# before/after evidence shows the new objects exist and no existing table lost rows. Rollback: .ai/rollback/<file>.down.sql.
+on:
+  workflow_dispatch:
+    inputs:
+      migration:
+        description: 'Allow-listed additive migration'
+        required: true
+        type: choice
+        options:
+          - 0033_glm_decision_outcomes.sql
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy-pulseworker-v2
+  cancel-in-progress: false
+
+jobs:
+  approval-gate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify production approval is configured
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/verify_production_environment.py --repo "${{ github.repository }}" --environment production --branch main
+
+  apply:
+    needs: approval-gate
+    if: github.ref == 'refs/heads/main' && needs.approval-gate.result == 'success'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Check the migration is allow-listed and additive
+        run: node scripts/production-migration.mjs check "${{ inputs.migration }}" | tee "$RUNNER_TEMP/evidence.sql"
+      - name: Evidence before
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@3.114.0 d1 execute sentiment-history --remote --json --command "$(cat "$RUNNER_TEMP/evidence.sql")" > "$RUNNER_TEMP/pre.json" && cat "$RUNNER_TEMP/pre.json"
+      - name: Apply
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@3.114.0 d1 execute sentiment-history --remote --yes --file ".ai/migrations/${{ inputs.migration }}"
+      - name: Evidence after and verification
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          npx --yes wrangler@3.114.0 d1 execute sentiment-history --remote --json --command "$(cat "$RUNNER_TEMP/evidence.sql")" > "$RUNNER_TEMP/post.json"
+          node scripts/production-migration.mjs verify "${{ inputs.migration }}" "$RUNNER_TEMP/pre.json" "$RUNNER_TEMP/post.json"
+          npx --yes wrangler@3.114.0 d1 execute sentiment-history --remote --json --command "PRAGMA index_list(glm_decision_outcomes)"

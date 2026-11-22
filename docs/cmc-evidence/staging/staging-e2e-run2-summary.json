@@ -1,0 +1,623 @@
+{
+  "run_ts": "2026-11-22T17:35:34.428Z",
+  "base": "https://pulseworker-v2-staging.quiquandon.workers.dev",
+  "before": {
+    "ledger": {
+      "day": "2026-11-22",
+      "month_start": "2026-11-01",
+      "budget": {
+        "today": {
+          "reserved": 14,
+          "actual": 14,
+          "unknown": 0
+        },
+        "month": {
+          "reserved": 14,
+          "actual": 14,
+          "unknown": 0
+        }
+      },
+      "today": {
+        "calls": 14,
+        "credits": 14,
+        "actual_credits": 14,
+        "errors": 0,
+        "rate_limited": 0
+      },
+      "month": {
+        "calls": 14,
+        "credits": 14,
+        "actual_credits": 14,
+        "errors": 0,
+        "rate_limited": 0
+      },
+      "by_endpoint_month": {
+        "altcoin_season": {
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        "asset_info": {
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        "cmc100": {
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        "fear_greed": {
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        "global_history": {
+          "calls": 4,
+          "credits": 4,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        "global_latest": {
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        "listings_top100": {
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        "quotes_history": {
+          "calls": 4,
+          "credits": 4,
+          "errors": 0,
+          "rate_limited": 0
+        }
+      },
+      "rows": [
+        {
+          "day": "2026-11-22",
+          "endpoint": "altcoin_season",
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        {
+          "day": "2026-11-22",
+          "endpoint": "asset_info",
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        {
+          "day": "2026-11-22",
+          "endpoint": "cmc100",
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        {
+          "day": "2026-11-22",
+          "endpoint": "fear_greed",
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        {
+          "day": "2026-11-22",
+          "endpoint": "global_history",
+          "calls": 4,
+          "credits": 4,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        {
+          "day": "2026-11-22",
+          "endpoint": "global_latest",
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        {
+          "day": "2026-11-22",
+          "endpoint": "listings_top100",
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        {
+          "day": "2026-11-22",
+          "endpoint": "quotes_history",
+          "calls": 4,
+          "credits": 4,
+          "errors": 0,
+          "rate_limited": 0
+        }
+      ]
+    },
+    "account": {
+      "ok": true,
+      "plan": {
+        "credit_limit_monthly": 15000,
+        "rate_limit_minute": 50,
+        "credit_limit_monthly_reset_timestamp": "2026-12-01T00:00:00.000Z"
+      },
+      "usage": {
+        "credits_used_today": 104,
+        "credits_used_month": 104,
+        "credits_left_month": 14896
+      },
+      "fetched_ts": 1795368894885,
+      "credits": 0
+    }
+  },
+  "after": {
+    "ledger": {
+      "day": "2026-11-22",
+      "month_start": "2026-11-01",
+      "budget": {
+        "today": {
+          "reserved": 14,
+          "actual": 14,
+          "unknown": 0
+        },
+        "month": {
+          "reserved": 14,
+          "actual": 14,
+          "unknown": 0
+        }
+      },
+      "today": {
+        "calls": 14,
+        "credits": 14,
+        "actual_credits": 14,
+        "errors": 0,
+        "rate_limited": 0
+      },
+      "month": {
+        "calls": 14,
+        "credits": 14,
+        "actual_credits": 14,
+        "errors": 0,
+        "rate_limited": 0
+      },
+      "by_endpoint_month": {
+        "altcoin_season": {
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        "asset_info": {
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        "cmc100": {
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        "fear_greed": {
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        "global_history": {
+          "calls": 4,
+          "credits": 4,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        "global_latest": {
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        "listings_top100": {
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        "quotes_history": {
+          "calls": 4,
+          "credits": 4,
+          "errors": 0,
+          "rate_limited": 0
+        }
+      },
+      "rows": [
+        {
+          "day": "2026-11-22",
+          "endpoint": "altcoin_season",
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        {
+          "day": "2026-11-22",
+          "endpoint": "asset_info",
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        {
+          "day": "2026-11-22",
+          "endpoint": "cmc100",
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        {
+          "day": "2026-11-22",
+          "endpoint": "fear_greed",
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        {
+          "day": "2026-11-22",
+          "endpoint": "global_history",
+          "calls": 4,
+          "credits": 4,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        {
+          "day": "2026-11-22",
+          "endpoint": "global_latest",
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        {
+          "day": "2026-11-22",
+          "endpoint": "listings_top100",
+          "calls": 1,
+          "credits": 1,
+          "errors": 0,
+          "rate_limited": 0
+        },
+        {
+          "day": "2026-11-22",
+          "endpoint": "quotes_history",
+          "calls": 4,
+          "credits": 4,
+          "errors": 0,
+          "rate_limited": 0
+        }
+      ]
+    },
+    "account": {
+      "ok": true,
+      "plan": {
+        "credit_limit_monthly": 15000,
+        "rate_limit_minute": 50,
+        "credit_limit_monthly_reset_timestamp": "2026-12-01T00:00:00.000Z"
+      },
+      "usage": {
+        "credits_used_today": 104,
+        "credits_used_month": 104,
+        "credits_left_month": 14896
+      },
+      "fetched_ts": 1795368934396,
+      "credits": 0
+    }
+  },
+  "passed": 41,
+  "failed": 0,
+  "results": [
+    {
+      "pass": true,
+      "check": "no key-shaped value in /api/cmc/status"
+    },
+    {
+      "pass": true,
+      "check": "production Worker has no /api/cmc routes (404)",
+      "detail": {
+        "status": 404
+      }
+    },
+    {
+      "pass": true,
+      "check": "no key-shaped value in /api/cmc/status"
+    },
+    {
+      "pass": true,
+      "check": "status answers"
+    },
+    {
+      "pass": true,
+      "check": "integration enabled on staging with the secret configured",
+      "detail": {
+        "enabled": true,
+        "reason": "enabled",
+        "key_configured": true,
+        "base_url": "https://pro-api.coinmarketcap.com",
+        "timeout_ms": 8000,
+        "daily_credit_cap": 300,
+        "monthly_credit_cap": 9000,
+        "max_calls_per_minute": 20,
+        "retries": 1,
+        "cooldown_ms_after_429": 60000
+      }
+    },
+    {
+      "pass": true,
+      "check": "both Cloudflare rate-limit bindings active",
+      "detail": {
+        "per_ip": {
+          "binding": "CMC_RATE_LIMITER",
+          "limit": 30,
+          "period_s": 60,
+          "configured": true
+        },
+        "global": {
+          "binding": "CMC_GLOBAL_RATE_LIMITER",
+          "limit": 300,
+          "period_s": 60,
+          "configured": true
+        },
+        "note": "Cloudflare rate limits are approximate and per location; the credit ceiling is enforced separately by the atomic D1 reservation. No authentication: the routes are public by design (OD-06)."
+      }
+    },
+    {
+      "pass": true,
+      "check": "ceilings 300/day, 9,000/month"
+    },
+    {
+      "pass": true,
+      "check": "no key-shaped value in /api/cmc/market"
+    },
+    {
+      "pass": true,
+      "check": "market answers"
+    },
+    {
+      "pass": true,
+      "check": "market: plausible live total cap and BTC dominance",
+      "detail": {
+        "cap": 2078280266720.5137,
+        "dom": 58.786409431771
+      }
+    },
+    {
+      "pass": true,
+      "check": "eight indicators, each with formula, source and timestamp"
+    },
+    {
+      "pass": true,
+      "check": "provenance for six datasets",
+      "detail": [
+        "global_latest:live/miss",
+        "listings_top100:live/miss",
+        "fear_greed:live/miss",
+        "altcoin_season:live/miss",
+        "cmc100:live/miss",
+        "global_history:1M:historical/miss"
+      ]
+    },
+    {
+      "pass": true,
+      "check": "attribution present"
+    },
+    {
+      "pass": true,
+      "check": "global metrics observed within 30 min",
+      "detail": {
+        "age_min": 2
+      }
+    },
+    {
+      "pass": true,
+      "check": "no key-shaped value in /api/cmc/history?range=24H"
+    },
+    {
+      "pass": true,
+      "check": "history 24H: market cap and BTC series",
+      "detail": {
+        "n": 96,
+        "interval": "15m"
+      }
+    },
+    {
+      "pass": true,
+      "check": "no key-shaped value in /api/cmc/history?range=7D"
+    },
+    {
+      "pass": true,
+      "check": "history 7D: market cap and BTC series",
+      "detail": {
+        "n": 84,
+        "interval": "2h"
+      }
+    },
+    {
+      "pass": true,
+      "check": "no key-shaped value in /api/cmc/history?range=1M"
+    },
+    {
+      "pass": true,
+      "check": "history 1M: market cap and BTC series",
+      "detail": {
+        "n": 30,
+        "interval": "daily"
+      }
+    },
+    {
+      "pass": true,
+      "check": "no key-shaped value in /api/cmc/history?range=3M"
+    },
+    {
+      "pass": true,
+      "check": "history 3M: market cap and BTC series",
+      "detail": {
+        "n": 90,
+        "interval": "daily"
+      }
+    },
+    {
+      "pass": true,
+      "check": "no key-shaped value in /api/cmc/assets"
+    },
+    {
+      "pass": true,
+      "check": "assets: BTC, ETH, LINK"
+    },
+    {
+      "pass": true,
+      "check": "BTC: CMC aggregate vs venue spread",
+      "detail": {
+        "price": 60776.800910579834,
+        "spread_bps": 1.6
+      }
+    },
+    {
+      "pass": true,
+      "check": "BTC: latest resolved 24 h k-NN window cross-check reported",
+      "detail": {
+        "available": false,
+        "reason": "no resolved 24 h forecast"
+      }
+    },
+    {
+      "pass": true,
+      "check": "ETH: CMC aggregate vs venue spread",
+      "detail": {
+        "price": 1711.375427608578,
+        "spread_bps": 3.9
+      }
+    },
+    {
+      "pass": true,
+      "check": "ETH: latest resolved 24 h k-NN window cross-check reported",
+      "detail": {
+        "available": false,
+        "reason": "no resolved 24 h forecast"
+      }
+    },
+    {
+      "pass": true,
+      "check": "LINK: CMC aggregate vs venue spread",
+      "detail": {
+        "price": 8.811473515444025,
+        "spread_bps": -1.7
+      }
+    },
+    {
+      "pass": true,
+      "check": "LINK: latest resolved 24 h k-NN window cross-check reported",
+      "detail": {
+        "available": false,
+        "reason": "no resolved 24 h forecast"
+      }
+    },
+    {
+      "pass": true,
+      "check": "no key-shaped value in /api/cmc/context?ts=1795368895244"
+    },
+    {
+      "pass": true,
+      "check": "context (as-of, D1 only) answers",
+      "detail": {
+        "global": true
+      }
+    },
+    {
+      "pass": true,
+      "check": "no key-shaped value in /api/cmc/context?ts=1795372495364"
+    },
+    {
+      "pass": true,
+      "check": "context rejects a future timestamp"
+    },
+    {
+      "pass": true,
+      "check": "no key-shaped value in /api/cmc/market"
+    },
+    {
+      "pass": true,
+      "check": "warm market request served from cache (no new CMC call)",
+      "detail": {
+        "edge": "hit",
+        "ms": 109
+      }
+    },
+    {
+      "pass": true,
+      "check": "sustained burst from one IP is rate limited (429 + Retry-After: 60)",
+      "detail": {
+        "parallel_45": {
+          "n429": 0
+        },
+        "sequential_90": {
+          "n429": 42,
+          "first_429_at_request": 22,
+          "seconds": 6
+        },
+        "retryAfter": "60"
+      }
+    },
+    {
+      "pass": true,
+      "check": "no key-shaped value in /api/cmc/status"
+    },
+    {
+      "pass": true,
+      "check": "ledger invariant: reserved = actual + unknown, non-empty (no open reservation left)",
+      "detail": {
+        "reserved": 14,
+        "actual": 14,
+        "unknown": 0
+      }
+    },
+    {
+      "pass": true,
+      "check": "CMC account counter readable through the Worker (key/info, 0 credits)",
+      "detail": {
+        "credits_used_today": 104,
+        "credits_used_month": 104,
+        "credits_left_month": 14896
+      }
+    },
+    {
+      "pass": true,
+      "check": "within the daily and monthly ceilings",
+      "detail": {
+        "today": {
+          "reserved": 14,
+          "actual": 14,
+          "unknown": 0
+        },
+        "month": {
+          "reserved": 14,
+          "actual": 14,
+          "unknown": 0
+        }
+      }
+    }
+  ]
+}

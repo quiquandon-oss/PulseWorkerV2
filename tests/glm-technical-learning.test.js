@@ -112,7 +112,7 @@ describe('technical evidence in the GLM package', () => {
   it('decision memory: snapshot id/hash, labels, learning refs, baseline and forecast refs stored with the run; versions bumped', async () => {
     await glmDailySignalRun(mkEnv(ON, aiConsistent()), deps(), { scheduledTs: CUT, now: clock });
     const rr = run();
-    expect([rr.input_version, rr.prompt_version, rr.schema_version, rr.rule_version]).toEqual(['glm-input-4', 'glm-prompt-4', 'glm-signal-3', 'glm-qual-0.5']);
+    expect([rr.input_version, rr.prompt_version, rr.schema_version, rr.rule_version]).toEqual(['glm-input-4', 'glm-prompt-5', 'glm-signal-3', 'glm-qual-0.5']);
     const ctx = JSON.parse(rr.usage_json).decision_context;
     expect(ctx.technical.primary).toMatchObject({ timeframe: '4h', status: 'ok', calc_version: 'tech-1.0.0' });
     expect(ctx.technical.primary.hash).toMatch(/^[0-9a-f]{64}$/);
@@ -165,6 +165,15 @@ describe('technical evidence in the GLM package', () => {
     const rr = run();
     expect(JSON.parse(rr.missing_json)).toEqual(expect.arrayContaining(['technical_4h:http_500', 'technical_1d:http_500']));
     expect(JSON.parse(rr.output_json).technical_assessment.trend).toBe('unavailable');
+  });
+
+  it('an answer that used every output token is recorded as truncated (production 2026-11-22 10:00 failure mode)', async () => {
+    const ai = { run: vi.fn(async () => ({ response: '{"status":"completed","horizons":[{"horizon_hours":24,"dir', usage: { prompt_tokens: 8000, completion_tokens: 2200 } })) };
+    const r = await glmDailySignalRun(mkEnv(ON, ai), deps(), { scheduledTs: CUT, now: clock });
+    expect(r.status).toBe('invalid_output');
+    expect(JSON.parse(run().validation_errors_json)).toEqual(['output_truncated_at_max_completion_tokens', 'malformed_json']);
+    expect(ai.run.mock.calls[0][1].max_completion_tokens).toBe(2200);
+    expect(ai.run.mock.calls[0][1].messages[0].content).toContain('Be concise');
   });
 
   it('kill switches off: no candle read, no learning query, package as glm-input-3 inputs', async () => {

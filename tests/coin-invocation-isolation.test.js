@@ -124,8 +124,9 @@ describe('wrangler.toml cron configuration', () => {
     const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
     const match = toml.match(/crons\s*=\s*\[([^\]]*)\]/);
     expect(match).not.toBeNull();
-    const crons = match[1].split(',').map((s) => s.trim().replace(/^"|"$/g, ''));
-    expect(crons).toEqual(['0 * * * *', '0 7 * * *']);
+    const crons = JSON.parse('[' + match[1] + ']');
+    // still 2 triggers: the second carries 07:00 (daily jobs) and the scheduled GLM hours (OD-23, 2026-11-22)
+    expect(crons).toEqual(['0 * * * *', '0 2,5,7,10,11,14,17,19,22,23 * * *']);
   });
 });
 

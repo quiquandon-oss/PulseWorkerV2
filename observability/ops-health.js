@@ -268,9 +268,12 @@ export async function getOpsHealth(env, { now = Date.now(), freshness = null, ch
     why: failed.length === reads.length ? 'every read failed' : failed.length ? `${failed.length} of ${reads.length} reads failed` : 'every read succeeded',
     last_success_ts: failed.length === reads.length ? null : now, last_attempt_ts: now, expected_ms: null, source: `${reads.length} bounded reads in this response`,
     details: failed.length ? { errors: failed.map((r) => r.error) } : null });
-  const hourly = scheduledLast('0 * * * *'), dailyCron = scheduledLast('0 7 * * *');
+  // OD-23 (2026-11-22): the daily trigger became '0 2,5,7,10,11,14,17,19,22,23 * * *' (07:00 daily jobs + scheduled GLM
+  // hours); the old key still counts for days recorded before the change.
+  const newest = (...xs) => xs.filter((x) => x != null).reduce((m, x) => (m == null || x > m ? x : m), null);
+  const hourly = scheduledLast('0 * * * *'), dailyCron = newest(scheduledLast('0 7 * * *'), scheduledLast('0 2,5,7,10,11,14,17,19,22,23 * * *'));
   add({ id: 'cron_hourly', name: 'Scheduled cron: hourly (0 * * * *)', category: 'infra', source: 'D1 d1_usage_daily (scheduled invocations)', ev: { readable: usage.ok, lastSuccessTs: hourly, lastAttemptTs: hourly, expectedMs: H, graceMs: 30 * 60e3 } });
-  add({ id: 'cron_daily', name: 'Scheduled cron: daily (0 7 * * *)', category: 'infra', source: 'D1 d1_usage_daily (scheduled invocations)', ev: { readable: usage.ok, lastSuccessTs: dailyCron, lastAttemptTs: dailyCron, expectedMs: D, graceMs: H } });
+  add({ id: 'cron_daily', name: 'Scheduled cron: daily 07:00 + GLM hours', category: 'infra', source: 'D1 d1_usage_daily (scheduled invocations)', ev: { readable: usage.ok, lastSuccessTs: dailyCron, lastAttemptTs: dailyCron, expectedMs: D, graceMs: H } });
   const lastCall = ledger.rows[0];
   add({ id: 'glm_provider', name: 'GLM inference provider (Workers AI)', category: 'infra', source: 'D1 sv2_ai_neurons (latest model call)',
     ev: { enabled: flag(env, 'GLM_INFERENCE_ENABLED'), readable: ledger.ok, lastSuccessTs: (() => { const ok = ledger.rows.find((r) => r.status === 'ok' || r.status === 'invalid_output'); return ok ? n(ok.reserved_ts) : null; })(),

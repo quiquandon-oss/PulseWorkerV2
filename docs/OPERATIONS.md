@@ -387,3 +387,26 @@ from HTTP reads: `/chart-data` 1.04M (247 calls), `/api/comparison/v1-v2` 0.89M 
    2026-11-20). Call volume was the cause, so caching is the remedy, not a schema change.
 4. **CI** (CryptoPulseV2): the stage2 browser smoke serves Worker APIs from a recorded fixture and no longer reads
    production.
+
+## 15. GLM: up to 10 analyses a day, 5,000-Neuron budget (owner decision OD-23, 2026-11-22)
+
+- **Budget:** `GLM_DAILY_NEURONS = "5000"`, code clamp `GLM_DAILY_NEURONS_MAX = 5000` (50 % of the account's free
+  10,000 Neurons/day, was 300 / 1,000). One analysis reserves about 205 and uses about 95, so 10 analyses fit with room.
+  The account allowance is shared with V1 (`sentiment-ff75` calls a small Workers AI model for catalyst checks, whale,
+  liquidation and trader analysis) and staging (≤ 200). If the allowance is ever exhausted, Workers AI answers 3036,
+  GLM records `quota_exhausted` and stops for the day; V2 decisions, predictions, TimesFM and Chronos are unaffected
+  (GLM only adds a bounded input).
+- **Schedule:** the 07:00 daily run plus 9 scheduled hours (02, 05, 10, 11, 14, 17, 19, 22, 23 UTC; never a prediction
+  tick hour). The second cron trigger became `0 2,5,7,10,11,14,17,19,22,23 * * *` (still 2 triggers: the account
+  allows 5 and V1 uses 3). At 07:00 it runs the daily jobs unchanged; at the other hours only `glmScheduledRun`, in
+  its own invocation with a full D1 query budget (the hourly chain has ~5 of its 50 queries left, too few for one
+  analysis, so it steps aside with `scheduled_window`).
+- **Each scheduled run** is the daily run at an hourly cutoff: budget gate, one analysis, pending forecasts recorded as
+  covered. An unchanged package is never sent twice (`duplicate_package`, no Neurons). An unanswered run never replaces
+  the signal in force. `GET /api/glm/runs` shows `origin: scheduled`.
+- **Unchanged:** qualification thresholds, the 0.03 influence cap and no-flip. Persistence still compares with the
+  previous day's signal (cutoff 18–30 h earlier), so more runs a day do not make a direction eligible faster.
+- **Frozen protocol GLM-PE-1:** it counts `ELIGIBLE` signals; with more runs a day their validity windows overlap.
+  The protocol is not changed; its analysis must group overlapping signals (owner to decide when the analysis is due).
+- **Switches:** `GLM_RUN_HOURS_UTC = ""` stops the scheduled hours (07:00 stays); `GLM_INFERENCE_ENABLED = "0"` stops all
+  model calls.

@@ -1,4 +1,6 @@
-# CMC integration: release readiness (2026-11-22, 19:10 UTC)
+# CMC integration: release readiness (2026-11-22, updated 19:54 UTC)
+
+Release sequence: `docs/CMC_PRODUCTION_RELEASE_PLAN.md`. Production baseline moved at 19:19:55 UTC by the owner's own release of PR #204 (deployment `7217a293…`, commit `ec0a62e`); it still has no CMC routes.
 
 Phases 1–5 of the licensing green-light mandate are complete. **Phase 6 (production) is stopped before the merge**: one required safety
 condition cannot be confirmed from this session, and two steps need the owner (see the last section). Nothing was merged or deployed to
@@ -22,7 +24,8 @@ production; production is identical to the recorded baseline (`docs/cmc-evidence
 | Disabled state; missing key | **PASS** | `CMC_STAGING_E2E_RESULTS.md` #15–#16; non-allowlisted base URL → disabled |
 | Desktop / tablet 768 / phone 360 | **PASS** | live check 28/28; mocked smoke 49/49 |
 | Prediction, model-selection, k-NN, TimesFM, Chronos, GLM, Sentiment V2 unchanged | **PASS** | no file under `glm/`, `sentiment-v2/`, `technical/`, `comparison/`, `events/`, `observability/`, `learning/` changed; `worker.js` = 1 import + 1 route dispatch |
-| Degraded (ledger write failure), invalid credentials | **NOT TESTED on staging** | PASS in the local suite only (destructive or would replace the owner's secret) |
+| Invalid CMC key | **PASS (deployed)** | temporary fault-test Worker with a fake key (deleted after); `unauthorized`, no retry, reservations released, data STALE. Finding: `/status` health stays OK (auth failure only under `cmc_account`) |
+| Failed credit-ledger write; DEGRADED; recovery | **PASS (deployed staging)** | `cmc_usage_daily` renamed for 34 s: settlement rolled back, reservation kept, isolate pause, DEGRADED; restored with rows intact; recovery settled normally (`docs/cmc-evidence/staging/fault-tests/`) |
 | Backend regression | **PASS** | 84 files / 1,889 tests |
 | Frontend regression | **PASS, 3 pre-existing failures** | units 189/189; smokes all pass except stage2 54/3 (identical on base `44eef68`) |
 

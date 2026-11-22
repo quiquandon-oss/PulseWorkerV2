@@ -11167,17 +11167,17 @@ const pulseWorkerHandlers = {
         const cacheKey = new Request(`${url.origin}/api/sentiment-v2/comparison?period=${period}`, { method: 'GET' });
         if (edge) {
           const hit = await edge.match(cacheKey);
-          if (hit) return new Response(hit.body, { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300', 'X-SV2-Cache': 'edge' } });
+          if (hit) return new Response(hit.body, { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=900', 'X-SV2-Cache': 'edge' } });
         }
         const { result, cache } = await getSentimentV2ComparisonCached(env, period, Date.now());
         const body = JSON.stringify(result);
         // This inner handler receives no execution context (see its signature), so the cache write is awaited; a failed write never fails the request.
         if (edge) {
-          try { await edge.put(cacheKey, new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' } })); }
+          try { await edge.put(cacheKey, new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=900' } })); }
           catch (cacheErr) { console.error('sentiment v2 cache put failed:', String(cacheErr)); }
         }
         return new Response(body, { headers: { ...corsHeaders, 'Content-Type': 'application/json',
-          'Cache-Control': 'public, max-age=300', 'X-SV2-Cache': cache } });
+          'Cache-Control': 'public, max-age=900', 'X-SV2-Cache': cache } });
       } catch (err) {
         return new Response(JSON.stringify({ ok: false, error: String(err) }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
@@ -12282,14 +12282,45 @@ async function serveWithRouteCache(request, env, ctx, handle) {
     headers.set('X-Route-Cache', 'hit');
     return new Response(hit.body, { status: hit.status, headers });
   }
+  // Second layer (2026-11-22, D1 free-tier alert): the Cache API, shared by every isolate in a location. An isolate
+  // cache alone missed on most requests because requests land on many isolates. Same key (URL + epoch), so a tick
+  // still invalidates everything and other writes are visible within the hour, as documented above.
+  const edge = env && env.ROUTE_EDGE_CACHE === '0' ? null : routeEdgeCache();
+  const edgeKey = edge ? routeEdgeKey(url, key) : null;
+  if (edge) {
+    try {
+      const e = await edge.match(edgeKey);
+      if (e) {
+        const body = await e.text();
+        const headers = [...e.headers.entries()].filter(([k]) => k.toLowerCase() !== 'cache-control');
+        routeCachePut(key, { status: 200, headers, body });
+        const out = new Headers(headers);
+        out.set('X-Route-Cache', 'edge');
+        return new Response(body, { status: 200, headers: out });
+      }
+    } catch (err) { console.error('route edge cache read failed:', String(err)); }
+  }
   const response = await handle();
   if (!response || response.status !== 200) return response;
   const body = await response.text();
   const headers = [...response.headers.entries()];
   routeCachePut(key, { status: response.status, headers, body });
+  if (edge) {
+    const stored = new Headers(headers);
+    stored.set('Cache-Control', `public, max-age=${ROUTE_EDGE_TTL_S}`);
+    const put = edge.put(edgeKey, new Response(body, { status: 200, headers: stored })).catch((err) => console.error('route edge cache write failed:', String(err)));
+    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(put); else await put;
+  }
   const out = new Headers(headers);
   out.set('X-Route-Cache', 'miss');
   return new Response(body, { status: response.status, headers: out });
+}
+
+// The epoch already changes every hour, so an entry is never served past its hour; the TTL only bounds storage.
+const ROUTE_EDGE_TTL_S = 3600;
+function routeEdgeCache() { return typeof caches !== 'undefined' && caches && caches.default ? caches.default : null; }
+function routeEdgeKey(url, key) {
+  return new Request(`${url.origin}/__route-cache${url.pathname}?k=${encodeURIComponent(key)}`, { method: 'GET' });
 }
 
 // =====================================================================

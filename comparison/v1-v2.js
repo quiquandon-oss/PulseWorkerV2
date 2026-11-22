@@ -17,7 +17,7 @@
 // V1 direction is a PROPOSED comparison convention (OD-12): > 55 UP, < 45 DOWN, else no call. Never production logic.
 
 export const COMPARISON_VERSION = 'cmp-v1-v2-1';
-export const COMPARISON_LIMITS = Object.freeze({ maxLimit: 500, defaultLimit: 200, v1MaxAgeMs: 3 * 3600 * 1000, cacheSeconds: 300, minResolvedPairs: 30, claimMinN: 100 });
+export const COMPARISON_LIMITS = Object.freeze({ maxLimit: 500, defaultLimit: 200, v1MaxAgeMs: 3 * 3600 * 1000, cacheSeconds: 900, minResolvedPairs: 30, claimMinN: 100 });
 export const PERIODS = Object.freeze({ '24h': 24 * 3600 * 1000, '7d': 7 * 86400 * 1000, '30d': 30 * 86400 * 1000, all: null });
 export const V1_BANDS = Object.freeze([
   { key: '50/50', lo: 50, hi: 50, proposed: false },

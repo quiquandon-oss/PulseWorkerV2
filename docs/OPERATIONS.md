@@ -366,3 +366,24 @@ Rule `glm-out-0.2` (`glm/signal.js` `validateGlmOutput`):
 - Findings are explanation only: `qualifySignal` never reads them, so a drop cannot create, strengthen or
   change a signal. Qualification thresholds, the 0.03 influence cap, the 300-Neuron budget and the ledger
   accounting are unchanged.
+
+## 14. D1 read reduction after the free-tier alert (owner decision 2026-11-22)
+
+Cloudflare reported 97 % of the 5M rows-read daily limit on 2026-11-21. This Worker recorded at least 4.06M, mostly
+from HTTP reads: `/chart-data` 1.04M (247 calls), `/api/comparison/v1-v2` 0.89M (311), its `/summary` 0.47M (161),
+`/api/sentiment-v2/comparison` 0.24M (169), calibration pages about 0.49M. The hourly cron read 0.58M.
+
+1. **Shared edge cache for the read-route cache** (`serveWithRouteCache`). The in-isolate cache missed on most requests
+   because requests land on many isolates (two consecutive `/calibration` requests: `miss`, `miss`). A second layer in the
+   Cache API (`caches.default`, free, shared by the isolates of a location) now stores each 200 response under the same
+   key (URL + epoch). A tick still invalidates everything; writes outside a tick are visible within the hour, as before.
+   Responses carry `X-Route-Cache: hit | edge | miss`; the 1 h storage TTL is not sent to browsers. Switch off with
+   `ROUTE_EDGE_CACHE = "0"` (`ROUTE_CACHE = "0"` bypasses both layers).
+2. **Comparison caches 5 → 15 min** (`/api/comparison/v1-v2[/summary]`, `/api/sentiment-v2/comparison`). The
+   comparison page requests 3 summaries and 6 record lists per view; the data changes at most hourly.
+3. **Indexes reviewed, none added.** The heavy routes read about what they return: `/chart-data` returns the full price
+   series and prediction log (≈ 4.2k rows per call for a 340 KB answer); calibration pages return every resolved
+   prediction of a horizon; the comparison query already uses its indexes (1,671 rows for LIMIT 501, measured
+   2026-11-20). Call volume was the cause, so caching is the remedy, not a schema change.
+4. **CI** (CryptoPulseV2): the stage2 browser smoke serves Worker APIs from a recorded fixture and no longer reads
+   production.

@@ -19,6 +19,8 @@ HTTP GET). Raw output: `docs/cmc-evidence/staging/baseline-17-23Z-before-staging
 | Production deploy workflow runs triggered by this work | — | none (no push to `main`) | **PASS** |
 | Prediction / selection / calibration / GLM / Sentiment V2 code changed by the PRs | — | no file under `glm/`, `sentiment-v2/`, `technical/`, `comparison/` changed; `worker.js` changes = 1 import + 1 route dispatch | **PASS** |
 
+Re-checked again at **18:07:36 UTC**, after the last staging deploy: deployment, version, secret names, D1 fingerprint and the five 404s are identical (`final-state-18-07Z.txt`).
+
 Notes:
 - The production deployment `dfc7a14d` at 17:14:41 UTC predates this staging work (first staging deploy 17:25:54) and comes from `main`'s
   own release process, not from these PRs.

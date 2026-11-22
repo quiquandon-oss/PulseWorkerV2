@@ -14,7 +14,7 @@ Currency spent: **0**. All figures below are CMC's own account counter (`current
 | **Staging** warm E2E run, browser checks, disabled test | 104 → 104 | 0 | caches (edge, isolate, D1) |
 | **Staging** outage test (CMC base URL replaced) | 104 → 104 | 0 | CMC never contacted; ledger kept 6 unknown estimates |
 | **Staging** recovery (stale datasets re-fetched) | 104 → 108 | 4 | |
-| **Staging** daily-ceiling test | see E2E results | 0 expected | refused before any request |
+| **Staging** daily-ceiling test | 108 → 108 | 0 | refused `budget_exhausted` before any request (ledger unchanged) |
 
 **Month total: 108 of 15,000 credits (0.72 %).**
 

@@ -31,7 +31,8 @@ merged; both remain drafts. Raw evidence: `docs/cmc-evidence/staging/`.
 | 17:53:17 | `1ed32a92-ca3c-4ff9-80b4-2d27aa80daea` | wrangler `--var CMC_DAILY_CREDIT_CAP:24` | Ceiling test (first attempt, inconclusive) |
 | 17:53:40 | `029df242-9e87-4992-bd6c-4309ec690a51` | wrangler, normal config | Restored |
 
-Later ceiling re-test and the final state: see `CMC_STAGING_E2E_RESULTS.md`.
+| 18:06:59 | `c44a4f0b-78ec-4615-acb2-2f980ecd1e45` | wrangler `--var CMC_DAILY_CREDIT_CAP:24` | Ceiling test (refused `budget_exhausted`, PASS) |
+| 18:07:21 | `b1856ebf-03df-497c-b90f-53f432130bb2` | wrangler, normal config, commit `4016018` | **Final state: normal, enabled** |
 
 The rate-limit bindings **were accepted by the account** (wrangler output: `env.CMC_RATE_LIMITER (30 requests/60s)`,
 `env.CMC_GLOBAL_RATE_LIMITER (300 requests/60s)`), so the Workers Free availability question is answered.

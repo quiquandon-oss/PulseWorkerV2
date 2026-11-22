@@ -90,7 +90,7 @@ export const GLM_ELIGIBILITY = Object.freeze({
   free_allocation: Object.freeze({ verified: true, value: '10,000 Neurons/day, account-wide, reset 00:00 UTC', source: 'Workers AI pricing page' }),
   rate_limit: Object.freeze({ verified: true, value: '300 requests/min (text generation)', source: 'Workers AI limits page' }),
   // Owner activation 2026-11-20: inference enabled with these two items still unverified. Mitigation: account is on Workers
-  // Free (no billing beyond the allocation, error 3036), GLM is capped by GLM_DAILY_NEURONS (one call/day, <= 3% of the
+  // Free (no billing beyond the allocation, error 3036), GLM is capped by GLM_DAILY_NEURONS (OD-23: up to 10 calls/day; was one call/day, <= 3% of the
   // 10,000 free Neurons), and every failure falls back to the baseline.
   v1_neuron_usage: Object.freeze({ verified: false, blocker: 'v1_neuron_usage_unmeasured', accepted_by_owner: '2026-11-20',
     needed: 'Workers AI dashboard (or GraphQL aiInferenceAdaptiveGroups, Account Analytics Read) daily Neurons for the last 7-30 days' }),

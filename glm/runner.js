@@ -30,6 +30,21 @@ export function glmFlags(env) {
 
 // The information cutoff of a daily run: 07:00:00 UTC of the scheduled day (or of the previous day before 07:00).
 export const GLM_DAILY_HOUR_UTC = 7;   // the '0 7 * * *' cron
+// Owner decision 2026-11-22 (OD-23): up to 10 GLM analyses a day = the 07:00 daily run + 9 scheduled runs, each in its
+// own cron invocation (GLM_SCHEDULE_CRON), at hours that are not prediction ticks (divisible by 3). GLM_RUN_HOURS_UTC overrides
+// the list ("" = none). A scheduled run is the same function as the daily run at an hourly cutoff; an unchanged package
+// is never sent twice (package_hash), so a quiet hour costs no Neurons. Persistence still compares with the previous
+// day's signal (persistenceGapMs), so more runs per day do not make a direction eligible faster.
+export const GLM_RUN_HOURS_DEFAULT = [2, 5, 10, 11, 14, 17, 19, 22, 23];
+// One cron trigger (the account allows 5) fires at 07:00 and every scheduled hour: 07:00 keeps the daily jobs, the other
+// hours run glmScheduledRun in an invocation of their own (the hourly chain has ~5 of its 50 D1 queries left for GLM).
+export const GLM_SCHEDULE_CRON = '0 2,5,7,10,11,14,17,19,22,23 * * *';
+export function glmRunHours(env = {}) {
+  const raw = env.GLM_RUN_HOURS_UTC;
+  const list = raw === undefined || raw === null ? GLM_RUN_HOURS_DEFAULT
+    : String(raw).split(',').map((x) => x.trim()).filter((x) => x !== '').map(Number);
+  return [...new Set(list.filter((h) => Number.isInteger(h) && h >= 0 && h <= 23 && h % 3 !== 0 && h !== GLM_DAILY_HOUR_UTC))].sort((a, b) => a - b);
+}
 export function glmCutoff(ts) {
   const d = new Date(ts);
   let c = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), GLM_DAILY_HOUR_UTC, 0, 0);
@@ -115,6 +130,8 @@ export async function glmDailySignalRun(env, deps = {}, opts = {}) {
   const started = now();
   const cutoff = Number.isFinite(opts.cutoffTs) ? opts.cutoffTs : glmCutoff(opts.scheduledTs ?? started);
   const trigger = opts.trigger || null;   // forecast-triggered run (glmForecastTrigger): { source, ref, forecast_ts, counterpart }
+  const slot = Number.isInteger(opts.slot) ? opts.slot : null;   // scheduled run hour (glmRunHours), else null
+  const slotTag = slot === null ? null : `scheduled:${String(slot).padStart(2, '0')}`;
   const db = env.DB;
   const usage = { d1_calls: 0, d1_rows_read: 0, d1_rows_written: 0 };
   try {
@@ -150,7 +167,7 @@ export async function glmDailySignalRun(env, deps = {}, opts = {}) {
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     ).bind(runId, 'BTC', cutoff, started, pkg.package_hash, GLM_INPUT_VERSION, GLM_PROMPT_VERSION, GLM_SCHEMA_VERSION, 'started',
       pkg.items.length, pkg.excluded.length, pkg.prompt.bytes, JSON.stringify(pkg.input_refs), JSON.stringify(pkg.header.missing),
-      GLM_RULE_VERSION, trigger ? `trigger:${trigger.ref};` : null).run();
+      GLM_RULE_VERSION, trigger ? `trigger:${trigger.ref};` : slotTag ? `${slotTag};` : null).run();
     usage.d1_rows_read += Number(ins?.meta?.rows_read ?? 0) || 0;
     if (!(ins && ins.meta && Number(ins.meta.changes) > 0)) {
       return { status: 'duplicate_package', run_id: runId, package_hash: pkg.package_hash, usage };
@@ -178,6 +195,7 @@ export async function glmDailySignalRun(env, deps = {}, opts = {}) {
     }
     if (degraded && (runStatus === 'model_disabled' || runStatus === 'completed')) reason = (reason ? reason + '; ' : '') + 'inputs_degraded: ' + Object.keys(raw.errors).join(',');
     if (trigger) reason = `trigger:${trigger.ref}; counterpart ${trigger.counterpart || 'unknown'}` + (reason ? '; ' + reason : '');
+    else if (slotTag) reason = slotTag + (reason ? '; ' + reason : '');
     const finished = now();
     const sig = qualifySignal({ output, pkg, previous, runStatus });
     sig.valid_from_ts = finished;
@@ -203,7 +221,7 @@ export async function glmDailySignalRun(env, deps = {}, opts = {}) {
       read_rows_bound: GLM_READ_ROWS_BOUND, trigger, dropped_findings: droppedFindings };
     // A forecast-triggered run writes signals only when the model actually answered; a skipped or failed trigger run is
     // recorded in glm_runs (status + reason) but never replaces the day's signal with a NO_SIGNAL that was not analysed.
-    const writeSignals = !trigger || (ai.status === 'answered' && output !== null);
+    const writeSignals = !(trigger || slotTag) || (ai.status === 'answered' && output !== null);
     const fin = await db.batch([
       db.prepare(`UPDATE glm_runs SET finished_ts = ?, model = ?, status = ?, reason = ?, output_json = ?, validation_errors_json = ?, usage_json = ?
                   WHERE run_id = ?`).bind(finished, ai.counted ? GLM_MODEL : null, runStatus, reason, output ? JSON.stringify(output) : null,
@@ -295,6 +313,9 @@ export async function glmForecastTrigger(env, deps = {}, { now = Date.now(), fet
   // the daily run without budget. In the daily run's hour the trigger therefore does nothing and writes nothing: the daily
   // run's package holds every forecast issued before 07:00 and records them as covered.
   if (new Date(cutoff).getUTCHours() === GLM_DAILY_HOUR_UTC) return { ran: false, status: 'daily_window', reason: 'the 07:00 daily run covers this hour' };
+  // Scheduled hours (OD-23) have their own cron invocation (GLM_SCHEDULE_CRON, fresh D1 query budget): like 07:00, the
+  // hourly chain does nothing there, so the two parallel invocations never race for the budget.
+  if (glmRunHours(env).includes(new Date(cutoff).getUTCHours())) return { ran: false, status: 'scheduled_window', reason: 'the scheduled GLM run covers this hour' };
   try {
     const { cands, marks, chronos_error } = await glmTriggerScan(db, cutoff, fetchImpl || deps.fetchImpl || fetch);
     const due = glmDueForecasts(cands, marks, cutoff, now);   // hourly: new forecasts only, never budget retries
@@ -320,6 +341,27 @@ export async function glmForecastTrigger(env, deps = {}, { now = Date.now(), fet
         reason: `trigger:${c.ref}; counterpart ${c.counterpart}; covered by run ${r.run_id}`, usage: { trigger: c, covered_by: r.run_id } })));
     }
     return { ran: true, status: r.status, run_id: r.run_id || null, signal: r.signal || null, trigger: lead, covered: covered.map((c) => c.ref), usage: r.usage || null };
+  } catch (e) {
+    return { ran: false, status: 'failed', reason: errText(e) };
+  }
+}
+
+// A scheduled run (OD-23) in the hourly chain: budget gate, one analysis at this hour's cutoff, then every forecast
+// pending at the cutoff is recorded as covered by it (as the 07:00 run does). Deferred, without a record, when the
+// D1 queries left do not cover one analysis. Never throws.
+export async function glmScheduledRun(env, deps = {}, { cutoff, hour, now = Date.now(), fetchImpl, queryBudget = Infinity } = {}) {
+  try {
+    if (queryBudget - 2 < GLM_TRIGGER_RUN_QUERIES) {
+      return { ran: false, status: 'deferred_d1_budget', reason: `D1 queries left (${queryBudget}) below one analysis (${GLM_TRIGGER_RUN_QUERIES + 2})` };
+    }
+    const gate = await glmBudgetGate(env.DB, deps, now);
+    if (!gate.ok) return { ran: false, status: 'skipped_budget', reason: `scheduled:${String(hour).padStart(2, '0')}; ${gate.reason}` };
+    const r = await glmDailySignalRun(env, deps, { now: deps.now || (() => Date.now()), cutoffTs: cutoff, slot: hour });
+    const covered = r && r.run_id && r.status !== 'duplicate_package'
+      ? await glmRecordCoveredByDaily(env, deps, { cutoff, runId: r.run_id, now, fetchImpl }) : { recorded: 0 };
+    return { ran: !!(r && r.run_id && r.status !== 'duplicate_package'), status: r ? r.status : 'failed', run_id: (r && r.run_id) || null,
+      signal: (r && r.signal) || null, origin: 'scheduled', slot: hour, covered: covered.refs || [], usage: (r && r.usage) || null,
+      ...(r && r.reason ? { reason: r.reason } : {}) };
   } catch (e) {
     return { ran: false, status: 'failed', reason: errText(e) };
   }
@@ -555,7 +597,7 @@ export async function glmRuns(env, limit = 30) {
     let u = {}; try { u = JSON.parse(x.usage_json || '{}') || {}; } catch (_e) { u = {}; }
     const reason = String(x.reason || ''), m = reason.match(/^trigger:((tfm|chr):[^;]+);/);
     return { run_id: x.run_id, decision_cutoff_ts: x.decision_cutoff_ts, started_ts: x.started_ts, finished_ts: x.finished_ts, status: x.status,
-      origin: m ? (m[2] === 'tfm' ? 'timesfm' : 'chronos') : 'daily_0700', forecast_ref: m ? m[1] : null,
+      origin: m ? (m[2] === 'tfm' ? 'timesfm' : 'chronos') : /^scheduled:\d{2}/.test(reason) ? 'scheduled' : 'daily_0700', forecast_ref: m ? m[1] : null,
       covered_by: (reason.match(/covered by (?:daily )?run (glm_[0-9a-f]{24}_\d{13})/) || [])[1] || null,
       reason: reason.slice(0, 300), n_items: x.n_items, n_excluded: x.n_excluded, package_bytes: x.package_bytes,
       neurons: { reserved: u.reserved_neurons ?? null, actual: u.actual_neurons ?? null, input_tokens: u.input_tokens ?? null, output_tokens: u.output_tokens ?? null } };

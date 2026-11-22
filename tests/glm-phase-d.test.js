@@ -23,7 +23,8 @@ const deps = (env, extra = {}) => ({ reserveSql: W.SV2_AI_RESERVE_SQL, pricing: 
 
 const ON = { GLM_SIGNAL_ENABLED: '1', GLM_INFERENCE_ENABLED: '0', GLM_TICK_HOOK_ENABLED: '1', GLM_INFLUENCE_CAP: '0' };
 // GLM's model switch is independent of SENTIMENT_V2_AI_MODEL (the per-cycle V2 annotation stays off in production).
-const LIVE = { ...ON, GLM_INFERENCE_ENABLED: '1', SENTIMENT_V2_AI_MODEL: '', SV2_GLM_DAILY_NEURONS: '300' };
+// GLM_RUN_HOURS_UTC '' isolates the forecast-trigger tests from the scheduled hours (OD-23; tested separately).
+const LIVE = { ...ON, GLM_INFERENCE_ENABLED: '1', SENTIMENT_V2_AI_MODEL: '', SV2_GLM_DAILY_NEURONS: '300', GLM_RUN_HOURS_UTC: '' };
 
 let d1, nowTs;
 const clock = () => nowTs;
@@ -359,7 +360,9 @@ describe('migration 0031 and wiring', () => {
   });
 
   it('worker.js: GLM wired only at the 07:00 cron, the read-only routes and the tick chain; no Gemini call added', () => {
-    expect(WORKER).toMatch(/import \{ glmDailySignalRun, glmTickAdjust, handleGlmRoutes, glmTickProbe, glmStagingProbesEnabled, glmForecastTrigger, glmRecordCoveredByDaily \} from '\.\/glm\/runner\.js';/);
+    expect(WORKER).toMatch(/import \{ glmDailySignalRun, glmTickAdjust, handleGlmRoutes, glmTickProbe, glmStagingProbesEnabled, glmForecastTrigger, glmRecordCoveredByDaily, glmScheduledRun, glmRunHours, GLM_SCHEDULE_CRON \} from '\.\/glm\/runner\.js';/);
+    // OD-23: the scheduled hours run in the cron invocation of GLM_SCHEDULE_CRON, never in the hourly chain
+    expect(WORKER).toMatch(/if \(event\.cron === GLM_SCHEDULE_CRON\) \{[\s\S]{0,400}glmScheduledRun\(env, glmDeps\(env\)/);
     // forecast-triggered GLM (change request 2026-11-21) runs only in the hourly non-tick chain
     expect((WORKER.match(/glmForecastTrigger\(/g) || []).length).toBe(1);
     expect(WORKER).toMatch(/\.then\(\(\) => glmForecastTrigger\(env, glmDeps\(env\), \{ now: event\.scheduledTime, queryBudget: SV2_D1_QUERIES_PER_INVOCATION - SV2_D1_QUERY_RESERVE - sv2Q\.n \}\)\)/);
@@ -387,10 +390,10 @@ describe('migration 0031 and wiring', () => {
     expect(toml).toMatch(/^GLM_TICK_HOOK_ENABLED = "1"$/m);
     expect(toml).toMatch(/^GLM_INFLUENCE_CAP = "0.03"$/m);
     expect(toml).toMatch(/^GLM_ALLOW_FLIP = "0"$/m);
-    expect(toml).toMatch(/^GLM_DAILY_NEURONS = "300"$/m);
+    expect(toml).toMatch(/^GLM_DAILY_NEURONS = "5000"$/m);   // OD-23
     expect(toml).toMatch(/^SENTIMENT_V2_AI_MODEL = ""$/m);
     expect(toml).toMatch(/^SV2_GLM_DAILY_NEURONS = "0"$/m);
-    expect(toml.match(/crons = \[[^\]]*\]/)[0]).toBe('crons = ["0 * * * *", "0 7 * * *"]');
+    expect(toml.match(/crons = \[[^\]]*\]/)[0]).toBe('crons = ["0 * * * *", "0 2,5,7,10,11,14,17,19,22,23 * * *"]');
     const deploy = readFileSync(join(ROOT, '.github/workflows/deploy.yml'), 'utf8');
     expect(deploy).toMatch(/- 'glm\/\*\*'/);
   });
@@ -694,12 +697,13 @@ describe('forecast-triggered GLM: independent triggers, idempotent, honest, budg
     expect(r).toMatchObject({ ran: false, status: 'nothing_due' });
   });
 
-  it('GLM daily budget is clamped to 1,000 Neurons whatever the configuration says', () => {
+  it('GLM daily budget is clamped to 5,000 Neurons whatever the configuration says (OD-23)', () => {
     const G = evalInScope(extractConstants('GLM_DAILY_NEURONS_MAX', 'SV2_AI_RESERVE_SQL', 'SV2_AI_PRICING') + '\n' + extractFunctions('glmDeps', 'sv2UngroundedNumbers'));
     expect(G.glmDeps({ GLM_DAILY_NEURONS: '300' }).budget).toBe(300);
-    expect(G.glmDeps({ GLM_DAILY_NEURONS: '50000' }).budget).toBe(1000);
+    expect(G.glmDeps({ GLM_DAILY_NEURONS: '5000' }).budget).toBe(5000);
+    expect(G.glmDeps({ GLM_DAILY_NEURONS: '50000' }).budget).toBe(5000);
     expect(G.glmDeps({}).budget).toBe(0);
-    expect(readFileSync(join(ROOT, 'wrangler.toml'), 'utf8')).toMatch(/^GLM_DAILY_NEURONS = "300"$/m);
+    expect(readFileSync(join(ROOT, 'wrangler.toml'), 'utf8')).toMatch(/^GLM_DAILY_NEURONS = "5000"$/m);
   });
 });
 
@@ -748,5 +752,78 @@ describe('hourly chain record (OPERATIONS.md §2-3): per-step D1 counts and the 
     const { readFileSync } = await import('node:fs');
     const W = readFileSync(new URL('../worker.js', import.meta.url), 'utf8');
     expect(W).toMatch(/chain\.steps\.glm = \{ status: r \? r\.status : null, ran: !!\(r && r\.ran\), q: sv2Q\.n, \.\.\.\(r && r\.reason \? \{ reason:/);
+  });
+});
+
+// OD-23 (2026-11-22): up to 10 analyses a day = the 07:00 run + scheduled hours in the hourly chain.
+import { glmRunHours, GLM_RUN_HOURS_DEFAULT, glmScheduledRun } from '../glm/runner.js';
+describe('scheduled GLM runs (OD-23)', () => {
+  const ledgerFetch = async () => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(LEDGER) });
+  const SCHED = { ...LIVE, GLM_RUN_HOURS_UTC: undefined };
+  delete SCHED.GLM_RUN_HOURS_UTC;
+  const at = CUT + 3 * H;   // 10:00 UTC, a scheduled hour
+  // the fixture's Chronos ledger entry is not in a 10:00 package under the same ref, so cite TimesFM and evidence only
+  const answer10 = () => validAnswer({ horizons: [{ horizon_hours: 24, direction: 'DOWN', strength: 'moderate', supporting_refs: ['tfm:1', 'ev:ev_c'], contradicting_refs: [], rationale: 'Model points down' }],
+    findings: [{ type: 'model_forecast', claim: 'TimesFM forecasts DOWN', refs: ['tfm:1'] }] });
+
+  it('the schedule: 9 hourly-chain hours + the 07:00 run = 10 a day; never a tick hour or 07:00; overridable', () => {
+    expect(glmRunHours({})).toEqual(GLM_RUN_HOURS_DEFAULT);
+    expect(GLM_RUN_HOURS_DEFAULT).toHaveLength(9);
+    for (const h of GLM_RUN_HOURS_DEFAULT) { expect(h % 3).not.toBe(0); expect(h).not.toBe(7); }
+    expect(glmRunHours({ GLM_RUN_HOURS_UTC: '' })).toEqual([]);
+    expect(glmRunHours({ GLM_RUN_HOURS_UTC: '7, 9, 10, x, 25, 10, 4' })).toEqual([4, 10]);
+  });
+
+  it('a scheduled hour runs one analysis at that cutoff, labelled scheduled, and writes its signal; a repeat in the hour is a duplicate', async () => {
+    nowTs = at + 30e3;
+    const ai = aiReturning(answer10());
+    const env = mkEnv(SCHED, ai);
+    const runSched = () => glmScheduledRun(env, deps(SCHED, { fetchImpl: ledgerFetch, now: clock }), { cutoff: at, hour: 10, now: at, fetchImpl: ledgerFetch, queryBudget: 47 });
+    const r = await runSched();
+    expect(r).toMatchObject({ ran: true, origin: 'scheduled', slot: 10 });
+    expect(['completed', 'no_conclusion', 'insufficient_evidence'], JSON.stringify(d1.db.prepare('SELECT validation_errors_json v FROM glm_runs WHERE run_id = ?').get(r.run_id))).toContain(r.status);
+    expect(ai.run).toHaveBeenCalledTimes(1);
+    const run = d1.db.prepare('SELECT decision_cutoff_ts, reason FROM glm_runs WHERE run_id = ?').get(r.run_id);
+    expect(run.decision_cutoff_ts).toBe(at);
+    expect(run.reason).toMatch(/^scheduled:10/);
+    expect(d1.db.prepare('SELECT COUNT(*) n FROM glm_signals WHERE run_id = ?').get(r.run_id).n).toBe(2);
+    const { glmRuns } = await import('../glm/runner.js');
+    expect((await glmRuns(env, 10)).find((x) => x.run_id === r.run_id).origin).toBe('scheduled');
+    const again = await runSched();
+    expect(again).toMatchObject({ ran: false, status: 'duplicate_package' });
+    // the hourly chain steps aside at a scheduled hour (its own invocation does the run)
+    const chainStep = await glmForecastTrigger(env, deps(SCHED, { fetchImpl: ledgerFetch, now: clock }), { now: at, fetchImpl: ledgerFetch });
+    expect(chainStep).toMatchObject({ ran: false, status: 'scheduled_window' });
+    expect(ai.run).toHaveBeenCalledTimes(1);
+  });
+
+  it('an unanswered scheduled run is recorded but never replaces the signal in force', async () => {
+    nowTs = at + 30e3;
+    const ai = { run: vi.fn(async () => { throw new Error('boom'); }) };
+    const env = mkEnv(SCHED, ai);
+    const r = await glmScheduledRun(env, deps(SCHED, { fetchImpl: ledgerFetch, now: clock }), { cutoff: at, hour: 10, now: at, fetchImpl: ledgerFetch, queryBudget: 47 });
+    expect(r.ran).toBe(true);
+    expect(r.status).toBe('failed');
+    expect(d1.db.prepare('SELECT COUNT(*) n FROM glm_signals').get().n).toBe(0);
+  });
+
+  it('budget refused: no model call, no record; D1 queries short: deferred', async () => {
+    nowTs = at + 30e3;
+    const ai = aiReturning(validAnswer());
+    const env = mkEnv({ ...SCHED, SV2_GLM_DAILY_NEURONS: '5' }, ai);
+    const r = await glmScheduledRun(env, deps({ ...SCHED, SV2_GLM_DAILY_NEURONS: '5' }, { fetchImpl: ledgerFetch, now: clock }), { cutoff: at, hour: 10, now: at, fetchImpl: ledgerFetch, queryBudget: 47 });
+    expect(r).toMatchObject({ ran: false, status: 'skipped_budget' });
+    expect(r.reason).toMatch(/^scheduled:10; BUDGET_EXHAUSTED/);
+    const d = await glmScheduledRun(mkEnv(SCHED, ai), deps(SCHED), { cutoff: at, hour: 10, now: at, queryBudget: 5 });
+    expect(d.status).toBe('deferred_d1_budget');
+    expect(ai.run).not.toHaveBeenCalled();
+    expect(count('glm_runs')).toBe(0);
+  });
+
+  it('a non-scheduled hour keeps the forecast-trigger behaviour', async () => {
+    nowTs = CUT + H + 30e3;   // 08:00, not scheduled
+    const env = mkEnv(SCHED, aiReturning(validAnswer()));
+    const r = await glmForecastTrigger(env, deps(SCHED, { fetchImpl: ledgerFetch, now: clock }), { now: CUT + H, fetchImpl: ledgerFetch });
+    expect(r.origin).toBeUndefined();
   });
 });

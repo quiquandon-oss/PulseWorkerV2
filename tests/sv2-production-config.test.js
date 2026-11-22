@@ -65,7 +65,7 @@ describe('production wrangler.toml: GLM is OFF; the collector is ON behind its s
     expect(text('worker.js')).toContain("if (!model || budget === 0) return { status: 'disabled'");
   });
   it('V1 schedules and the production targets are unchanged', () => {
-    expect(noComments(PROD)).toMatch(/^crons = \["0 \* \* \* \*", "0 7 \* \* \*"\]/m);
+    expect(noComments(PROD)).toMatch(/^crons = \["0 \* \* \* \*", "0 2,5,7,10,11,14,17,19,22,23 \* \* \*"\]/m);
     expect(kv(PROD, 'V1_ARCHIVE_SYNC_ENABLED')).toBe('1');
     expect(kv(PROD, 'SENTIMENT_V2_ENABLED')).toBe('1');
   });
@@ -97,10 +97,10 @@ describe('production wrangler.toml: GLM is OFF; the collector is ON behind its s
         GLM_TICK_HOOK_ENABLED: '1',             // per BTC 24 h tick: baseline / applied / final ledger + snapshot glm object
         GLM_INFLUENCE_CAP: '0.03',              // PROVISIONAL bounded influence on ELIGIBLE signals (hard max 0.10)
         GLM_ALLOW_FLIP: '0',                    // GLM never reverses the baseline side of 0.5
-        GLM_DAILY_NEURONS: '300',               // GLM's own Neuron cap (one call), shared atomic ledger
+        GLM_DAILY_NEURONS: '5000',              // OD-23: GLM's own Neuron cap (up to 10 analyses a day), shared atomic ledger
       },
       d1_databases: [{ binding: 'DB', database_name: 'sentiment-history', database_id: 'f91ca980-b886-423a-bd6f-f3baea46d181' }],
-      triggers: { crons: ['0 * * * *', '0 7 * * *'] },
+      triggers: { crons: ['0 * * * *', '0 2,5,7,10,11,14,17,19,22,23 * * *'] },   // OD-23: 07:00 + scheduled GLM hours, one trigger
       observability: { logs: { enabled: true, head_sampling_rate: 0.1, invocation_logs: false, persist: true }, traces: { enabled: false, head_sampling_rate: 1, persist: true } },
     });
   });

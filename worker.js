@@ -11,7 +11,7 @@ import { sv2EvidenceReadings, sv2ScoreHeadline, SV2_EVIDENCE_RULES, SV2_LEXICON_
 import { logBounded } from './observability/bounded-log.js';
 import { handleComparisonRoutes } from './comparison/v1-v2.js';
 import { handleSv2ForecastRoute } from './comparison/sv2-forecast.js';
-import { glmDailySignalRun, glmTickAdjust, handleGlmRoutes, glmTickProbe, glmStagingProbesEnabled, glmForecastTrigger, glmRecordCoveredByDaily } from './glm/runner.js';
+import { glmDailySignalRun, glmTickAdjust, handleGlmRoutes, glmTickProbe, glmStagingProbesEnabled, glmForecastTrigger, glmRecordCoveredByDaily, glmScheduledRun, glmRunHours, GLM_SCHEDULE_CRON } from './glm/runner.js';
 import { fetchChronosLedger } from './glm/adapters.js';
 import { getOpsHealth } from './observability/ops-health.js';
 import { sv2fModelSource, sv2fForecastSource, sv2fGlm, sv2ForecastResearch, SV2F_EVAL_WINDOW_MS, SV2F_VERSION } from './sentiment-v2/forecast-family.js';
@@ -11858,6 +11858,22 @@ const pulseWorkerHandlers = {
   // event.cron tells us which one fired, same dispatch pattern the
   // original PulseWorker already uses for its own two crons.
   async scheduled(event, env, ctx) {
+    // OD-23: one cron string carries 07:00 and the scheduled GLM hours (the account allows 5 cron triggers). At 07:00 it
+    // is the daily job below, unchanged; at the other hours it runs only one GLM analysis in this fresh invocation.
+    if (event.cron === GLM_SCHEDULE_CRON) {
+      const hour = new Date(event.scheduledTime).getUTCHours();
+      if (hour !== 7) {
+        if (glmRunHours(env).includes(hour)) {
+          const cutoff = Math.floor(event.scheduledTime / 3600000) * 3600000;
+          ctx.waitUntil(glmScheduledRun(env, glmDeps(env), { cutoff, hour, now: event.scheduledTime, queryBudget: SV2_D1_QUERIES_PER_INVOCATION - SV2_D1_QUERY_RESERVE })
+            .then((r) => logBounded('log', '', ({ evt: 'glm_scheduled', slot: hour, status: r.status, ran: r.ran, run_id: r.run_id || null, signal: r.signal || null, covered: r.covered || [], reason: r.reason || null, usage: r.usage || null })))
+            .catch((err) => console.error('GLM scheduled run failed:', err)));
+        }
+        return;
+      }
+      const orig = event;
+      event = { cron: '0 7 * * *', scheduledTime: orig.scheduledTime, noRetry: () => (typeof orig.noRetry === 'function' ? orig.noRetry() : undefined) };
+    }
     if (event.cron === '0 7 * * *') {
       // Scheduled research stops (owner decision 2026-11-17): GEMINI_DAILY_CRON_ENABLED, EXP002_CRON_ENABLED and
       // EXP003_CRON_ENABLED = "0" skip only these SCHEDULED calls. No production prediction or selection reads their
@@ -13053,14 +13069,14 @@ const SV2_AI_RESERVE_SQL = "INSERT INTO sv2_ai_neurons (day, reserved_ts, model,
   "SELECT ?, ?, ?, ?, COALESCE((SELECT MAX(slot) FROM sv2_ai_neurons WHERE day = ?), 0) + 1, 'reserved' " +
   "WHERE (SELECT COALESCE(SUM(COALESCE(actual_neurons, reserved_neurons)), 0) FROM sv2_ai_neurons WHERE day = ?) + ? <= ?";
 
-const GLM_DAILY_NEURONS_MAX = 1000;
+const GLM_DAILY_NEURONS_MAX = 5000;   // OD-23 (2026-11-22): 50% of the account's free 10,000; was 1,000
 // Worker internals the GLM runner reuses instead of duplicating (one Neuron ledger, one pricing table, one grounding rule).
 function glmDeps(env) {
   // GLM's own daily Neuron cap (GLM_DAILY_NEURONS), separate from SV2_GLM_DAILY_NEURONS (per-cycle V2 annotation). Both
   // reserve through the same atomic sv2_ai_neurons ledger.
   // Reconciliation: a call's committed Neurons are its measured actual use once known, else its reservation (timeouts and
-  // errors keep the reservation). Hard maximum GLM_DAILY_NEURONS_MAX (1,000 = 10% of the free 10,000): any higher setting
-  // is clamped; raising the shipped 300 needs explicit owner approval.
+  // errors keep the reservation). Hard maximum GLM_DAILY_NEURONS_MAX (5,000 = 50% of the free 10,000, OD-23): any higher
+  // setting is clamped; the shipped value is 5,000 (owner decision 2026-11-22, was 300).
   const n = Number(env.GLM_DAILY_NEURONS || '0');
   return { reserveSql: SV2_AI_RESERVE_SQL, pricing: SV2_AI_PRICING, budget: Number.isFinite(n) && n > 0 ? Math.min(n, GLM_DAILY_NEURONS_MAX) : 0, ungroundedNumbers: sv2UngroundedNumbers };
 }

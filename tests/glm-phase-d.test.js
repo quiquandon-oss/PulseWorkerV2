@@ -24,7 +24,7 @@ const deps = (env, extra = {}) => ({ reserveSql: W.SV2_AI_RESERVE_SQL, pricing: 
 const ON = { GLM_SIGNAL_ENABLED: '1', GLM_INFERENCE_ENABLED: '0', GLM_TICK_HOOK_ENABLED: '1', GLM_INFLUENCE_CAP: '0' };
 // GLM's model switch is independent of SENTIMENT_V2_AI_MODEL (the per-cycle V2 annotation stays off in production).
 // GLM_RUN_HOURS_UTC '' isolates the forecast-trigger tests from the scheduled hours (OD-23; tested separately).
-const LIVE = { ...ON, GLM_INFERENCE_ENABLED: '1', SENTIMENT_V2_AI_MODEL: '', SV2_GLM_DAILY_NEURONS: '300', GLM_RUN_HOURS_UTC: '' };
+const LIVE = { ...ON, GLM_INFERENCE_ENABLED: '1', SENTIMENT_V2_AI_MODEL: '', SV2_GLM_DAILY_NEURONS: '600', GLM_RUN_HOURS_UTC: '' };
 
 let d1, nowTs;
 const clock = () => nowTs;
@@ -120,7 +120,7 @@ describe('07:00 daily run', () => {
     const [model, opts] = ai.run.mock.calls[0];
     expect(model).toBe(GLM_MODEL);
     expect(opts.chat_template_kwargs).toEqual({ enable_thinking: false });
-    expect(opts.max_completion_tokens).toBe(2200);
+    expect(opts.max_completion_tokens).toBe(3500);
     const s = d1.db.prepare("SELECT * FROM glm_signals WHERE horizon_hours = 24").get();
     expect(s.direction).toBe('DOWN');
     expect(s.eligibility).toBe('CANDIDATE');
@@ -404,7 +404,7 @@ import { computeAdjustment } from '../glm/signal.js';
 import { glmEvaluationSummary } from '../glm/runner.js';
 
 describe('production influence: bounded, persistent, explained, fail-safe', () => {
-  const ACTIVE = { GLM_SIGNAL_ENABLED: '1', GLM_INFERENCE_ENABLED: '1', GLM_TICK_HOOK_ENABLED: '1', GLM_INFLUENCE_CAP: '0.03', GLM_ALLOW_FLIP: '0', SV2_GLM_DAILY_NEURONS: '300' };
+  const ACTIVE = { GLM_SIGNAL_ENABLED: '1', GLM_INFERENCE_ENABLED: '1', GLM_TICK_HOOK_ENABLED: '1', GLM_INFLUENCE_CAP: '0.03', GLM_ALLOW_FLIP: '0', SV2_GLM_DAILY_NEURONS: '600' };
   const sel = { ok: true, chosen_variant: 'original' };
   const pr = (o = {}) => ({ status: 'ok', persisted: true, ts: CUT + 26 * H, p_up: 0.6, ...o });
   async function twoDays(day2Ai) {
@@ -571,11 +571,11 @@ describe('forecast-triggered GLM: independent triggers, idempotent, honest, budg
   it.each([
     ['budget below one maximum call', { ...LIVE, SV2_GLM_DAILY_NEURONS: '100' }, null, /BUDGET_EXHAUSTED: 0 of 100 GLM Neurons used, one call needs up to/],
     ['account allocation exhausted today (3036)', LIVE, 'account_limited', /BUDGET_EXHAUSTED: account free allocation reported exhausted/],
-    ['budget already used today', LIVE, 'used', /BUDGET_EXHAUSTED: 250 of 300 GLM Neurons used/],
+    ['budget already used today', LIVE, 'used', /BUDGET_EXHAUSTED: 400 of 600 GLM Neurons used/],
   ])('%s -> BUDGET_EXHAUSTED recorded, no package, no model call', async (_n, vars, ledgerState, re) => {
     const day = new Date(at).toISOString().slice(0, 10);
     if (ledgerState === 'account_limited') d1.db.prepare("INSERT INTO sv2_ai_neurons (day, slot, reserved_ts, model, reserved_neurons, status) VALUES (?,1,?,?,10,'account_limited')").run(day, at, GLM_MODEL);
-    if (ledgerState === 'used') d1.db.prepare("INSERT INTO sv2_ai_neurons (day, slot, reserved_ts, model, reserved_neurons, actual_neurons, status) VALUES (?,1,?,?,260,250,'ok')").run(day, at, GLM_MODEL);
+    if (ledgerState === 'used') d1.db.prepare("INSERT INTO sv2_ai_neurons (day, slot, reserved_ts, model, reserved_neurons, actual_neurons, status) VALUES (?,1,?,?,410,400,'ok')").run(day, at, GLM_MODEL);
     const ai = aiReturning(validAnswer());
     const r = await glmForecastTrigger(mkEnv(vars, ai), deps(vars, { fetchImpl: ledgerFetch }), { now: at, fetchImpl: ledgerFetch });
     expect(r).toMatchObject({ ran: false, status: 'skipped_budget' });
@@ -595,7 +595,7 @@ describe('forecast-triggered GLM: independent triggers, idempotent, honest, budg
     const g = await glmBudgetGate(broken, deps(LIVE), at);
     expect(g).toMatchObject({ ok: false });
     expect(g.reason).toMatch(/^BUDGET_EXHAUSTED: GLM Neuron ledger cannot be read/);
-    d1.db.prepare("INSERT INTO sv2_ai_neurons (day, slot, reserved_ts, model, reserved_neurons, actual_neurons, status) VALUES (?,1,?,?,260,250,'ok')").run(new Date(at).toISOString().slice(0, 10), at, GLM_MODEL);
+    d1.db.prepare("INSERT INTO sv2_ai_neurons (day, slot, reserved_ts, model, reserved_neurons, actual_neurons, status) VALUES (?,1,?,?,410,400,'ok')").run(new Date(at).toISOString().slice(0, 10), at, GLM_MODEL);
     expect((await glmBudgetGate(d1.binding, deps(LIVE), at)).ok).toBe(false);
     expect((await glmBudgetGate(d1.binding, deps(LIVE), at + 24 * H)).ok).toBe(true);
   });

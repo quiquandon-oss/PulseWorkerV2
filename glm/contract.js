@@ -3,7 +3,7 @@
 // version, because the versions are part of the package hash (idempotency) and of every stored record.
 
 export const GLM_INPUT_VERSION = 'glm-input-4';   // 4: deterministic technical snapshot (4h + 1d) and resolved decision history; 3: item quality (valid/stale/degraded/invalid), per-group input quality, package status
-export const GLM_PROMPT_VERSION = 'glm-prompt-6'; // 6: the format lines themselves carry the lower maxima (production 11:00: 2,200 tokens, cut off); 5: conciseness duty (production 2026-11-22: a 1,500-token answer was cut off); 4: technical interpretation and decision-history duties; 3: package_status / item quality duties (2: Gemini assessment duties)
+export const GLM_PROMPT_VERSION = 'glm-prompt-7'; // 7: judgments first (status, horizons, assessments, comparison, uncertainty, limitations), findings and Gemini comparisons last; 6: the format lines themselves carry the lower maxima (production 11:00: 2,200 tokens, cut off); 5: conciseness duty (production 2026-11-22: a 1,500-token answer was cut off); 4: technical interpretation and decision-history duties; 3: package_status / item quality duties (2: Gemini assessment duties)
 export const GLM_SCHEMA_VERSION = 'glm-signal-3'; // 3: technical_assessment, learning_assessment (required when the item exists); 2: ai_interpretation/unknown findings, Gemini assessment fields
 export const GLM_RULE_VERSION = 'glm-qual-0.5';            // PROVISIONAL; 0.5: decision-history items never corroborate, technical labels cross-checked against the deterministic snapshot (cap, thresholds, persistence unchanged); 0.4: production influence (bounded cap, no-flip safeguard); 0.3: insufficient package -> no model call, NO_SIGNAL (0.2: AI-only chains never corroborate)
 export const GLM_MODEL = '@cf/zai-org/glm-4.7-flash';
@@ -50,7 +50,9 @@ export const GLM_LIMITS = Object.freeze({
   // 2026-11-22: production answers reached the 1,500 cap (10:00 run: 1,500 tokens, truncated JSON -> invalid_output) and
   // glm-signal-3 adds two assessments. 2,200 leaves headroom (~56 s per 1,500 tokens observed, inside aiTimeoutMs).
   // The daily Neuron cap is unchanged; only the per-call reservation (released to actual use) grows.
-  maxCompletionTokens: 2200,
+  // 2026-11-22 14:00 production: a well-formed answer was still writing findings at 2,200 tokens (6,084 chars; JSON with
+  // refs runs ~2.8 chars/token). 3,500 covers a complete glm-signal-3 answer; actual use is billed, the daily cap is unchanged.
+  maxCompletionTokens: 3500,
   evidenceLookbackMs: 48 * 3600e3,
   freshMs: 24 * 3600e3,          // a supporting item must be at most this old at the cutoff
   v1SourceStaleMs: 36 * 3600e3,  // a V1 per-source observation older than this at fetch time is flagged stale
@@ -63,7 +65,7 @@ export const GLM_LIMITS = Object.freeze({
   // 2026-11-21: the first production call (~6k-token prompt, up to 1,500 output tokens) did not answer within 25 s.
   // Waiting is wall time, not CPU; the 07:00 cron runs in ctx.waitUntil well inside the scheduled-event wall limit.
   // The staging probe (1.2k in / 656 out) took ~16 s, so 120 s leaves room for the full package.
-  aiTimeoutMs: 120000,
+  aiTimeoutMs: 180000,   // 2,200 tokens took 45-98 s in production; a scheduled run's invocation has minutes of wall time
   minTs: Date.UTC(2020, 0, 1),
   maxTs: Date.UTC(2100, 0, 1),
 });

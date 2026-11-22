@@ -85,6 +85,10 @@ GLM_DAILY_NEURONS = "5000"
 #   GLM_LEARNING_ENABLED = "0"        -> no outcome linking / decision-history item (needs migration 0033; absent table = unavailable)
 GLM_TECHNICAL_INPUT_ENABLED = "1"
 GLM_LEARNING_ENABLED = "1"
+# CoinMarketCap Global Market Intelligence (cmc/, /api/cmc/*; CMC hackathon integration, docs/CMC_INTEGRATION_ARCHITECTURE.md).
+# OFF IN PRODUCTION: "0" here, and no CMC_API_KEY secret exists on this Worker. Display/research only; it never feeds prediction,
+# selection, calibration or GLM. Enabling it in production needs a separate owner decision, migration 0034 and the secret.
+CMC_ENABLED = "0"
 
 # Deliberately the SAME database as the original PulseWorker (sentiment-ff75) —
 # gives this Worker read access to the existing history/technical_eval tables

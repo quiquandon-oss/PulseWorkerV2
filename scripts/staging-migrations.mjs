@@ -36,6 +36,7 @@ export const PLAN = Object.freeze([
   { file: '0026_d1_usage_daily.sql' },
   { file: '0027_sentiment_v2_results.sql' },
   { file: '0029_sv2_evidence_and_ai_budget.sql', requiresPath: 'sentiment-v2/collector.js' },
+  { file: '0034_cmc_market_intelligence.sql', requiresPath: 'cmc/store.js' },   // CMC integration (cmc_* tables only)
 ]);
 
 const nonComment = (text) => text.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');

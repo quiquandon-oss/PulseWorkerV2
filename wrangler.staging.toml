@@ -65,6 +65,12 @@ GLM_TECHNICAL_INPUT_ENABLED = "1"
 GLM_LEARNING_ENABLED = "1"
 # Staging-only qualification probes (POST /api/sentiment-v2/run steps glm_daily, glm_tick_probe). Never in production.
 GLM_STAGING_PROBES = "1"
+# CoinMarketCap Global Market Intelligence (cmc/; docs/CMC_INTEGRATION_ARCHITECTURE.md). Active only once the owner has set the
+# Worker secret CMC_API_KEY on THIS Worker (wrangler secret put CMC_API_KEY -c wrangler.staging.toml) and migration 0034 is applied
+# to the staging D1; without either it fails closed (no CMC request). Hard credit ceilings below (plan: 15,000 credits/month).
+CMC_ENABLED = "1"
+CMC_DAILY_CREDIT_CAP = "300"
+CMC_MONTHLY_CREDIT_CAP = "9000"
 
 # The ONLY D1 binding in this file -- a brand-new, empty database created
 # specifically for this staging deployment. Binding name "DB" matches

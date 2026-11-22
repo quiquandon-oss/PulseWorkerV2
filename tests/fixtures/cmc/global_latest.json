@@ -1,0 +1,34 @@
+{
+ "_note": "Recorded excerpt of a real CoinMarketCap API response (2026-11-22, Basic-plan key), trimmed to the fields CryptoPulse reads. Test fixture only; CMC data, not for redistribution.",
+ "status": {
+  "timestamp": "2026-11-22T14:30:47.865Z",
+  "error_code": 0,
+  "error_message": null,
+  "elapsed": 57,
+  "credit_count": 1,
+  "notice": null
+ },
+ "data": {
+  "active_cryptocurrencies": 7939,
+  "active_exchanges": 989,
+  "active_market_pairs": 106370,
+  "btc_dominance": 58.794504525382,
+  "btc_dominance_yesterday": 58.75676943,
+  "eth_dominance": 10.036744839399,
+  "last_updated": "2026-11-22T14:28:59.999Z",
+  "quote": {
+   "USD": {
+    "total_market_cap": 2072654156765.5947,
+    "total_market_cap_yesterday": 2062579804670.5918,
+    "total_market_cap_yesterday_percentage_change": 0.48843454,
+    "total_volume_24h": 62826917801.97,
+    "total_volume_24h_yesterday_percentage_change": -60.13776879,
+    "altcoin_market_cap": 854047414770.5234,
+    "stablecoin_market_cap": 267428453328.52078,
+    "defi_market_cap": 60063771491.45034,
+    "derivatives_volume_24h": 509121139080.13153,
+    "last_updated": "2026-11-22T14:28:59.999Z"
+   }
+  }
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "data": {
+  "altcoin_index": 50,
+  "altcoin_marketcap": 854168530782.05,
+  "snapshot_time": "2026-11-22T14:29:49Z",
+  "yearly_high": 64,
+  "yearly_high_date": "2026-09-27",
+  "yearly_low": 14,
+  "yearly_low_date": "2025-12-19"
+ },
+ "status": {
+  "timestamp": "2026-11-22T14:30:49.368Z",
+  "error_code": 0,
+  "error_message": null,
+  "elapsed": 4,
+  "credit_count": 1,
+  "notice": null
+ },
+ "_note": "Recorded excerpt of a real CoinMarketCap API response (2026-11-22, Basic-plan key), trimmed to the fields CryptoPulse reads. Test fixture only; CMC data, not for redistribution."
+}

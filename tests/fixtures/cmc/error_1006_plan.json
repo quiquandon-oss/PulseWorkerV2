@@ -1,0 +1,11 @@
+{
+ "_note": "Recorded excerpt of a real CoinMarketCap API response (2026-11-22, Basic-plan key), trimmed to the fields CryptoPulse reads. Test fixture only; CMC data, not for redistribution.",
+ "status": {
+  "timestamp": "2026-11-22T14:30:48.804Z",
+  "error_code": 1006,
+  "error_message": "Your API Key subscription plan doesn't support this endpoint.",
+  "elapsed": 1,
+  "credit_count": 0,
+  "notice": null
+ }
+}

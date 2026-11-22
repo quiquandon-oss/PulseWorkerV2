@@ -664,13 +664,14 @@ export async function glmRuns(env, limit = 30) {
 // technical / learning assessments, the qualified signal, and the newest BTC 24 h adjustment (baseline -> applied -> final).
 export async function glmTechnicalLatest(env) {
   const db = env.DB;
-  const [runs, adj] = await db.batch([
-    db.prepare(`SELECT run_id, decision_cutoff_ts, finished_ts, status, reason, model, input_version, prompt_version, schema_version, rule_version, output_json, usage_json
-      FROM glm_runs WHERE asset = 'BTC' ORDER BY decision_cutoff_ts DESC, started_ts DESC LIMIT 12`),
-    db.prepare(`SELECT a.prediction_ts, a.baseline_p_up, a.baseline_source, a.signal_id, a.signal_status, a.would_apply, a.applied, a.cap, a.final_p_up, a.mode, a.reason, a.rule_version,
-      p.realized_up, p.resolved_ts FROM glm_adjustments a LEFT JOIN predictions p ON p.horizon_hours = a.horizon_hours AND p.ts = a.prediction_ts
-      WHERE a.coin = 'BTC' AND a.horizon_hours = 24 ORDER BY a.prediction_ts DESC LIMIT 1`),
-  ]);
+  const runs = await db.prepare(`SELECT run_id, decision_cutoff_ts, finished_ts, status, reason, model, input_version, prompt_version, schema_version, rule_version, output_json, usage_json
+      FROM glm_runs WHERE asset = 'BTC' ORDER BY decision_cutoff_ts DESC, started_ts DESC LIMIT 12`).all();
+  // The outcome join is optional: if it fails (e.g. a reduced predictions schema), the ledger row is still shown.
+  const adjSql = (join) => `SELECT a.prediction_ts, a.baseline_p_up, a.baseline_source, a.signal_id, a.signal_status, a.would_apply, a.applied, a.cap, a.final_p_up, a.mode, a.reason, a.rule_version
+      ${join ? ', p.realized_up' : ''} FROM glm_adjustments a ${join ? 'LEFT JOIN predictions p ON p.horizon_hours = a.horizon_hours AND p.ts = a.prediction_ts' : ''}
+      WHERE a.coin = 'BTC' AND a.horizon_hours = 24 ORDER BY a.prediction_ts DESC LIMIT 1`;
+  let adj;
+  try { adj = await db.prepare(adjSql(true)).all(); } catch (_e) { adj = await db.prepare(adjSql(false)).all(); }
   const rows = (runs.results || []).map((r) => ({ ...r, usage: jparse(r.usage_json, {}), output: jparse(r.output_json) }));
   const withCtx = rows.find((r) => r.usage && r.usage.decision_context) || null;
   const answered = rows.find((r) => r.output && r.usage && r.usage.decision_context) || null;

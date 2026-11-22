@@ -274,6 +274,14 @@ describe('read-only routes', () => {
     expect(old.decision.outcome.outcome_status).toBe('resolved');
     expect((await handleGlmRoutes(new Request('https://w/api/glm/decision?id=x'), mkEnv(ON), new URL('https://w/api/glm/decision?id=x'), {})).status).toBe(400);
   });
+  it('/api/glm/technical survives a predictions table without outcome columns (adjustment still shown)', async () => {
+    await glmDailySignalRun(mkEnv(ON, aiConsistent()), deps(), { scheduledTs: CUT, now: clock });
+    d1.db.prepare(ADJ_ROW).run('BTC', 24, CUT + 2 * H, 0.58, 'p_up', null, 'NO_SIGNAL', 0, 0, 0.03, 0.58, 'active', 'no_signal', 'glm-qual-0.5', CUT + 2 * H);
+    d1.db.exec('DROP TABLE predictions; CREATE TABLE predictions (id INTEGER PRIMARY KEY, ts INTEGER, horizon_hours INTEGER, p_up REAL)');
+    const t = await get('/api/glm/technical');
+    expect(t.ok).toBe(true);
+    expect(t.adjustment).toMatchObject({ baseline_p_up: 0.58, final_p_up: 0.58 });
+  });
   it('/api/glm/learning without the table: ok with an explicit unavailable note', async () => {
     d1.db.exec('DROP TABLE glm_decision_outcomes');
     const l = await get('/api/glm/learning');

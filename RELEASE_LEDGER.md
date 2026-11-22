@@ -32,6 +32,13 @@ Last updated: 2026-11-13 12:10 UTC.
 | 10 | Scheduled-workflow health alert (11 workflows) | Worker repo | #122 → `0b3e92e` | none needed | **Merged**; live check reports all 11 healthy. |
 | 11 | EXP-002 evaluator (counts only below the checkpoint) | Worker repo | #123 → `9e9bed5` | none needed | **Merged**, run on the export. |
 
+## 2026-11-22: technical indicators + GLM decision learning
+
+| # | Purpose | Repo | PR → merge | Deploy | State and evidence |
+|---|---|---|---|---|---|
+| TI-1 | Technical indicators (`technical/`), GLM glm-input-4 / glm-signal-3 / glm-qual-0.5, decision learning, migration 0033, `/api/technical`, `/api/glm/technical|learning|decision` | Worker | #197 → `4fea9c2` | Production run 45011440012 (waiting for owner approval); staging run 45011446837 | **Merged.** Migration 0033 not yet applied to production D1 (owner); learning reports `unavailable` until then. |
+| TI-2 | Sentiment V2 › Technical and Decisions tabs | Dashboard | #69 | Pages | See PR. |
+
 ## Open risks
 
 - The analyst-relay write route and four backtest routes stay public until run 43371883351 is approved.

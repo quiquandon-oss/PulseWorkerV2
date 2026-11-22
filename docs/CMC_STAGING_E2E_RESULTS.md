@@ -8,6 +8,13 @@ Status legend: **PASS** verified on deployed staging · **PASS (local)** verifie
 
 ## Acceptance criteria
 
+**Summary: 34 criteria, each with one explicit status.**
+- **28 PASS**: 26 verified on the deployed staging Worker or against production (#1–8, #10–19, #25–31, #34), plus 2 regression/CI results (#32, #33; #33 with the 3 pre-existing `stage2` failures).
+- **3 PASS (local)**: #20, #21, #22, verified by the test suite only.
+- **3 NOT TESTED on staging**: #9, #23, #24. #23 and #24 also pass in the local test suite; #9 was verified in local live runs with real production rows.
+
+28 + 3 + 3 = 34. (An earlier chat summary said "4 local-only", which gave 35: #23 and #24 were counted twice. The table itself was not affected.)
+
 | # | Criterion | Status | Evidence |
 |---|---|---|---|
 | 1 | `CMC_API_KEY` exists on staging, checked by name only | **PASS** | secret names: `CMC_API_KEY, EVENT_SEC_USER_AGENT, STAGE7_ADMIN_TOKEN`; value never read |
@@ -54,5 +61,5 @@ past its TTL. Fix (CryptoPulseV2 `55a4ab7`): the page recomputes freshness from 
 
 - The cross-check of the latest resolved k-NN window cannot be shown on staging (no prediction history there).
 - Cloudflare's rate limiter is approximate: short parallel bursts can pass. The hard cost guarantee is the atomic D1 credit ceiling.
-- The staging ledger holds 6 `unknown` credits from the simulated outage; they free up at 00:00 UTC.
+- The staging ledger holds 6 `unknown` credits from the simulated outage. They stay in the 2026-11-22 row: the **daily** ceiling starts from zero on the next UTC day (new row), but the 6 stay in the **monthly** total until the month changes on 2026-12-01. They are not released by design (conservative accounting), and the ledger is not edited by hand.
 - The CMC licence decision for the public routes (audit §3) is still open.

@@ -1,0 +1,10 @@
+2026-11-22T18:13:47Z closeout read-only checks
+token (account verify, value not shown): success=True status=active expires_on=None
+staging ledger: day 2026-11-22 reserved=24 actual=18 unknown=6 attempts=24
+CMC counter: current_day 108, current_month 108 (credits_left 14892)
+pulseworker-v2 deployment: dfc7a14d-93f2-405e-9535-98eff60a819c 2026-11-22T17:14:41Z version b92f722a-7439-405e-bb44-40bcfb64b7aa
+pulseworker-v2-staging deployment: 908370f2-1e0a-4178-9640-eb04d753b20f 2026-11-22T18:07:21Z version b1856ebf-03df-497c-b90f-53f432130bb2
+prod secret names: EVENT_DETECTION_ENABLED, EVENT_RUN_TOKEN, EVENT_SEC_USER_AGENT, GEMINI_API_KEY, RESEARCH_DISPATCH_TOKEN, STAGE7_ADMIN_TOKEN | CMC_API_KEY present: False
+PROD D1 fingerprint: index 80 (cmc 0), table 72 (cmc 0), trigger 6 (cmc 0), view 1 (cmc 0)
+PROD /api/cmc/status 404 | /market 404 | /history 404 | /assets 404 | /context 404
+CI: PulseWorkerV2 eb2c33a run 45053342037 success; CryptoPulseV2 f9ae2d2 run 45053353523 success (completed 18:14:04)

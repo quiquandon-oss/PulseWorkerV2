@@ -21,6 +21,10 @@ HTTP GET). Raw output: `docs/cmc-evidence/staging/baseline-17-23Z-before-staging
 
 Re-checked again at **18:07:36 UTC**, after the last staging deploy: deployment, version, secret names, D1 fingerprint and the five 404s are identical (`final-state-18-07Z.txt`).
 
+Closeout re-check at **18:13:47 UTC**: identical again: deployment `dfc7a14d…` / version `b92f722a…`, no `CMC_API_KEY` among the production secret names, D1 72 tables / 80 indexes / 6 triggers / 1 view with 0 `cmc*` objects, and all five `/api/cmc/*` routes return 404 (`closeout-18-13Z.txt`).
+
+**Token status at closeout:** the account-wide staging token is still **active** (not revoked). Owner action required.
+
 Notes:
 - The production deployment `dfc7a14d` at 17:14:41 UTC predates this staging work (first staging deploy 17:25:54) and comes from `main`'s
   own release process, not from these PRs.

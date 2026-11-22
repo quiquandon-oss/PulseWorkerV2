@@ -12,6 +12,18 @@ const AGREE = ['agree', 'disagree', 'partial', 'unavailable'];
 const REL = ['consistent', 'contradicts', 'omits', 'unsupported', 'unverifiable', 'no_original'];
 const ASSESS = ['included', 'discounted', 'excluded'];
 const UNC = ['low', 'medium', 'high'];
+// glm-signal-3 (glm-input-4): technical and decision-history assessments. Required when the package holds the item.
+const OPT_KEYS = ['technical_assessment', 'learning_assessment'];
+const TA_KEYS = ['refs', 'trend', 'momentum', 'volatility', 'indicator_agreement', 'evidence_relation', 'direction_effect', 'risk_note', 'note'];
+const TREND = ['bullish', 'bearish', 'mixed', 'neutral', 'unavailable'];
+const MOM = ['positive_strengthening', 'positive_weakening', 'negative_strengthening', 'negative_weakening', 'flat', 'unavailable'];
+const VOL = ['low', 'moderate', 'elevated', 'unavailable'];
+const AGR = ['aligned', 'mixed', 'conflicting', 'unavailable'];
+const REL2 = ['corroborates', 'conflicts', 'mixed', 'no_other_evidence', 'unavailable'];
+const DEFF = ['supports_up', 'supports_down', 'neutral', 'unavailable'];
+const LA_KEYS = ['ref', 'sample', 'effect', 'note'];
+const SAMPLE = ['none', 'insufficient', 'limited', 'usable'];
+const LEFF = ['more_caution', 'more_confidence', 'no_change', 'unavailable'];
 
 function isObj(x) { return x && typeof x === 'object' && !Array.isArray(x); }
 function exactKeys(o, keys, path, errs) {
@@ -51,7 +63,10 @@ export function validateGlmOutput(raw, pkg, { ungroundedNumbers } = {}) {
     });
     if (dropped.length) v = { ...v, findings: kept };
   }
-  exactKeys(v, TOP_KEYS, '$', errs);
+  for (const k of Object.keys(v)) if (!TOP_KEYS.includes(k) && !OPT_KEYS.includes(k)) errs.push(`$: unknown key ${k}`);
+  for (const k of TOP_KEYS) if (!(k in v)) errs.push(`$: missing key ${k}`);
+  validateTechnicalAssessment(v.technical_assessment, pkg, errs);
+  validateLearningAssessment(v.learning_assessment, pkg, errs);
   en(v.status, STATUS, '$.status', errs);
   const pr = pkg.refs;
   if (!Array.isArray(v.horizons)) errs.push('$.horizons: not an array');
@@ -110,6 +125,7 @@ export function validateGlmOutput(raw, pkg, { ungroundedNumbers } = {}) {
     const texts = [
       ...(v.horizons || []).map((h) => h.rationale), ...(v.findings || []).map((f) => f.claim),
       v.forecast_comparison?.note, ...(v.limitations || []), ...(v.gemini_vs_original || []).map((g) => g.reason),
+      v.technical_assessment?.note, v.technical_assessment?.risk_note, v.learning_assessment?.note,
     ].filter((t) => typeof t === 'string');
     const bad = ungroundedNumbers(texts, pkg.prompt.user);
     if (bad && bad.length) errs.push('ungrounded_numbers: ' + bad.slice(0, 5).join(','));
@@ -117,10 +133,62 @@ export function validateGlmOutput(raw, pkg, { ungroundedNumbers } = {}) {
   return errs.length ? { ok: false, value: null, errors: errs.slice(0, 20), dropped } : { ok: true, value: v, errors: [], dropped };
 }
 
+// The deterministic 4 h snapshot item (primary) of a package, or null.
+export function primaryTechnicalItem(pkg) {
+  const items = (pkg && pkg.items) || [];
+  const prim = pkg?.header?.technical?.primary_ref;
+  return items.find((i) => i.provenance_class === 'technical_indicators' && (prim ? i.ref === prim : true)) || null;
+}
+
+// Technical labels are checked against the code-computed snapshot: GLM may qualify them (mixed, neutral) but may not state
+// the opposite of what the code computed or describe data that is not in the package (fabrication -> invalid output).
+function validateTechnicalAssessment(ta, pkg, errs) {
+  const techItems = ((pkg && pkg.items) || []).filter((i) => i.provenance_class === 'technical_indicators');
+  if (ta === undefined || ta === null) { if (techItems.length) errs.push('$.technical_assessment: required when technical data is supplied'); return; }
+  const p = '$.technical_assessment';
+  if (!isObj(ta)) { errs.push(`${p}: not an object`); return; }
+  exactKeys(ta, TA_KEYS, p, errs);
+  if (!Array.isArray(ta.refs) || ta.refs.length > 4) errs.push(`${p}.refs: array of at most 4`);
+  else for (const r of ta.refs) if (!techItems.some((i) => i.ref === r)) errs.push(`${p}.refs: not a technical ref ${JSON.stringify(r)?.slice(0, 60)}`);
+  en(ta.trend, TREND, `${p}.trend`, errs); en(ta.momentum, MOM, `${p}.momentum`, errs); en(ta.volatility, VOL, `${p}.volatility`, errs);
+  en(ta.indicator_agreement, AGR, `${p}.indicator_agreement`, errs); en(ta.evidence_relation, REL2, `${p}.evidence_relation`, errs);
+  en(ta.direction_effect, DEFF, `${p}.direction_effect`, errs);
+  str(ta.risk_note, 200, `${p}.risk_note`, errs); str(ta.note, 300, `${p}.note`, errs);
+  const prim = primaryTechnicalItem(pkg);
+  if (!prim) {
+    if (['trend', 'momentum', 'volatility', 'indicator_agreement', 'direction_effect'].some((k) => ta[k] !== 'unavailable')) errs.push(`${p}: describes technical data that is not in the package`);
+    return;
+  }
+  const c = prim.content || {};
+  const dt = c.trend?.direction, dm = String(c.momentum?.state || ''), dv = c.volatility?.regime, da = c.agreement?.state;
+  if ((dt === 'bullish' && ta.trend === 'bearish') || (dt === 'bearish' && ta.trend === 'bullish')) errs.push(`${p}.trend: contradicts the computed trend (${dt})`);
+  if (dt === 'unavailable' && ta.trend !== 'unavailable') errs.push(`${p}.trend: the computed trend is unavailable`);
+  const gm = String(ta.momentum);
+  if ((dm.startsWith('positive') && gm.startsWith('negative')) || (dm.startsWith('negative') && gm.startsWith('positive'))) errs.push(`${p}.momentum: contradicts the computed momentum (${dm})`);
+  if ((dv === 'low' && ta.volatility === 'elevated') || (dv === 'elevated' && ta.volatility === 'low')) errs.push(`${p}.volatility: contradicts the computed regime (${dv})`);
+  if ((String(da).startsWith('aligned') && ta.indicator_agreement === 'conflicting') || (da === 'conflicting' && ta.indicator_agreement === 'aligned')) errs.push(`${p}.indicator_agreement: contradicts the computed agreement (${da})`);
+}
+
+function validateLearningAssessment(la, pkg, errs) {
+  const li = ((pkg && pkg.items) || []).find((i) => i.provenance_class === 'glm_learning') || null;
+  if (la === undefined || la === null) { if (li) errs.push('$.learning_assessment: required when decision history is supplied'); return; }
+  const p = '$.learning_assessment';
+  if (!isObj(la)) { errs.push(`${p}: not an object`); return; }
+  exactKeys(la, LA_KEYS, p, errs);
+  en(la.sample, SAMPLE, `${p}.sample`, errs); en(la.effect, LEFF, `${p}.effect`, errs); str(la.note, 240, `${p}.note`, errs);
+  if (!li) {
+    if (la.ref !== null || la.sample !== 'none' || !['unavailable', 'no_change'].includes(la.effect)) errs.push(`${p}: describes a decision history that is not in the package`);
+    return;
+  }
+  if (la.ref !== li.ref) errs.push(`${p}.ref: must be ${li.ref}`);
+  if (la.sample !== li.content?.sample) errs.push(`${p}.sample: must equal the supplied sample label (${li.content?.sample})`);
+  if (la.sample !== 'usable' && la.effect === 'more_confidence') errs.push(`${p}.effect: more_confidence needs a usable sample`);
+}
+
 // AI-derived items: existing Gemini/other-AI interpretations and V1 scores computed from them. They are evidence to
 // assess, never independent confirmation on their own.
 export function isAiDerived(it) {
-  return it.provenance_class === 'gemini_interpretation' || it.provenance_class === 'v1_ai_interpretation' || !!it.content?.ai_derived;
+  return it.provenance_class === 'gemini_interpretation' || it.provenance_class === 'v1_ai_interpretation' || it.provenance_class === 'glm_learning' || !!it.content?.ai_derived;
 }
 
 // Distinct corroboration families among refs, after collapsing shared independence keys (§4). glm-qual-0.2: a chain

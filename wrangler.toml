@@ -79,6 +79,12 @@ GLM_INFLUENCE_CAP = "0.03"
 GLM_ALLOW_FLIP = "0"
 # OD-23 (2026-11-22): up to 10 GLM analyses a day (07:00 + 9 scheduled hours, ~95 Neurons actual / ~205 reserved each).
 GLM_DAILY_NEURONS = "5000"
+# glm-input-4 (owner mandate 2026-11-22: technical indicators + GLM decision learning). Both are inputs to the SAME runs
+# (no new schedule, no extra model call); cap, thresholds, persistence and no-flip are unchanged. Kill switch, each one line:
+#   GLM_TECHNICAL_INPUT_ENABLED = "0" -> no candle read, no technical item (package as before)
+#   GLM_LEARNING_ENABLED = "0"        -> no outcome linking / decision-history item (needs migration 0033; absent table = unavailable)
+GLM_TECHNICAL_INPUT_ENABLED = "1"
+GLM_LEARNING_ENABLED = "1"
 
 # Deliberately the SAME database as the original PulseWorker (sentiment-ff75) —
 # gives this Worker read access to the existing history/technical_eval tables

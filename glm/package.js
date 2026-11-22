@@ -7,6 +7,7 @@ import {
 import {
   normV1Composite, normV1SourceObs, normV1History, normV1Technical, normV1RiskRegime, normV1Foufi, normV1Catalysts,
   summarizeGeminiDaily, normGeminiDaily, glmReadErrorClass, v1SourceStatusSummary, normCollector, normEvents, normMarket, normV2Track, normV2Sentiment, normTimesfm, normChronos,
+  normTechnical, normLearning,
 } from './adapters.js';
 
 export async function sha256Hex(s) {
@@ -53,7 +54,7 @@ export function collapseDuplicates(items) {
 
 // Order of keeping when the package must be trimmed: model forecasts, V2 baseline/market and the newest evidence first.
 const CLASS_PRIORITY = {
-  forecast_timesfm: 0, forecast_chronos: 0, market_data: 1, v2_prediction: 1, v2_sentiment: 2,
+  forecast_timesfm: 0, forecast_chronos: 0, technical_indicators: 0, market_data: 1, v2_prediction: 1, v2_sentiment: 2, glm_learning: 2,
   gemini_interpretation: 3, original_source: 3, collector_evidence: 4, v1_ai_interpretation: 4, v1_aggregate: 5,
 };
 
@@ -64,7 +65,7 @@ function pickNewestAndOldest(items) {
   return [s[0], oldest];
 }
 
-export function buildItems(raw, cutoffTs, chronosLedger) {
+export function buildItems(raw, cutoffTs, chronosLedger, extra = {}) {
   const rows = raw.rows || {};
   const all = [
     // glm-input-2: the newest composite carries the full per-source list; one more (oldest in 24 h) gives the trend.
@@ -85,6 +86,9 @@ export function buildItems(raw, cutoffTs, chronosLedger) {
   const trk = normV2Track(rows.v2_track || [], cutoffTs); if (trk) all.push(trk);
   const tfm = normTimesfm(rows.timesfm || [], cutoffTs); all.push(...tfm.items);
   const chr = normChronos(chronosLedger, cutoffTs, 24); all.push(...chr.items);
+  // glm-input-4 (only when supplied; absent inputs leave the package exactly as glm-input-3 built it)
+  all.push(...normTechnical(extra.technical || [], cutoffTs));
+  if (extra.learning) all.push(...normLearning(extra.learning, cutoffTs));
 
   const excluded = [];
   const kept = [];
@@ -171,12 +175,16 @@ export const GLM_SYSTEM_PROMPT = [
   '7. Do not write any number that does not appear in DATA.',
   '8. If the evidence is thin, stale, contradictory or one-sided, return direction NEUTRAL or status insufficient_evidence / no_conclusion. That is a valid, useful answer.',
   '9. header.input_quality says whether every input group was available (package_status complete / degraded) and which V1 sources failed. If it is not complete, name the degraded or missing groups in limitations and never present the analysis as complete. Items carrying a "quality" field are stale or degraded: weigh them accordingly and say so when you rely on them.',
-  'Return ONLY a JSON object with exactly these keys: status, horizons, findings, forecast_comparison, gemini_vs_original, uncertainty, limitations.',
+  '10. Items of class technical_indicators hold indicator values computed by code from closed candles (header.technical.primary_ref is the 4 h item; the 1 d item is context). Use their values and labels as given; never recompute, extend or invent an indicator. EMA12/26, MACD and momentum10 come from the same closes and share the market key: together they are ONE piece of directional evidence (trend confirmation + momentum strength), never independent confirmations, and they do not add a family to the market data. ATR14 and realised volatility measure movement size and risk only: they never add bullish or bearish weight; elevated volatility with a direction means the same direction with more risk. A Bollinger band touch or price outside a band is context, never an automatic reversal; band compression with changing momentum is a possible transition, not a direction. When the indicators disagree, explain the disagreement instead of forcing a conclusion. Say whether the technical picture corroborates or conflicts with the news/collector evidence, V1, the V2 baseline and the TimesFM/Chronos forecasts. Stale, degraded or missing technical data carries less weight and must be named in limitations.',
+  '11. The glm_learning item summarises the RESOLVED outcomes of your own earlier BTC 24 h decisions (only outcomes known at the cutoff) under similar technical conditions. Use it only to qualify confidence and strength, never as directional support: never put its ref in supporting_refs or contradicting_refs. Its "sample" label is authoritative: with none, insufficient or limited samples you must not claim a pattern is reliable, and effect may not be more_confidence.',
+  'Return ONLY a JSON object with exactly these keys: status, horizons, findings, forecast_comparison, gemini_vs_original, technical_assessment, learning_assessment, uncertainty, limitations.',
   'status: "completed" | "no_conclusion" | "insufficient_evidence".',
   'horizons: [{"horizon_hours":24,"direction":"UP"|"DOWN"|"NEUTRAL","strength":"weak"|"moderate"|"strong","supporting_refs":[..],"contradicting_refs":[..],"rationale":"<=400 chars"}] (empty array allowed when status is not completed).',
   'findings: [{"type":"fact"|"source_claim"|"ai_interpretation"|"model_forecast"|"interpretation"|"hypothesis"|"unknown","claim":"<=240 chars","refs":[..]}] (at most 12).',
   'forecast_comparison: {"timesfm_direction":"UP"|"DOWN"|"FLAT"|"MISSING","chronos_direction":"UP"|"DOWN"|"FLAT"|"MISSING","agreement":"agree"|"disagree"|"partial"|"unavailable","note":"<=240 chars"}.',
   'gemini_vs_original: [{"gemini_ref":"..","original_ref":".."|null,"relation":"consistent"|"contradicts"|"omits"|"unsupported"|"unverifiable"|"no_original","assessment":"included"|"discounted"|"excluded","reason":"<=160 chars"}] (at most 6; original_ref null only with unverifiable or no_original).',
+  'technical_assessment: {"refs":[technical_indicators refs used],"trend":"bullish"|"bearish"|"mixed"|"neutral"|"unavailable","momentum":"positive_strengthening"|"positive_weakening"|"negative_strengthening"|"negative_weakening"|"flat"|"unavailable","volatility":"low"|"moderate"|"elevated"|"unavailable","indicator_agreement":"aligned"|"mixed"|"conflicting"|"unavailable","evidence_relation":"corroborates"|"conflicts"|"mixed"|"no_other_evidence"|"unavailable","direction_effect":"supports_up"|"supports_down"|"neutral"|"unavailable","risk_note":"<=200 chars","note":"<=300 chars"} describing the 4 h item (labels must match its trend/momentum/volatility/agreement; "unavailable" everywhere and refs [] when there is no technical item).',
+  'learning_assessment: {"ref":"<the glm_learning ref>"|null,"sample":"none"|"insufficient"|"limited"|"usable","effect":"more_caution"|"more_confidence"|"no_change"|"unavailable","note":"<=240 chars"} (sample = the item sample label; ref null, sample "none", effect "unavailable" when there is no glm_learning item).',
   'uncertainty: "low"|"medium"|"high". limitations: [strings <=160 chars] (at most 6).',
 ].join('\n');
 
@@ -189,7 +197,7 @@ const GROUP_OF_TABLE = {
   server_composite_readings: 'v1', server_source_observations: 'v1', history: 'v1', technical_eval: 'v1', risk_regime_readings: 'v1',
   foufi_digest: 'v1', coin_catalyst_log: 'v1', sv2_evidence: 'collector', event_ledger: 'collector', btc_data: 'market_v2',
   predictions: 'market_v2', sentiment_v2_results: 'market_v2', experiment_4_timesfm: 'timesfm', 'research-data/exp008-chronos': 'chronos',
-  gemini_daily_analysis: 'v2_historical_ai',
+  gemini_daily_analysis: 'v2_historical_ai', 'hyperliquid-candles': 'technical', glm_decision_outcomes: 'learning',
 };
 const GROUP_OF_READ_KEY = (k) => (k.startsWith('v1_') ? 'v1' : k === 'collector' || k === 'events' ? 'collector'
   : k === 'timesfm' ? 'timesfm' : k === 'v2_gemini_daily' ? 'v2_historical_ai' : 'market_v2');
@@ -199,6 +207,9 @@ export function inputQuality({ raw, kept, trimmedItems, excluded, forecasts, v1S
   const groups = {};
   const g = (k) => (groups[k] = groups[k] || { kept: 0, valid: 0, stale: 0, degraded: 0, invalid: 0, excluded_temporal: 0, trimmed: 0, duplicates: 0, read_errors: [] });
   for (const k of [...GLM_REQUIRED_GROUPS, 'v2_historical_ai']) g(k);
+  // optional glm-input-4 groups: reported, never required (technical or learning data can never block a run)
+  if (raw.technical_requested) g('technical');
+  if (raw.learning_requested) g('learning');
   for (const it of kept) {
     const e = g(GROUP_OF_TABLE[it.table] || 'other');
     e.kept += 1; e[it.quality?.status || 'valid'] = (e[it.quality?.status || 'valid'] || 0) + 1;
@@ -223,8 +234,8 @@ export function inputQuality({ raw, kept, trimmedItems, excluded, forecasts, v1S
 }
 
 // Builds the bounded package and prompt. Items are trimmed (lowest priority last) until the prompt fits.
-export async function buildPackage({ raw, cutoffTs, chronosLedger, baseline }) {
-  const built = buildItems(raw, cutoffTs, chronosLedger);
+export async function buildPackage({ raw, cutoffTs, chronosLedger, baseline, technical = null, learning = null }) {
+  const built = buildItems(raw, cutoffTs, chronosLedger, { technical: technical ? technical.snapshots : [], learning: learning && learning.context });
   let items = built.items.slice(0, GLM_LIMITS.maxItems);
   const header = {
     input_version: GLM_INPUT_VERSION, decision_cutoff_utc: new Date(cutoffTs).toISOString(), asset: 'BTC', horizon_hours: 24,
@@ -237,8 +248,17 @@ export async function buildPackage({ raw, cutoffTs, chronosLedger, baseline }) {
       ...(built.forecasts.timesfm ? [] : ['timesfm_forecast']),
       ...(built.forecasts.chronos ? [] : ['chronos_forecast' + (built.forecasts.chronos_error ? ':' + built.forecasts.chronos_error : '')]),
       ...Object.keys(raw.errors || {}).map((k) => 'read_error:' + k + ':' + glmReadErrorClass(raw.errors[k])),
+      ...(technical ? technical.snapshots.filter((t) => t.status !== 'ok').map((t) => `technical_${t.timeframe}:${t.status === 'unavailable' ? t.reason : t.status}`) : []),
+      ...(learning && !learning.available ? ['decision_history:unavailable'] : []),
     ],
   };
+  if (technical) {
+    const p = technical.snapshots.find((t) => t.timeframe === technical.primary) || null;
+    header.technical = { primary_timeframe: technical.primary, primary_ref: p && p.snapshot_id ? `tech:${p.asset}:${p.timeframe}:${p.latest_close_ts}` : null,
+      primary_status: p ? p.status : 'unavailable', snapshot_hash: p ? p.hash : null,
+      note: 'deterministic indicators from closed candles; directional (EMA/MACD/momentum, one correlated group) vs risk (ATR, volatility) qualifiers' };
+  }
+  if (learning) header.decision_history = learning.available && learning.context ? { sample: learning.context.sample } : { sample: 'unavailable' };
   // Each item is serialised once; the kept prefix (priority order) is chosen by cumulative byte size, then the prompt
   // is serialised once. O(items), no repeated stringify/hash passes (Workers Free CPU budget).
   const enc = new TextEncoder();
@@ -268,6 +288,7 @@ export async function buildPackage({ raw, cutoffTs, chronosLedger, baseline }) {
   const hash = await sha256Hex(canonicalJson({ v: [GLM_INPUT_VERSION, GLM_PROMPT_VERSION, GLM_SCHEMA_VERSION, GLM_MODEL], header, items: pitems }));
   return {
     package_hash: hash, cutoffTs, items, excluded: built.excluded, trimmed, coverage, quality, header, forecasts: built.forecasts,
+    technical: technical || null, learning: learning || null,
     prompt: { system: GLM_SYSTEM_PROMPT, user, bytes },
     refs: new Set(items.map((i) => i.ref)),
     // Compact, text-free lineage record for persistence (§10).

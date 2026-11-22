@@ -8,8 +8,11 @@
 // by worker.js through `deps`.
 import {
   GLM_MODEL, GLM_LIMITS, GLM_INPUT_VERSION, GLM_PROMPT_VERSION, GLM_SCHEMA_VERSION, GLM_RULE_VERSION, GLM_ADJUST, GLM_SCOPE,
-  GLM_ELIGIBILITY, glmInferenceBlockers,
+  GLM_ELIGIBILITY, glmInferenceBlockers, GLM_TECH,
 } from './contract.js';
+import { fetchCandles } from '../technical/candles.js';
+import { buildSnapshot } from '../technical/snapshot.js';
+import { glmLearningPrepare, decisionFeatures, glmLearningSummary, glmDecisionDetail, GLM_LEARN_VERSION } from './learning.js';
 import { readGlmInputs, fetchChronosLedger, headlineBaseline, GLM_READ_ROWS_BOUND } from './adapters.js';
 import { buildPackage } from './package.js';
 import { validateGlmOutput, qualifySignal, computeAdjustment } from './signal.js';
@@ -25,7 +28,35 @@ export function glmFlags(env) {
     tick: String(env.GLM_TICK_HOOK_ENABLED ?? '0') === '1',
     cap, mode: cap > 0 ? 'active' : 'shadow',
     allowFlip: String(env.GLM_ALLOW_FLIP ?? '0') === '1',
+    // glm-input-4 inputs (default off; wrangler.toml switches them on). "0" = the run is built exactly as glm-input-3 inputs.
+    technical: String(env.GLM_TECHNICAL_INPUT_ENABLED ?? '0') === '1',
+    learning: String(env.GLM_LEARNING_ENABLED ?? '0') === '1',
   };
+}
+
+// Deterministic BTC technical snapshots at the cutoff (closed candles only, freshness judged at the cutoff). Two bounded
+// reads of the existing public candle source; a failure makes that timeframe unavailable and never blocks the run.
+export async function glmTechnicalSnapshots(cutoff, fetchImpl, calcTs) {
+  const out = await Promise.all(GLM_TECH.timeframes.map(async (tf) => {
+    const r = await fetchCandles(GLM_TECH.asset, tf, cutoff, fetchImpl);
+    const { snapshot } = await buildSnapshot({ asset: GLM_TECH.asset, tf, rows: r.rows, asOfTs: cutoff, nowTs: cutoff, calcTs, fetchError: r.error });
+    return snapshot;
+  }));
+  return { primary: GLM_TECH.primaryTimeframe, snapshots: out };
+}
+
+// Compact decision-time record of the technical evidence (stored in glm_runs.usage_json.decision_context; never rewritten).
+function techContext(technical) {
+  if (!technical) return null;
+  const compact = (s) => (s ? { snapshot_id: s.snapshot_id, hash: s.hash, timeframe: s.timeframe, status: s.status, reason: s.reason || undefined,
+    latest_candle_ts: s.latest_candle_ts, latest_close_ts: s.latest_close_ts, calculated_ts: s.calculated_ts, calc_version: s.calc_version,
+    rules_version: s.rules_version, source: s.source, quality: s.quality, values: s.values,
+    labels: s.interpretation ? { trend: s.interpretation.trend?.direction, trend_strength: s.interpretation.trend?.strength, momentum: s.interpretation.momentum?.state,
+      recent_cross: s.interpretation.momentum?.recent_cross || null, volatility: s.interpretation.volatility?.regime, atr_risk: s.interpretation.atr?.movement_risk,
+      bollinger_position: s.interpretation.bollinger?.position, bollinger_width: s.interpretation.bollinger?.width_state, agreement: s.interpretation.agreement?.state } : null } : null);
+  const prim = technical.snapshots.find((x) => x.timeframe === technical.primary) || null;
+  return { primary_timeframe: technical.primary, primary: compact(prim), others: technical.snapshots.filter((x) => x !== prim).map(compact),
+    features: prim && prim.status !== 'expired' ? decisionFeatures(prim) : null };
 }
 
 // The information cutoff of a daily run: 07:00:00 UTC of the scheduled day (or of the previous day before 07:00).
@@ -156,7 +187,19 @@ export async function glmDailySignalRun(env, deps = {}, opts = {}) {
       return { status: 'inputs_degraded', reason: 'glm tables or snapshots unavailable: ' + errText(e), usage };
     }
     const chron = await fetchChronosLedger(deps.fetchImpl || fetch);
-    const pkg = await buildPackage({ raw, cutoffTs: cutoff, chronosLedger: chron.ledger, baseline });
+    // glm-input-4: technical snapshot and resolved decision history. Each is optional and fail-safe.
+    let technical = null, learning = null;
+    if (flags.technical) {
+      try { technical = await glmTechnicalSnapshots(cutoff, deps.fetchImpl || fetch, now()); raw.technical_requested = true; }
+      catch (e) { technical = null; }
+    }
+    if (flags.learning) {
+      const prim = technical ? technical.snapshots.find((x) => x.timeframe === technical.primary) : null;
+      learning = await glmLearningPrepare(db, cutoff, prim && prim.status !== 'expired' ? decisionFeatures(prim) : null, { nowTs: now() });
+      usage.d1_calls += learning.usage.d1_calls; usage.d1_rows_read += learning.usage.d1_rows_read; usage.d1_rows_written += learning.usage.d1_rows_written;
+      raw.learning_requested = true;
+    }
+    const pkg = await buildPackage({ raw, cutoffTs: cutoff, chronosLedger: chron.ledger, baseline, technical, learning });
     const runId = `glm_${pkg.package_hash.slice(0, 24)}_${cutoff}`;
     const degraded = Object.keys(raw.errors).length > 0;
     // Idempotency: one row per package hash. An identical package is never sent twice and never re-signals.
@@ -218,7 +261,19 @@ export async function glmDailySignalRun(env, deps = {}, opts = {}) {
       reserved_neurons: ai.reserved_neurons ?? ai.meta?.reserved_neurons ?? 0, input_tokens: ai.meta?.input_tokens ?? null,
       output_tokens: ai.meta?.output_tokens ?? null, actual_neurons: ai.meta?.actual_neurons ?? null,
       chronos_fetch: chron.error || 'ok', package_bytes: pkg.prompt.bytes, trimmed: pkg.trimmed, coverage: pkg.coverage, quality: pkg.quality, wall_ms: finished - started,
-      read_rows_bound: GLM_READ_ROWS_BOUND, trigger, dropped_findings: droppedFindings };
+      read_rows_bound: GLM_READ_ROWS_BOUND, trigger, dropped_findings: droppedFindings,
+      // Decision memory (glm-input-4): what this decision saw, by reference and hash. Written once with the run, never rewritten.
+      decision_context: (technical || learning) ? {
+        baseline: baseline ? { baseline_p_up: baseline.baseline_p_up, baseline_source: baseline.baseline_source, chosen_variant: baseline.chosen_variant ?? null } : null,
+        technical: techContext(technical),
+        learning: learning ? { available: learning.available, error: learning.error || undefined, version: GLM_LEARN_VERSION,
+          ref: learning.context ? `learn:BTC:24:${cutoff}` : null, sample: learning.context ? learning.context.sample : null,
+          example_signal_ids: learning.context ? learning.context.example_signal_ids : [], overall: learning.context ? learning.context.overall : null,
+          same_trend_and_volatility: learning.context ? learning.context.same_trend_and_volatility : null,
+          resolved_now: learning.resolved_now, pending: learning.pending ?? null } : null,
+        forecasts: { timesfm_ref: pkg.items.find((i) => i.provenance_class === 'forecast_timesfm')?.ref ?? null,
+          chronos_ref: pkg.items.find((i) => i.provenance_class === 'forecast_chronos')?.ref ?? null },
+      } : undefined };
     // A forecast-triggered run writes signals only when the model actually answered; a skipped or failed trigger run is
     // recorded in glm_runs (status + reason) but never replaces the day's signal with a NO_SIGNAL that was not analysed.
     const writeSignals = !(trigger || slotTag) || (ai.status === 'answered' && output !== null);
@@ -243,7 +298,7 @@ export async function glmDailySignalRun(env, deps = {}, opts = {}) {
 // one batched marker write. A due forecast that does not fit this hour gets no marker and is offered again next hour
 // (bounded by the 36 h freshness rule). A forecast skipped for budget is offered once more after the 00:00 UTC reset if
 // still fresh. A run left 'started' for over an hour (invocation cut short) does not count. Never throws.
-export const GLM_TRIGGER_RUN_QUERIES = 14;   // worst case D1 calls for one analysis (gate, package reads, run row, ledger, signal, markers)
+export const GLM_TRIGGER_RUN_QUERIES = 17;   // 14 + up to 3 for decision learning (read batch, context batch, outcome write)   // worst case D1 calls for one analysis (gate, package reads, run row, ledger, signal, markers)
 export const GLM_TRIGGER_MAX_PER_PROVIDER = 4;
 
 function glmMarkerInsert(db, { ref, cutoff, now, status, packageHash, reason, usage }) {
@@ -459,7 +514,8 @@ export async function glmExplanation(db, sig) {
     if (!h) return null;
     return { run_id: sig.run_id, rationale: String(h.rationale || '').slice(0, 400),
       findings: (out.findings || []).slice(0, 3).map((f) => ({ type: f.type, claim: String(f.claim || '').slice(0, 240), refs: (f.refs || []).slice(0, 6) })),
-      supporting_refs: (h.supporting_refs || []).slice(0, 10), uncertainty: out.uncertainty || null };
+      supporting_refs: (h.supporting_refs || []).slice(0, 10), uncertainty: out.uncertainty || null,
+      technical_assessment: out.technical_assessment || null, learning_assessment: out.learning_assessment || null };
   } catch (_e) { return null; }
 }
 
@@ -604,6 +660,46 @@ export async function glmRuns(env, limit = 30) {
   });
 }
 
+// Latest GLM technical interpretation: the newest run that recorded a decision context (glm-input-4), its validated
+// technical / learning assessments, the qualified signal, and the newest BTC 24 h adjustment (baseline -> applied -> final).
+export async function glmTechnicalLatest(env) {
+  const db = env.DB;
+  const [runs, adj] = await db.batch([
+    db.prepare(`SELECT run_id, decision_cutoff_ts, finished_ts, status, reason, model, input_version, prompt_version, schema_version, rule_version, output_json, usage_json
+      FROM glm_runs WHERE asset = 'BTC' ORDER BY decision_cutoff_ts DESC, started_ts DESC LIMIT 12`),
+    db.prepare(`SELECT a.prediction_ts, a.baseline_p_up, a.baseline_source, a.signal_id, a.signal_status, a.would_apply, a.applied, a.cap, a.final_p_up, a.mode, a.reason, a.rule_version,
+      p.realized_up, p.resolved_ts FROM glm_adjustments a LEFT JOIN predictions p ON p.horizon_hours = a.horizon_hours AND p.ts = a.prediction_ts
+      WHERE a.coin = 'BTC' AND a.horizon_hours = 24 ORDER BY a.prediction_ts DESC LIMIT 1`),
+  ]);
+  const rows = (runs.results || []).map((r) => ({ ...r, usage: jparse(r.usage_json, {}), output: jparse(r.output_json) }));
+  const withCtx = rows.find((r) => r.usage && r.usage.decision_context) || null;
+  const answered = rows.find((r) => r.output && r.usage && r.usage.decision_context) || null;
+  let signal = null;
+  if (answered) {
+    const sg = await db.prepare('SELECT signal_id, direction, strength, eligibility, proposed_direction, proposed_strength, reasons_json, valid_from_ts, valid_until_ts FROM glm_signals WHERE signal_id = ?')
+      .bind(answered.run_id + ':24').first();
+    signal = sg ? { ...sg, reasons: jparse(sg.reasons_json, []), reasons_json: undefined } : null;
+  }
+  const brief = (r) => (r ? { run_id: r.run_id, decision_cutoff_ts: r.decision_cutoff_ts, finished_ts: r.finished_ts, status: r.status, reason: r.reason ? String(r.reason).slice(0, 240) : null,
+    model: r.model, versions: { input: r.input_version, prompt: r.prompt_version, schema: r.schema_version, rule: r.rule_version } } : null);
+  const h = answered && answered.output && Array.isArray(answered.output.horizons) ? answered.output.horizons[0] || null : null;
+  return {
+    latest_run: brief(rows[0] || null),
+    context_run: brief(withCtx), decision_context: withCtx ? withCtx.usage.decision_context : null,
+    interpretation_run: brief(answered),
+    interpretation: answered ? { status: answered.output.status, direction: h ? h.direction : null, strength: h ? h.strength : null, rationale: h ? h.rationale : null,
+      supporting_refs: h ? h.supporting_refs : [], contradicting_refs: h ? h.contradicting_refs : [],
+      technical_assessment: answered.output.technical_assessment || null, learning_assessment: answered.output.learning_assessment || null,
+      forecast_comparison: answered.output.forecast_comparison || null, findings: (answered.output.findings || []).slice(0, 6),
+      uncertainty: answered.output.uncertainty || null, limitations: answered.output.limitations || [] } : null,
+    interpretation_technical: answered ? answered.usage.decision_context.technical : null,
+    signal,
+    adjustment: (adj.results || [])[0] || null,
+    flags: (() => { const f = glmFlags(env); return { mode: f.mode, influence_cap: f.cap, allow_flip: f.allowFlip, technical_input: f.technical, learning: f.learning }; })(),
+    note: 'GLM scope is BTC 24 h. The adjustment moves the served BTC 24 h p_up only for ELIGIBLE signals, within the configured cap, never across 0.5.',
+  };
+}
+
 export async function handleGlmRoutes(request, env, url, corsHeaders = {}) {
   if (!url.pathname.startsWith('/api/glm/')) return null;
   if (request.method !== 'GET') return new Response(JSON.stringify({ ok: false, error: 'method not allowed' }), { status: 405, headers: { ...corsHeaders, ...JSON_HEADERS } });
@@ -623,6 +719,17 @@ export async function handleGlmRoutes(request, env, url, corsHeaders = {}) {
   } else if (url.pathname === '/api/glm/runs') {
     const lim = int('limit', 30, 1, 50);
     key = `/api/glm/runs?limit=${lim}`; compute = async () => ({ ok: true, runs: await glmRuns(env, lim) });
+  } else if (url.pathname === '/api/glm/technical') {
+    key = '/api/glm/technical'; compute = async () => ({ ok: true, ...(await glmTechnicalLatest(env)) });
+  } else if (url.pathname === '/api/glm/learning') {
+    const lim = int('limit', 30, 1, 50);
+    key = `/api/glm/learning?limit=${lim}`;
+    compute = async () => { try { return { ok: true, learning: await glmLearningSummary(env, { limit: lim }) }; }
+      catch (e) { return { ok: true, learning: null, unavailable: 'decision outcome table not available yet: ' + errText(e) }; } };
+  } else if (url.pathname === '/api/glm/decision') {
+    const id = String(url.searchParams.get('id') || '');
+    if (!/^glm_[0-9a-f]{24}_\d{13}:(12|24)$/.test(id)) return new Response(JSON.stringify({ ok: false, error: 'invalid id' }), { status: 400, headers: { ...corsHeaders, ...JSON_HEADERS } });
+    key = `/api/glm/decision?id=${id}`; compute = async () => { const d = await glmDecisionDetail(env, id); return d ? { ok: true, decision: d } : { ok: false, error: 'not found' }; };
   } else if (url.pathname === '/api/glm/evaluation') {
     key = '/api/glm/evaluation'; compute = async () => ({ ok: true, evaluation: await glmEvaluation(env) });
   } else return new Response(JSON.stringify({ ok: false, error: 'not found' }), { status: 404, headers: { ...corsHeaders, ...JSON_HEADERS } });

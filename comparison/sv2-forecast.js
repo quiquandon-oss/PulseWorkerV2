@@ -24,7 +24,7 @@ export const SV2F_PROTOCOL = 'SV2F-1';
 export const SV2_KNN_VERSION = 'sv2-knn-0.1';
 export const SV2F_LIMITS = Object.freeze({
   maxReadings: 2000, maxEval: 500, maxTrain: 500, maxPrices: 20000, priceMaxAgeMs: 3 * 3600 * 1000, targetToleranceMs: 6 * 3600 * 1000,
-  v1MaxAgeMs: 3 * 3600 * 1000, minTrain: 20, kMin: 5, kMax: 15, minResolvedPairs: 30, claimMinN: 100, cacheSeconds: 300,
+  v1MaxAgeMs: 3 * 3600 * 1000, minTrain: 20, kMin: 5, kMax: 15, minResolvedPairs: 30, claimMinN: 100, cacheSeconds: 900,
 });
 const HORIZONS = [12, 24];
 const FEATURES = ['score', 'coverage', 'intensity'];

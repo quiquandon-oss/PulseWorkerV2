@@ -16,8 +16,9 @@ on:
 permissions:
   contents: read
 
+# Own group: sharing the deploy's group would let a pending migration run replace a pending Worker deploy.
 concurrency:
-  group: production-deploy-pulseworker-v2
+  group: production-migration-pulseworker-v2
   cancel-in-progress: false
 
 jobs:

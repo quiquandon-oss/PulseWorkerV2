@@ -37,5 +37,6 @@ describe('apply-production-migration.yml', () => {
     expect(WF).toMatch(/options:\n {10}- 0033_glm_decision_outcomes\.sql\n/);
     expect(WF).toMatch(/production-migration\.mjs check/);
     expect(WF).toMatch(/production-migration\.mjs verify/);
+    expect(WF).toMatch(/group: production-migration-pulseworker-v2/);   // never replaces a pending Worker deploy
   });
 });

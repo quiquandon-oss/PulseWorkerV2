@@ -280,6 +280,19 @@ export async function checkRateLimit(request, env, cfg) {
 
 // Shared edge cache (Cache API) for the GET routes whose result does not depend on who asks: absorbs bursts before any D1 read.
 const EDGE_TTL_S = { status: 30, market: 60, history: 60, assets: 60, context: 300 };
+// The edge copy must never outlive the freshest-expiring dataset in it: otherwise a body built just before a TTL boundary would be
+// served (and shown as STALE by the page) for up to a minute while fresh data is one cache miss away. 0 = do not edge-cache.
+export function edgeTtlFor(body, route, now = Date.now()) {
+  const base = EDGE_TTL_S[route];
+  const prov = body && Array.isArray(body.provenance) ? body.provenance : [];
+  let ttl = base;
+  for (const p of prov) {
+    if (!p || p.fetched_ts == null || p.ttl_ms == null || p.state === 'unavailable' || p.state === 'stale') continue;
+    const left = Math.floor((p.fetched_ts + p.ttl_ms - now) / 1000);
+    if (left < ttl) ttl = left;
+  }
+  return Math.max(0, Math.min(base, ttl));
+}
 function edgeCache(deps) { if (deps && deps.edge !== undefined) return deps.edge; return typeof caches !== 'undefined' && caches.default ? caches.default : null; }
 function edgeKey(url, route) {
   const u = new URL(url.origin + url.pathname);
@@ -313,8 +326,9 @@ export async function handleCmcRoutes(request, env, url, corsHeaders = {}, deps 
     else if (route === 'assets') body = await cmcAssets(env, deps);
     else body = await cmcHistory(env, range, deps);
     const text = JSON.stringify(body);
-    if (edge) { try { const put = edge.put(key, new Response(text, { headers: { ...JSON_H, 'Cache-Control': `public, max-age=${EDGE_TTL_S[route]}` } })); if (deps.ctx && deps.ctx.waitUntil) deps.ctx.waitUntil(put.catch(() => {})); else await put; } catch { /* best effort */ } }
-    return new Response(text, { status: 200, headers: { ...corsHeaders, ...JSON_H, 'Cache-Control': `public, max-age=${EDGE_TTL_S[route]}`, 'X-CMC-Integration': CMC_API_VERSION } });
+    const ttl = edgeTtlFor(body, route, (deps.now || Date.now)());
+    if (edge && ttl > 0) { try { const put = edge.put(key, new Response(text, { headers: { ...JSON_H, 'Cache-Control': `public, max-age=${ttl}` } })); if (deps.ctx && deps.ctx.waitUntil) deps.ctx.waitUntil(put.catch(() => {})); else await put; } catch { /* best effort */ } }
+    return new Response(text, { status: 200, headers: { ...corsHeaders, ...JSON_H, 'Cache-Control': ttl > 0 ? `public, max-age=${ttl}` : 'no-store', 'X-CMC-Integration': CMC_API_VERSION } });
   } catch (e) {
     return send({ ok: false, error: 'cmc integration error', detail: redact(String((e && e.message) || e), env).slice(0, 160) }, 503, 'no-store');
   }

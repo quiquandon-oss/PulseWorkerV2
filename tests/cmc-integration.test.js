@@ -803,3 +803,24 @@ describe('public routes publish derived, application-level fields only (no raw C
     expect(m.cmcCalls().some((c) => c.path === '/v2/cryptocurrency/info')).toBe(false);   // unused metadata is not even requested
   });
 });
+
+describe('edge cache never outlives the data it holds', () => {
+  it('edge TTL = min(route TTL, seconds left before the earliest dataset TTL); 0 means not cached', async () => {
+    const { edgeTtlFor } = await import('../cmc/api.js');
+    const body = (leftS) => ({ provenance: [{ state: 'live', fetched_ts: NOW - (900 - leftS) * 1000, ttl_ms: 900e3 }, { state: 'historical', fetched_ts: NOW, ttl_ms: 43200e3 }] });
+    expect(edgeTtlFor(body(600), 'market', NOW)).toBe(60);
+    expect(edgeTtlFor(body(20), 'market', NOW)).toBe(20);
+    expect(edgeTtlFor(body(0), 'market', NOW)).toBe(0);
+    expect(edgeTtlFor({ provenance: [{ state: 'stale', fetched_ts: NOW - 3600e3, ttl_ms: 900e3 }] }, 'market', NOW)).toBe(60);   // stale copy: no refresh possible now anyway
+    expect(edgeTtlFor({ ok: true }, 'context', NOW)).toBe(300);
+  });
+  it('a body built 5 s before a TTL boundary is edge-cached for at most 5 s', async () => {
+    const store = new Map();
+    const edge = { async match(k) { return store.has(k.url) ? new Response(store.get(k.url).body) : undefined; }, async put(k, r) { store.set(k.url, { body: await r.text(), cc: r.headers.get('Cache-Control') }); } };
+    const d1 = world(); const m = mockCmc(); const env = env0({ DB: d1.binding });
+    await getDataset(env, 'global_latest', 'global_latest', {}, { fetchImpl: m.fetchImpl, now: () => NOW - 895e3 });   // 5 s of TTL left at NOW
+    const r = await handleCmcRoutes(new Request('https://w/api/cmc/market'), env, new URL('https://w/api/cmc/market'), {}, { fetchImpl: m.fetchImpl, now: () => NOW, sleepImpl: noSleep, edge });
+    expect(r.headers.get('Cache-Control')).toBe('public, max-age=5');
+    expect(store.get('https://w/api/cmc/market').cc).toBe('public, max-age=5');
+  });
+});

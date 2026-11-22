@@ -1,0 +1,6 @@
+2026-11-22T19:10:51Z
+prod deployment: dfc7a14d-93f2-405e-9535-98eff60a819c 2026-11-22T17:14:41.789883Z ['b92f722a-7439-405e-bb44-40bcfb64b7aa']
+prod CMC_API_KEY present: False
+prod D1: [{'type': 'index', 'n': 80, 'cmc': 0}, {'type': 'table', 'n': 72, 'cmc': 0}, {'type': 'trigger', 'n': 6, 'cmc': 0}, {'type': 'view', 'n': 1, 'cmc': 0}]
+/api/cmc/status=404 /api/cmc/market=404 /api/cmc/history=404 /api/cmc/assets=404 /api/cmc/context?ts=1=404 
+CMC plan: 15000 used: {'credits_used': 119, 'credits_left': 14881}

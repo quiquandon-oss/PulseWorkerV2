@@ -55,6 +55,12 @@ export function validateGlmOutput(raw, pkg, { ungroundedNumbers } = {}) {
   // glm-out-0.2: a finding whose `type` is outside the allowed list is dropped and reported, never relabelled; the rest
   // of the answer is still validated strictly. Findings are explanation only (qualification never reads them).
   const dropped = [];
+  // glm-out-0.3 (production 2026-11-22 17:00: a complete answer listed more than 12 findings): findings and limitations
+  // are explanation only, so extra entries beyond the maxima are trimmed (first ones kept) and reported, never invented;
+  // every other part of the answer is still validated strictly.
+  const trimmed = {};
+  if (Array.isArray(v.findings) && v.findings.length > 12) { trimmed.findings = v.findings.length - 12; v = { ...v, findings: v.findings.slice(0, 12) }; }
+  if (Array.isArray(v.limitations) && v.limitations.length > 6) { trimmed.limitations = v.limitations.length - 6; v = { ...v, limitations: v.limitations.slice(0, 6) }; }
   if (Array.isArray(v.findings) && v.findings.length <= 12) {
     const kept = [];
     v.findings.forEach((f, i) => {
@@ -130,7 +136,7 @@ export function validateGlmOutput(raw, pkg, { ungroundedNumbers } = {}) {
     const bad = ungroundedNumbers(texts, pkg.prompt.user);
     if (bad && bad.length) errs.push('ungrounded_numbers: ' + bad.slice(0, 5).join(','));
   }
-  return errs.length ? { ok: false, value: null, errors: errs.slice(0, 20), dropped } : { ok: true, value: v, errors: [], dropped };
+  return errs.length ? { ok: false, value: null, errors: errs.slice(0, 20), dropped, trimmed } : { ok: true, value: v, errors: [], dropped, trimmed };
 }
 
 // The deterministic 4 h snapshot item (primary) of a package, or null.

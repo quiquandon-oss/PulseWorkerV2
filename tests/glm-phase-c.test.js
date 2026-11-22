@@ -341,12 +341,21 @@ describe('GLM output contract (strict, nothing repaired)', () => {
     expect(r.ok).toBe(false);
     expect(r.errors.join(' ')).toMatch(/unknown ref/);
   });
-  it('more than 12 findings is still rejected before any drop', async () => {
+  // glm-out-0.3 (production 2026-11-22 17:00): findings are explanation only; entries beyond 12 are trimmed and REPORTED
+  // (never invented), and the 12 that are kept are still validated strictly.
+  it('more than 12 findings: the first 12 are kept and the trim reported; kept findings stay strictly validated', async () => {
     const pkg = await pkgFixture();
-    const many = Array.from({ length: 13 }, () => ({ type: 'proof', claim: 'x', refs: ['tfm:1'] }));
-    const r = validateGlmOutput(validOut({ findings: many }), pkg);
-    expect(r.ok).toBe(false);
-    expect(r.errors.join(' ')).toMatch(/at most 12/);
+    const ok = Array.from({ length: 13 }, () => ({ type: 'fact', claim: 'x', refs: ['tfm:1'] }));
+    const r = validateGlmOutput(validOut({ findings: ok }), pkg);
+    expect(r.ok).toBe(true);
+    expect(r.value.findings).toHaveLength(12);
+    expect(r.trimmed).toEqual({ findings: 1 });
+    const badRef = Array.from({ length: 13 }, () => ({ type: 'fact', claim: 'x', refs: ['nope:1'] }));
+    const r2 = validateGlmOutput(validOut({ findings: badRef }), pkg);
+    expect(r2.ok).toBe(false);
+    expect(r2.errors.join(' ')).toMatch(/unknown ref/);
+    const notArray = validateGlmOutput(validOut({ findings: { a: 1 } }), pkg);
+    expect(notArray.ok).toBe(false);
   });
   it('the input object is not mutated', async () => {
     const pkg = await pkgFixture();

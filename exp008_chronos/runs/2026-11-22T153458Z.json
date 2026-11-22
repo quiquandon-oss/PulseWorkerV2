@@ -1,0 +1,14 @@
+{
+ "code_sha": "5cb12d7e39d630fffecf7f492214f727459b0aec",
+ "errors": [],
+ "forecasts": [
+  "BTC_12h_2026-11-22T150059Z",
+  "BTC_24h_2026-11-22T150059Z"
+ ],
+ "format": "exp008-chronos-store-v1",
+ "notes": [],
+ "pending": 1,
+ "resolved": 1,
+ "run_id": "45039009377",
+ "run_ts": 1795361698850
+}

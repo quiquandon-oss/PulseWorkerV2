@@ -25,6 +25,7 @@ process.chdir(ROOT);   // the reviewed migration runner resolves .ai/migrations 
 const CONFIG = 'wrangler.staging.toml';
 const STAGING_URL = 'https://pulseworker-v2-staging.quiquandon.workers.dev';
 const dry = process.argv.includes('--dry-run');
+const withoutSecret = process.argv.includes('--without-secret');   // deploy anyway; CMC then reports "no CMC_API_KEY secret" (disabled)
 const log = (...a) => console.log('[cmc-staging-deploy]', ...a);
 const wrangler = (args, opts = {}) => {
   if (args.some((x) => String(x).includes(PRODUCTION.database_id) || x === PRODUCTION.worker || x === PRODUCTION.database_name)) throw new Error('refused: production identifier in a wrangler command');
@@ -43,8 +44,12 @@ log('commit', sha);
 if (dry) { log('dry run: stopping before any Cloudflare call'); process.exit(0); }
 
 if (!process.env.CLOUDFLARE_API_TOKEN) throw new Error('CLOUDFLARE_API_TOKEN not set');
-try { log('2/6', wrangler(['whoami'], {}).split('\n').filter((l) => /account|email|Token/i.test(l)).slice(0, 3).join(' | ')); }
-catch (e) { throw new Error('token check failed: ' + String(e.stderr || e.message).slice(0, 300)); }
+{ // account-scoped tokens (cfat_) are verified on the account endpoint; wrangler whoami needs user scope
+  const acct = (toml.match(/^account_id = "([0-9a-f]+)"/m) || [])[1];
+  const v = await fetch(`https://api.cloudflare.com/client/v4/accounts/${acct}/tokens/verify`, { headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` } }).then((r) => r.json());
+  if (!v.success || !v.result || v.result.status !== 'active') throw new Error('token check failed: ' + JSON.stringify(v.errors || v).slice(0, 200));
+  log('2/6 token active for account', acct);
+}
 
 log('3/6 applying the staging migration plan (additive only)');
 applyMigrations({ config: CONFIG });
@@ -54,8 +59,9 @@ log('   cmc schema on staging D1:', names.join(', '));
 for (const t of ['cmc_credit_budget', 'cmc_snapshots', 'cmc_usage_daily']) if (!names.includes(t)) throw new Error(`table ${t} missing after migration`);
 
 const secrets = wrangler(['secret', 'list']);
-if (!/"CMC_API_KEY"/.test(secrets)) throw new Error('CMC_API_KEY is not set on the staging Worker. Owner: `npx wrangler secret put CMC_API_KEY -c wrangler.staging.toml`, then re-run.');
-log('4/6 CMC_API_KEY present on the staging Worker (value never read)');
+if (!/"CMC_API_KEY"/.test(secrets) && withoutSecret) log('4/6 CMC_API_KEY NOT set on the staging Worker: deploying anyway (--without-secret); CMC routes will report disabled');
+else if (!/"CMC_API_KEY"/.test(secrets)) throw new Error('CMC_API_KEY is not set on the staging Worker. Owner: `npx wrangler secret put CMC_API_KEY -c wrangler.staging.toml`, then re-run.');
+if (/"CMC_API_KEY"/.test(secrets)) log('4/6 CMC_API_KEY present on the staging Worker (value never read)');
 
 log('5/6 deploying', STAGING.worker);
 try { log(wrangler(['deploy', '--var', `GIT_COMMIT_SHA:${sha}`]).split('\n').filter((l) => /Uploaded|Deployed|Version|ratelimit|CMC_/i.test(l)).join('\n')); }

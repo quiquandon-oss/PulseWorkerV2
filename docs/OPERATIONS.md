@@ -349,3 +349,20 @@ Worker, which is why the internal budget is enforced.
   Analytics: Read) and `CF_ACCOUNT_ID`. Until then they show NOT AVAILABLE. The token never reaches the browser.
 - **GitHub workflow status and usage:** read by the browser from the public GitHub API (no token). Billable minutes and
   the plan allowance are not readable that way and are shown as NOT AVAILABLE.
+
+## 13. GLM output: invalid finding types are dropped, not fatal (owner decision 2026-11-22)
+
+On 2026-11-22 the 07:00 daily run was answered (8,040 input / 1,398 output tokens, 95.1 Neurons, 35 s) and
+rejected as `invalid_output` for one error: `$.findings[2].type: invalid value "market_data"`. The day's only
+affordable call produced no signal.
+
+Rule `glm-out-0.2` (`glm/signal.js` `validateGlmOutput`):
+
+- A finding whose `type` is outside the allowed list is **dropped**, never relabelled. Its index and type are
+  returned as `dropped`, recorded in `glm_runs.reason` ("dropped N finding(s) with invalid type: …") and in
+  `usage_json.dropped_findings`.
+- Every other rule stays strict, including on the remaining findings: unknown keys, enums, refs, lengths,
+  more than 12 findings, horizons and ungrounded numbers still reject the whole answer.
+- Findings are explanation only: `qualifySignal` never reads them, so a drop cannot create, strengthen or
+  change a signal. Qualification thresholds, the 0.03 influence cap, the 300-Neuron budget and the ledger
+  accounting are unchanged.

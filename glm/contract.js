@@ -2,10 +2,10 @@
 // Pure constants only. Any change to a value that alters a package, a signal or an adjustment must bump the matching
 // version, because the versions are part of the package hash (idempotency) and of every stored record.
 
-export const GLM_INPUT_VERSION = 'glm-input-3';   // 3: item quality (valid/stale/degraded/invalid), per-group input quality, package status
-export const GLM_PROMPT_VERSION = 'glm-prompt-3'; // 3: package_status / item quality duties (2: Gemini assessment duties)
-export const GLM_SCHEMA_VERSION = 'glm-signal-2'; // 2: ai_interpretation/unknown findings, Gemini assessment fields
-export const GLM_RULE_VERSION = 'glm-qual-0.4';            // PROVISIONAL; 0.4: production influence (bounded cap, no-flip safeguard); 0.3: insufficient package -> no model call, NO_SIGNAL (0.2: AI-only chains never corroborate)
+export const GLM_INPUT_VERSION = 'glm-input-4';   // 4: deterministic technical snapshot (4h + 1d) and resolved decision history; 3: item quality (valid/stale/degraded/invalid), per-group input quality, package status
+export const GLM_PROMPT_VERSION = 'glm-prompt-4'; // 4: technical interpretation and decision-history duties; 3: package_status / item quality duties (2: Gemini assessment duties)
+export const GLM_SCHEMA_VERSION = 'glm-signal-3'; // 3: technical_assessment, learning_assessment (required when the item exists); 2: ai_interpretation/unknown findings, Gemini assessment fields
+export const GLM_RULE_VERSION = 'glm-qual-0.5';            // PROVISIONAL; 0.5: decision-history items never corroborate, technical labels cross-checked against the deterministic snapshot (cap, thresholds, persistence unchanged); 0.4: production influence (bounded cap, no-flip safeguard); 0.3: insufficient package -> no model call, NO_SIGNAL (0.2: AI-only chains never corroborate)
 export const GLM_MODEL = '@cf/zai-org/glm-4.7-flash';
 
 // Provenance classes (§2). Every input item carries exactly one.
@@ -20,6 +20,8 @@ export const GLM_CLASSES = Object.freeze([
   'v2_sentiment',           // V2 sentiment results
   'forecast_timesfm',
   'forecast_chronos',
+  'technical_indicators',   // glm-input-4: deterministic indicators computed by code from closed candles
+  'glm_learning',           // glm-input-4: resolved outcomes of earlier GLM decisions (context, never corroboration)
 ]);
 
 // Corroboration families (§4): the counting unit for "independent" support.
@@ -34,7 +36,12 @@ export const GLM_FAMILY_OF_CLASS = Object.freeze({
   v2_sentiment: 'v2',
   forecast_timesfm: 'model_forecast',
   forecast_chronos: 'model_forecast',
+  technical_indicators: 'market',   // price-derived: the same family as market data (no extra independent family)
+  glm_learning: 'glm_history',
 });
+
+// Technical evidence supplied to GLM (glm-input-4): BTC only (GLM scope), primary timeframe 4 h plus 1 d context.
+export const GLM_TECH = Object.freeze({ asset: 'BTC', primaryTimeframe: '4h', timeframes: Object.freeze(['4h', '1d']) });
 
 export const GLM_LIMITS = Object.freeze({
   maxItems: 120,

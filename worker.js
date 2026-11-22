@@ -11,6 +11,7 @@ import { sv2EvidenceReadings, sv2ScoreHeadline, SV2_EVIDENCE_RULES, SV2_LEXICON_
 import { logBounded } from './observability/bounded-log.js';
 import { handleComparisonRoutes } from './comparison/v1-v2.js';
 import { handleSv2ForecastRoute } from './comparison/sv2-forecast.js';
+import { handleTechnicalRoute } from './technical/api.js';
 import { glmDailySignalRun, glmTickAdjust, handleGlmRoutes, glmTickProbe, glmStagingProbesEnabled, glmForecastTrigger, glmRecordCoveredByDaily, glmScheduledRun, glmRunHours, GLM_SCHEDULE_CRON } from './glm/runner.js';
 import { fetchChronosLedger } from './glm/adapters.js';
 import { getOpsHealth } from './observability/ops-health.js';
@@ -10641,6 +10642,10 @@ const pulseWorkerHandlers = {
     // ---- GLM evidence intelligence, read-only research API (/api/glm/status|signals|run|adjustments) ----
     const glmRoute = await handleGlmRoutes(request, env, url, corsHeaders);
     if (glmRoute) return glmRoute;
+
+    // ---- Deterministic technical indicators (/api/technical?asset=&tf=); GET only, one bounded candle read, cached 5 min ----
+    const techRoute = await handleTechnicalRoute(request, env, url, corsHeaders);
+    if (techRoute) return techRoute;
 
     // ---- Read-only V1/V2 outcome comparison (/api/comparison/v1-v2, /summary); GET only, bounded, cached 5 min ----
     const comparisonRoute = await handleComparisonRoutes(request, env, url, corsHeaders);

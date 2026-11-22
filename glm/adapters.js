@@ -600,3 +600,47 @@ async function fetchChronosLedgerOnce(fetchImpl = fetch, { url = GLM_CHRONOS_LED
     if (timer) clearTimeout(timer);
   }
 }
+
+// ---------- glm-input-4: technical indicators and decision history ----------
+
+// Deterministic technical snapshot (technical/snapshot.js) -> one item per timeframe. Available when its last candle
+// closed; computed by code, never by GLM. Same independence key as the btc_data market summary: both are derived from
+// BTC prices, so they are ONE evidence chain (no double counting with market data or among themselves).
+export function normTechnical(snapshots, cutoffTs) {
+  const out = [];
+  for (const s of snapshots || []) {
+    if (!s || !s.snapshot_id || !s.values) continue;
+    const status = s.status === 'ok' ? 'valid' : s.status === 'stale' ? 'stale' : 'invalid';
+    const issues = [...(s.status !== 'ok' ? ['freshness:' + s.quality?.freshness] : []), ...((s.quality?.unavailable_indicators || []).map((k) => 'insufficient_history:' + k)),
+      ...(s.quality?.gaps ? ['candle_gaps:' + s.quality.gaps] : [])];
+    const it = s.interpretation || {};
+    out.push(item(`tech:${s.asset}:${s.timeframe}:${s.latest_close_ts}`, 'technical_indicators', {
+      origin: 'pulseworker-v2 technical/' + s.calc_version, table: 'hyperliquid-candles', record_id: s.snapshot_id, independence_key: 'market:btc',
+      times: times({ created_ts: s.latest_close_ts }, ['created_ts']),
+      quality: { status: status === 'valid' && issues.length ? 'degraded' : status, issues },
+      ident: { content_hash: s.hash },
+      content: { kind: 'technical_snapshot', timeframe: s.timeframe, candles: s.quality?.n_candles, values: s.values,
+        trend: it.trend ? { direction: it.trend.direction, strength: it.trend.strength, ema_spread_atr: it.trend.ema_spread_atr } : null,
+        momentum: it.momentum ? { state: it.momentum.state, macd_vs_signal: it.momentum.macd_vs_signal, recent_cross: it.momentum.recent_cross, momentum10_sign: it.momentum.momentum10_sign } : null,
+        volatility: it.volatility ? { regime: it.volatility.regime, rv20_percentile: it.volatility.rv20_percentile } : null,
+        atr: it.atr ? { movement_risk: it.atr.movement_risk, atr_pct_of_price: it.atr.atr_pct_of_price } : null,
+        bollinger: it.bollinger ? { position: it.bollinger.position, width_state: it.bollinger.width_state } : null,
+        agreement: it.agreement ? { state: it.agreement.state, components: it.agreement.components } : null,
+        rules_version: s.rules_version },
+    }));
+  }
+  return out;
+}
+
+// Resolved past GLM decisions (glm/learning.js buildLearningContext). AI-derived context: it qualifies confidence and
+// never corroborates a direction (signal.js isAiDerived). Available at the cutoff (all outcomes resolved by then).
+export function normLearning(ctx, cutoffTs) {
+  if (!ctx) return [];
+  return [item(`learn:BTC:24:${cutoffTs}`, 'glm_learning', {
+    origin: 'pulseworker-v2 glm/learning', table: 'glm_decision_outcomes', record_id: (ctx.example_signal_ids || []).join(',') || 'none',
+    independence_key: 'glm:history', times: times({ created_ts: cutoffTs }, ['created_ts']),
+    content: { kind: 'glm_decision_history', current_conditions: ctx.current_conditions, overall: ctx.overall,
+      same_trend_and_volatility: ctx.same_trend_and_volatility, same_indicator_agreement: ctx.same_indicator_agreement,
+      technical_trend_vs_outcome: ctx.technical_trend_vs_outcome, examples: ctx.examples, sample: ctx.sample, limitations: ctx.limitations },
+  })];
+}

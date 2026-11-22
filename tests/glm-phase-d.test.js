@@ -58,7 +58,7 @@ const writes = () => d1.log.filter((l) => !/^(SELECT|WITH)/i.test(l.sql));
 
 describe('flags and cutoff', () => {
   it('defaults are off/shadow; cap is clamped to the hard maximum', () => {
-    expect(glmFlags({})).toEqual({ signal: false, inference: false, tick: false, cap: 0, mode: 'shadow', allowFlip: false });
+    expect(glmFlags({})).toEqual({ signal: false, inference: false, tick: false, cap: 0, mode: 'shadow', allowFlip: false, technical: false, learning: false });
     expect(glmFlags({ GLM_INFLUENCE_CAP: '0.5' }).cap).toBe(GLM_ADJUST.hardMaxCap);
     expect(glmFlags({ GLM_INFLUENCE_CAP: 'x' }).cap).toBe(0);
   });
@@ -429,13 +429,13 @@ describe('production influence: bounded, persistent, explained, fail-safe', () =
     expect(r.status).toBe('completed');
     expect(r.signal.eligibility).toBe('ELIGIBLE');
     const g = await glmTickAdjust(mkEnv(ACTIVE), { coin: 'BTC', horizon: 24, predictResult: pr(), selection: sel, now: CUT + 26 * H });
-    expect(g).toMatchObject({ mode: 'active', baseline_p_up: 0.6, signal_status: 'ELIGIBLE', direction: 'DOWN', strength: 'moderate', cap: 0.03, reason: 'applied', rule_version: 'glm-qual-0.4' });
+    expect(g).toMatchObject({ mode: 'active', baseline_p_up: 0.6, signal_status: 'ELIGIBLE', direction: 'DOWN', strength: 'moderate', cap: 0.03, reason: 'applied', rule_version: 'glm-qual-0.5' });
     expect(g.adjustment).toBeCloseTo(-0.02, 6);
     expect(g.final_p_up).toBeCloseTo(0.58, 6);
     expect(g.explanation).toMatchObject({ rationale: 'Fed release and both models point down', supporting_refs: ['tfm:4', 'chr:BTC_24h_next', 'ev:ev_n'] });
     expect(g.explanation.findings[0].claim).toBe('TimesFM and Chronos forecast DOWN');
     const row = d1.db.prepare('SELECT baseline_p_up, applied, cap, final_p_up, mode, reason, rule_version, signal_id FROM glm_adjustments WHERE prediction_ts = ?').get(CUT + 26 * H);
-    expect(row).toMatchObject({ baseline_p_up: 0.6, cap: 0.03, mode: 'active', reason: 'applied', rule_version: 'glm-qual-0.4' });
+    expect(row).toMatchObject({ baseline_p_up: 0.6, cap: 0.03, mode: 'active', reason: 'applied', rule_version: 'glm-qual-0.5' });
     expect(row.applied).toBeCloseTo(-0.02, 6);
     expect(row.signal_id).toMatch(/:24$/);
     // the predictions table is never touched by GLM: the baseline stays the stored prediction

@@ -59,7 +59,6 @@ export function normListings(data) {
       rank: fnum(c.cmc_rank), stablecoin: Array.isArray(c.tags) && c.tags.includes('stablecoin'),
       ...pick(q, { price: 'price', market_cap: 'market_cap', volume_24h: 'volume_24h', pct_1h: 'percent_change_1h', pct_24h: 'percent_change_24h',
         pct_7d: 'percent_change_7d', pct_30d: 'percent_change_30d', market_cap_dominance: 'market_cap_dominance' }, iss, `listings.${c.symbol}.`),
-      circulating_supply: fnum(c.circulating_supply),
       last_updated_ts: fts(q.last_updated) ?? fts(c.last_updated),
     };
     if (a.price == null) { issues.push(`listings: ${c.symbol} without price dropped`); continue; }

@@ -789,3 +789,16 @@ describe('CMC attribution (Commercial Terms wording)', () => {
     }
   });
 });
+
+describe('public routes publish derived, application-level fields only (no raw CMC response structures)', () => {
+  it('no raw CMC envelope or listing fields appear in any data route', async () => {
+    const m = mockCmc(); const env = env0({ DB: world().binding });
+    for (const p of ['/api/cmc/market', '/api/cmc/history?range=7D', '/api/cmc/assets', `/api/cmc/context?ts=${NOW}`]) {
+      const r = await handleCmcRoutes(new Request('https://w' + p), env, new URL('https://w' + p), {}, { fetchImpl: m.fetchImpl, now: () => NOW, sleepImpl: noSleep });
+      const t = await r.text();
+      for (const raw of ['"quote"', '"USD"', '"cmc_rank"', '"credit_count"', '"error_code"', '"self_reported', '"num_market_pairs"', '"tags"', '"platform"', '"circulating_supply"', '"max_supply"']) {
+        expect(t.includes(raw), `${p} contains ${raw}`).toBe(false);
+      }
+    }
+  });
+});

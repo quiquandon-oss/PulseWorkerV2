@@ -161,7 +161,7 @@ export function assetVsMarket(asset, g, breadth, venue) {
   return {
     id: asset.id, symbol: asset.symbol, name: asset.name, rank: asset.rank, price: asset.price, market_cap: asset.market_cap,
     volume_24h: asset.volume_24h, pct_1h: round(asset.pct_1h, 2), pct_24h: round(asset.pct_24h, 2), pct_7d: round(asset.pct_7d, 2),
-    circulating_supply: asset.circulating_supply, observed_ts: asset.last_updated_ts,
+    observed_ts: asset.last_updated_ts,   // only fields the dashboard uses are published (no circulating supply etc.)
     relative_to_market_pp: round(rel, 2), relative_to_breadth_median_pp: round(relMed, 2),
     relative_state: rel == null ? 'unavailable' : rel > B.relative_inline_pp ? 'outperforming' : rel < -B.relative_inline_pp ? 'underperforming' : 'in_line',
     divergence: aDir !== 'unavailable' && mDir !== 'unavailable' && aDir !== 'flat' && mDir !== 'flat' && aDir !== mDir,

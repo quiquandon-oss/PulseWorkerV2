@@ -320,3 +320,20 @@ describe('wiring and migration', () => {
     expect(qualifySignal({ output: out, pkg }).direction).toBe('NO_SIGNAL');
   });
 });
+
+describe('over-long explanation lists (production 2026-11-22 17:00)', () => {
+  it('more than 12 findings / 6 limitations: the first ones are kept and the trim reported; the decision part stays strict', async () => {
+    const many = (a) => ({ ...a, findings: Array.from({ length: 15 }, () => a.findings[0]), limitations: Array.from({ length: 8 }, (_, i) => 'limit ' + 'abcdefgh'[i]) });
+    const r = await glmDailySignalRun(mkEnv(ON, aiConsistent(many)), deps(), { scheduledTs: CUT, now: clock });
+    expect(r.status).toBe('completed');
+    const rr = run(), out = JSON.parse(rr.output_json);
+    expect(out.findings).toHaveLength(12);
+    expect(out.limitations).toEqual(['limit a', 'limit b', 'limit c', 'limit d', 'limit e', 'limit f']);
+    expect(rr.reason).toMatch(/trimmed beyond the maxima \(explanation only\): 3 findings, 2 limitations/);
+    // the decision part is never trimmed or repaired: a contradicting technical label is still rejected
+    d1.db.exec('DELETE FROM glm_runs; DELETE FROM glm_signals; DELETE FROM sv2_ai_neurons');
+    const bad = (a) => ({ ...many(a), horizons: 'not an array' });
+    const r2 = await glmDailySignalRun(mkEnv(ON, aiConsistent(bad)), deps(), { scheduledTs: CUT, now: clock });
+    expect(r2.status).toBe('invalid_output');
+  });
+});

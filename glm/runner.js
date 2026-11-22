@@ -242,6 +242,10 @@ export async function glmDailySignalRun(env, deps = {}, opts = {}) {
         }
         else { output = v.value; runStatus = output.status; await ai.record({ ...ai.meta, status: 'ok' }); }
         if (v.dropped && v.dropped.length) { droppedFindings = v.dropped; reason = `dropped ${v.dropped.length} finding(s) with invalid type: ${v.dropped.map((d) => d.type).join(',')}`; }
+        if (v.trimmed && Object.keys(v.trimmed).length) {
+          const t = Object.entries(v.trimmed).map(([k, n]) => `${n} ${k}`).join(', ');
+          reason = (reason ? reason + '; ' : '') + `trimmed beyond the maxima (explanation only): ${t}`;
+        }
       }
     }
     if (degraded && (runStatus === 'model_disabled' || runStatus === 'completed')) reason = (reason ? reason + '; ' : '') + 'inputs_degraded: ' + Object.keys(raw.errors).join(',');

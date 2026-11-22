@@ -353,3 +353,37 @@ describe('glm-signal-4: no findings list (production 2026-11-22 19:00)', () => {
     expect(g.explanation.findings).toEqual([]);
   });
 });
+
+describe('number grounding with honest rounding (production 2026-11-22 22:00)', () => {
+  it('a DATA value rounded to fewer decimals is grounded; a number not derivable by rounding is still rejected', async () => {
+    const { groundedByRounding } = await import('../glm/signal.js');
+    const data = 'DATA: {"atr_pct_of_price":2.347,"ema12":60186.2,"rsi14":47.5648}';
+    expect(groundedByRounding(['2.35', '60,186', '47.6', '48'], data)).toEqual([]);
+    expect(groundedByRounding(['2.36', '60,187', '3.1', '47.5649'], data)).toEqual(['2.36', '60,187', '3.1', '47.5649']);
+  });
+  it('the technical item is quoted at prompt precision (>= 100 whole, else 2 decimals); the stored snapshot keeps full precision', async () => {
+    const ai = aiConsistent();
+    await glmDailySignalRun(mkEnv(ON, ai), deps(), { scheduledTs: CUT, now: clock });
+    const user = ai.run.mock.calls[0][1].messages[1].content;
+    const data = JSON.parse(user.slice(user.indexOf('{')));
+    const t4 = data.items.find((i) => i.ref === data.header.technical.primary_ref);
+    for (const [k, v] of Object.entries(t4.content.values)) if (typeof v === 'number') {
+      if (Math.abs(v) >= 100) expect(Number.isInteger(v)).toBe(true); else expect(Math.round(v * 100) / 100).toBe(v);
+    }
+    const stored = JSON.parse(run().usage_json).decision_context.technical.primary.values;
+    expect(Object.values(stored).some((v) => typeof v === 'number' && !Number.isInteger(v) && Math.abs(v) >= 100)).toBe(true);
+  });
+  it('end to end: quoting a DATA value rounded to 1 decimal validates; an invented number is rejected', async () => {
+    const mk = (note) => ({ run: vi.fn(async (_m, opts) => {
+      const user = opts.messages[1].content, data = JSON.parse(user.slice(user.indexOf('{')));
+      const atr = data.items.find((i) => i.ref === data.header.technical.primary_ref).content.atr.atr_pct_of_price;
+      return { response: JSON.stringify(consistentAnswer(user, (a) => ({ ...a, technical_assessment: { ...a.technical_assessment, note: note(atr) } }))), usage: { prompt_tokens: 6000, completion_tokens: 500 } };
+    }) });
+    const ok = await glmDailySignalRun(mkEnv(ON, mk((atr) => `ATR is about ${Number(atr).toFixed(1)} percent of price`)), deps(), { scheduledTs: CUT, now: clock });
+    expect(ok.status).toBe('completed');
+    d1.db.exec('DELETE FROM glm_runs; DELETE FROM glm_signals; DELETE FROM sv2_ai_neurons');
+    const bad = await glmDailySignalRun(mkEnv(ON, mk(() => 'ATR is 987.65 percent of price')), deps(), { scheduledTs: CUT, now: clock });
+    expect(bad.status).toBe('invalid_output');
+    expect(JSON.parse(run().validation_errors_json).join(' ')).toMatch(/ungrounded_numbers: 987\.65/);
+  });
+});

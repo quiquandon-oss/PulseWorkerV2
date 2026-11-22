@@ -69,16 +69,22 @@ ok(cf.status === 400, 'context rejects a future timestamp');
 const m2 = await get('/api/cmc/market');
 ok(m2.status === 200 && (m2.headers.get('x-cmc-edge-cache') === 'hit' || m2.j.provenance.every((p) => p.cache !== 'miss')), 'warm market request served from cache (no new CMC call)', { edge: m2.headers.get('x-cmc-edge-cache'), ms: m2.ms });
 
-// 3. abuse protection: burst on a D1-only route
-const burst = await Promise.all(Array.from({ length: 45 }, () => fetch(`${BASE}/api/cmc/context?ts=${Date.now() - 1000}`).then((r) => r.status)));
-const n429 = burst.filter((x) => x === 429).length;
-ok(n429 > 0, 'burst of 45 requests from one IP is rate limited (429s observed; limiter is approximate)', { n429, statuses: [...new Set(burst)] });
+// 3. abuse protection. Cloudflare's limiter is approximate (local counts, background sync), so a parallel burst can pass;
+// a sustained sequential burst (90 requests, ~1 min, limit 30/min per IP) must produce 429s with Retry-After.
+const par = await Promise.all(Array.from({ length: 45 }, () => fetch(`${BASE}/api/cmc/context?ts=${Date.now() - 1000}`).then((r) => r.status)));
+const seq = []; let retryAfter = null; const tb = Date.now();
+for (let i = 0; i < 90; i++) { const r = await fetch(`${BASE}/api/cmc/context?ts=${Date.now() - 1000}`); seq.push(r.status); if (r.status === 429 && !retryAfter) retryAfter = r.headers.get('retry-after'); await r.arrayBuffer(); }
+const n429 = seq.filter((x) => x === 429).length, first429 = seq.indexOf(429);
+ok(n429 > 0 && retryAfter === '60', 'sustained burst from one IP is rate limited (429 + Retry-After: 60)', { parallel_45: { n429: par.filter((x) => x === 429).length }, sequential_90: { n429, first_429_at_request: first429 + 1, seconds: Math.round((Date.now() - tb) / 1000) }, retryAfter });
 
-// 4. credit accounting after
+// 4. credit accounting after (status is edge-cached for 30 s: wait it out so the ledger read is current)
+await new Promise((r) => setTimeout(r, 32000));
 const s1 = await get('/api/cmc/status');
 const after = { ledger: s1.j && s1.j.usage, account: s1.j && s1.j.cmc_account };
 const b = after.ledger && after.ledger.budget && after.ledger.budget.month;
-ok(b && b.reserved === b.actual + b.unknown, 'ledger invariant: reserved = actual + unknown (no open reservation left)', b);
+ok(b && b.reserved > 0 && b.reserved === b.actual + b.unknown, 'ledger invariant: reserved = actual + unknown, non-empty (no open reservation left)', b);
+const acct = s1.j && s1.j.cmc_account;
+ok(acct && acct.ok, 'CMC account counter readable through the Worker (key/info, 0 credits)', acct && acct.usage);
 ok(b && b.reserved <= 9000 && after.ledger.budget.today.reserved <= 300, 'within the daily and monthly ceilings', after.ledger && after.ledger.budget);
 const summary = { run_ts: new Date().toISOString(), base: BASE, before, after, passed: results.filter((r) => r.pass).length, failed: results.filter((r) => !r.pass).length, results };
 writeFileSync(join(OUT, 'staging-e2e-summary.json'), JSON.stringify(summary, null, 2));

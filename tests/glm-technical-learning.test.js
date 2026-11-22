@@ -112,7 +112,7 @@ describe('technical evidence in the GLM package', () => {
   it('decision memory: snapshot id/hash, labels, learning refs, baseline and forecast refs stored with the run; versions bumped', async () => {
     await glmDailySignalRun(mkEnv(ON, aiConsistent()), deps(), { scheduledTs: CUT, now: clock });
     const rr = run();
-    expect([rr.input_version, rr.prompt_version, rr.schema_version, rr.rule_version]).toEqual(['glm-input-4', 'glm-prompt-5', 'glm-signal-3', 'glm-qual-0.5']);
+    expect([rr.input_version, rr.prompt_version, rr.schema_version, rr.rule_version]).toEqual(['glm-input-4', 'glm-prompt-6', 'glm-signal-3', 'glm-qual-0.5']);
     const ctx = JSON.parse(rr.usage_json).decision_context;
     expect(ctx.technical.primary).toMatchObject({ timeframe: '4h', status: 'ok', calc_version: 'tech-1.0.0' });
     expect(ctx.technical.primary.hash).toMatch(/^[0-9a-f]{64}$/);
@@ -171,7 +171,12 @@ describe('technical evidence in the GLM package', () => {
     const ai = { run: vi.fn(async () => ({ response: '{"status":"completed","horizons":[{"horizon_hours":24,"dir', usage: { prompt_tokens: 8000, completion_tokens: 2200 } })) };
     const r = await glmDailySignalRun(mkEnv(ON, ai), deps(), { scheduledTs: CUT, now: clock });
     expect(r.status).toBe('invalid_output');
-    expect(JSON.parse(run().validation_errors_json)).toEqual(['output_truncated_at_max_completion_tokens', 'malformed_json']);
+    const ve = JSON.parse(run().validation_errors_json);
+    expect(ve.slice(0, 3)).toEqual(['output_truncated_at_max_completion_tokens', 'malformed_json', 'raw_chars:58']);
+    expect(ve[3]).toBe('raw_head:{"status":"completed","horizons":[{"horizon_hours":24,"dir');
+    expect(ve[4].startsWith('raw_tail:')).toBe(true);
+    const sys = ai.run.mock.calls[0][1].messages[0].content;
+    expect(sys).toContain('(at most 6).'); expect(sys).not.toContain('(at most 12)'); expect(sys).toContain('(at most 4).');
     expect(ai.run.mock.calls[0][1].max_completion_tokens).toBe(2200);
     expect(ai.run.mock.calls[0][1].messages[0].content).toContain('Be concise');
   });

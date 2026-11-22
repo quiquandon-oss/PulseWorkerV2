@@ -315,6 +315,45 @@ const validOut = (over = {}) => ({
 });
 
 describe('GLM output contract (strict, nothing repaired)', () => {
+  // glm-out-0.2 (owner decision 2026-11-22): a finding with a type outside the list is dropped and reported, never
+  // relabelled; everything else stays strict. Findings are explanation only, so dropping one cannot change a signal.
+  it('drops a finding with an invalid type, reports it, keeps the rest of the answer', async () => {
+    const pkg = await pkgFixture();
+    const good = validOut().findings;
+    const raw = validOut({ findings: [...good, { type: 'market_data', claim: 'x', refs: ['tfm:1'] }] });
+    const r = validateGlmOutput(JSON.stringify(raw), pkg, { ungroundedNumbers: ungrounded });
+    expect(r.ok).toBe(true);
+    expect(r.value.findings).toEqual(good);
+    expect(r.value.findings.some((f) => f.type === 'market_data')).toBe(false);
+    expect(r.dropped).toEqual([{ index: good.length, type: '"market_data"' }]);
+    expect(r.value.horizons).toEqual(raw.horizons);
+  });
+  it('a dropped finding never hides another error: the answer is still rejected', async () => {
+    const pkg = await pkgFixture();
+    const r = validateGlmOutput(validOut({ uncertainty: 'tiny', findings: [{ type: 'proof', claim: 'x', refs: ['tfm:1'] }] }), pkg);
+    expect(r.ok).toBe(false);
+    expect(r.errors.join(' ')).toMatch(/uncertainty: invalid/);
+    expect(r.dropped.length).toBe(1);
+  });
+  it('a valid finding with a bad ref is still rejected (only the type rule drops)', async () => {
+    const pkg = await pkgFixture();
+    const r = validateGlmOutput(validOut({ findings: [{ type: 'proof', claim: 'x', refs: ['tfm:1'] }, { type: 'fact', claim: 'y', refs: ['ev:nope'] }] }), pkg);
+    expect(r.ok).toBe(false);
+    expect(r.errors.join(' ')).toMatch(/unknown ref/);
+  });
+  it('more than 12 findings is still rejected before any drop', async () => {
+    const pkg = await pkgFixture();
+    const many = Array.from({ length: 13 }, () => ({ type: 'proof', claim: 'x', refs: ['tfm:1'] }));
+    const r = validateGlmOutput(validOut({ findings: many }), pkg);
+    expect(r.ok).toBe(false);
+    expect(r.errors.join(' ')).toMatch(/at most 12/);
+  });
+  it('the input object is not mutated', async () => {
+    const pkg = await pkgFixture();
+    const raw = validOut({ findings: [{ type: 'proof', claim: 'x', refs: ['tfm:1'] }] });
+    validateGlmOutput(raw, pkg);
+    expect(raw.findings.length).toBe(1);
+  });
   it('a valid output passes, with the worker grounding checker injected', async () => {
     const pkg = await pkgFixture();
     const r = validateGlmOutput(JSON.stringify(validOut()), pkg, { ungroundedNumbers: ungrounded });
@@ -330,7 +369,6 @@ describe('GLM output contract (strict, nothing repaired)', () => {
     ['12 h horizon', validOut({ horizons: [{ ...validOut().horizons[0], horizon_hours: 12 }] }), /only 24/],
     ['directional claim without support', validOut({ horizons: [{ ...validOut().horizons[0], supporting_refs: [] }] }), /needs at least 1 ref/],
     ['over-long text', validOut({ limitations: ['x'.repeat(200)] }), /longer than 160/],
-    ['bad finding type', validOut({ findings: [{ type: 'proof', claim: 'x', refs: ['tfm:1'] }] }), /type: invalid/],
     ['completed without horizon', validOut({ horizons: [] }), /completed requires/],
     ['unsupported number', validOut({ findings: [{ type: 'fact', claim: 'BTC will hit 123456', refs: ['tfm:1'] }] }), /ungrounded_numbers/],
   ])('rejects %s', async (_n, out, re) => {

@@ -157,7 +157,7 @@ export async function glmDailySignalRun(env, deps = {}, opts = {}) {
     }
     usage.d1_rows_written += 1;
 
-    let runStatus, reason = null, output = null, validationErrors = null, ai = { counted: false };
+    let runStatus, reason = null, output = null, validationErrors = null, droppedFindings = null, ai = { counted: false };
     if (pkg.items.length === 0) { runStatus = 'insufficient_evidence'; reason = 'empty package'; }
     else if (pkg.quality && pkg.quality.package_status === 'insufficient') {
       // glm-qual-0.3: too few usable input groups (or no usable model forecast): no model call, NO_SIGNAL.
@@ -173,6 +173,7 @@ export async function glmDailySignalRun(env, deps = {}, opts = {}) {
         const v = validateGlmOutput(ai.raw, pkg, { ungroundedNumbers: deps.ungroundedNumbers });
         if (!v.ok) { runStatus = 'invalid_output'; validationErrors = v.errors; await ai.record({ ...ai.meta, status: 'invalid_output' }); }
         else { output = v.value; runStatus = output.status; await ai.record({ ...ai.meta, status: 'ok' }); }
+        if (v.dropped && v.dropped.length) { droppedFindings = v.dropped; reason = `dropped ${v.dropped.length} finding(s) with invalid type: ${v.dropped.map((d) => d.type).join(',')}`; }
       }
     }
     if (degraded && (runStatus === 'model_disabled' || runStatus === 'completed')) reason = (reason ? reason + '; ' : '') + 'inputs_degraded: ' + Object.keys(raw.errors).join(',');
@@ -199,7 +200,7 @@ export async function glmDailySignalRun(env, deps = {}, opts = {}) {
       reserved_neurons: ai.reserved_neurons ?? ai.meta?.reserved_neurons ?? 0, input_tokens: ai.meta?.input_tokens ?? null,
       output_tokens: ai.meta?.output_tokens ?? null, actual_neurons: ai.meta?.actual_neurons ?? null,
       chronos_fetch: chron.error || 'ok', package_bytes: pkg.prompt.bytes, trimmed: pkg.trimmed, coverage: pkg.coverage, quality: pkg.quality, wall_ms: finished - started,
-      read_rows_bound: GLM_READ_ROWS_BOUND, trigger };
+      read_rows_bound: GLM_READ_ROWS_BOUND, trigger, dropped_findings: droppedFindings };
     // A forecast-triggered run writes signals only when the model actually answered; a skipped or failed trigger run is
     // recorded in glm_runs (status + reason) but never replaces the day's signal with a NO_SIGNAL that was not analysed.
     const writeSignals = !trigger || (ai.status === 'answered' && output !== null);

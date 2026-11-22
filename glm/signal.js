@@ -40,6 +40,17 @@ export function validateGlmOutput(raw, pkg, { ungroundedNumbers } = {}) {
     try { v = JSON.parse(raw); } catch { return { ok: false, value: null, errors: ['malformed_json'] }; }
   }
   if (!isObj(v)) return { ok: false, value: null, errors: ['not_an_object'] };
+  // glm-out-0.2: a finding whose `type` is outside the allowed list is dropped and reported, never relabelled; the rest
+  // of the answer is still validated strictly. Findings are explanation only (qualification never reads them).
+  const dropped = [];
+  if (Array.isArray(v.findings) && v.findings.length <= 12) {
+    const kept = [];
+    v.findings.forEach((f, i) => {
+      if (isObj(f) && 'type' in f && !FTYPE.includes(f.type)) dropped.push({ index: i, type: String(JSON.stringify(f.type)).slice(0, 40) });
+      else kept.push(f);
+    });
+    if (dropped.length) v = { ...v, findings: kept };
+  }
   exactKeys(v, TOP_KEYS, '$', errs);
   en(v.status, STATUS, '$.status', errs);
   const pr = pkg.refs;
@@ -103,7 +114,7 @@ export function validateGlmOutput(raw, pkg, { ungroundedNumbers } = {}) {
     const bad = ungroundedNumbers(texts, pkg.prompt.user);
     if (bad && bad.length) errs.push('ungrounded_numbers: ' + bad.slice(0, 5).join(','));
   }
-  return errs.length ? { ok: false, value: null, errors: errs.slice(0, 20) } : { ok: true, value: v, errors: [] };
+  return errs.length ? { ok: false, value: null, errors: errs.slice(0, 20), dropped } : { ok: true, value: v, errors: [], dropped };
 }
 
 // AI-derived items: existing Gemini/other-AI interpretations and V1 scores computed from them. They are evidence to

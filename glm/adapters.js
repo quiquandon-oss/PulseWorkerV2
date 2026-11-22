@@ -603,6 +603,16 @@ async function fetchChronosLedgerOnce(fetchImpl = fetch, { url = GLM_CHRONOS_LED
 
 // ---------- glm-input-4: technical indicators and decision history ----------
 
+// Prompt-side precision (production 2026-11-22 22:00: GLM quoted 2.347 as "2.35" and the exact grounding rule rejected it):
+// values >= 100 in absolute terms as whole numbers, everything else to 2 decimals, so a quoted value matches DATA exactly.
+// Full precision stays in the stored snapshot (decision_context) and its hash.
+export function promptNum(x) {
+  if (x == null || !Number.isFinite(Number(x))) return x ?? null;
+  const n = Number(x);
+  return Math.abs(n) >= 100 ? Math.round(n) : Math.round(n * 100) / 100;
+}
+const promptNums = (o) => (o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'number' ? promptNum(v) : v])) : o);
+
 // Deterministic technical snapshot (technical/snapshot.js) -> one item per timeframe. Available when its last candle
 // closed; computed by code, never by GLM. Same independence key as the btc_data market summary: both are derived from
 // BTC prices, so they are ONE evidence chain (no double counting with market data or among themselves).
@@ -619,11 +629,11 @@ export function normTechnical(snapshots, cutoffTs) {
       times: times({ created_ts: s.latest_close_ts }, ['created_ts']),
       quality: { status: status === 'valid' && issues.length ? 'degraded' : status, issues },
       ident: { content_hash: s.hash },
-      content: { kind: 'technical_snapshot', timeframe: s.timeframe, candles: s.quality?.n_candles, values: s.values,
-        trend: it.trend ? { direction: it.trend.direction, strength: it.trend.strength, ema_spread_atr: it.trend.ema_spread_atr } : null,
+      content: { kind: 'technical_snapshot', timeframe: s.timeframe, candles: s.quality?.n_candles, values: promptNums(s.values),
+        trend: it.trend ? { direction: it.trend.direction, strength: it.trend.strength, ema_spread_atr: promptNum(it.trend.ema_spread_atr) } : null,
         momentum: it.momentum ? { state: it.momentum.state, macd_vs_signal: it.momentum.macd_vs_signal, recent_cross: it.momentum.recent_cross, momentum10_sign: it.momentum.momentum10_sign } : null,
         volatility: it.volatility ? { regime: it.volatility.regime, rv20_percentile: it.volatility.rv20_percentile } : null,
-        atr: it.atr ? { movement_risk: it.atr.movement_risk, atr_pct_of_price: it.atr.atr_pct_of_price } : null,
+        atr: it.atr ? { movement_risk: it.atr.movement_risk, atr_pct_of_price: promptNum(it.atr.atr_pct_of_price) } : null,
         bollinger: it.bollinger ? { position: it.bollinger.position, width_state: it.bollinger.width_state } : null,
         agreement: it.agreement ? { state: it.agreement.state, components: it.agreement.components } : null,
         rules_version: s.rules_version },

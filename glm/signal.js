@@ -45,6 +45,20 @@ function refs(x, pkgRefs, path, errs, { min = 0, max = 40 } = {}) {
   for (const r of x) if (typeof r !== 'string' || !pkgRefs.has(r)) errs.push(`${path}: unknown ref ${JSON.stringify(r)?.slice(0, 60)}`);
 }
 
+// Numbers of `bad` (strings as reported by the grounding checker) that are NOT a rounding of some number in `pkgText`.
+export function groundedByRounding(bad, pkgText) {
+  if (!bad.length) return bad;
+  const src = [...String(pkgText).matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => m[0]);
+  const dec = (s) => (s.includes('.') ? s.split('.')[1].length : 0);
+  return bad.filter((b) => {
+    const t = String(b).replace(/,/g, '').replace(/\u2212/g, '-');
+    const v = Number(t);
+    if (!Number.isFinite(v)) return true;
+    const d = dec(t);
+    return !src.some((s) => dec(s) > d && Number(Number(s).toFixed(d)) === v);
+  });
+}
+
 // Returns { ok, value, errors }. `ungroundedNumbers(texts, pkgText)` is the worker's existing checker (injected so the
 // grounding rule exists once). Strings longer than allowed, unknown keys/enums/refs, malformed JSON: all rejected.
 export function validateGlmOutput(raw, pkg, { ungroundedNumbers } = {}) {
@@ -136,7 +150,9 @@ export function validateGlmOutput(raw, pkg, { ungroundedNumbers } = {}) {
       v.forecast_comparison?.note, ...(v.limitations || []), ...(v.gemini_vs_original || []).map((g) => g.reason),
       v.technical_assessment?.note, v.technical_assessment?.risk_note, v.learning_assessment?.note,
     ].filter((t) => typeof t === 'string');
-    const bad = ungroundedNumbers(texts, pkg.prompt.user);
+    // glm-out-0.4: a figure that is a DATA value rounded to fewer decimals (2.347 -> 2.35, 60186.2 -> 60,186) is a faithful
+    // rounding, not an invented number; anything that cannot be obtained by rounding a DATA value is still rejected.
+    const bad = groundedByRounding(ungroundedNumbers(texts, pkg.prompt.user) || [], pkg.prompt.user);
     if (bad && bad.length) errs.push('ungrounded_numbers: ' + bad.slice(0, 5).join(','));
   }
   return errs.length ? { ok: false, value: null, errors: errs.slice(0, 20), dropped, trimmed } : { ok: true, value: v, errors: [], dropped, trimmed };

@@ -11183,6 +11183,23 @@ const pulseWorkerHandlers = {
       }
     }
 
+    // ---- GET /api/market-pulse/bottom (Market Pulse, 2026-11-22): V1's own Market Bottom score, read-only. V1's browser app
+    // computes calcBottomScore(false) and logs it with each reading into history.bottom_score (0-100); nothing here
+    // recomputes or changes it. Latest of the 5 newest rows by rowid (insert order), edge-cached 5 min. ----
+    if (url.pathname === '/api/market-pulse/bottom' && request.method === 'GET') {
+      const headers = { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' };
+      try {
+        const edge = typeof caches !== 'undefined' && caches.default ? caches.default : null;
+        const cacheKey = new Request(`${url.origin}/api/market-pulse/bottom`, { method: 'GET' });
+        if (edge) { const hit = await edge.match(cacheKey); if (hit) return new Response(hit.body, { headers: { ...headers, 'X-MP-Cache': 'edge' } }); }
+        const body = JSON.stringify(await getMarketPulseBottom(env, Date.now()));
+        if (edge) { try { await edge.put(cacheKey, new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' } })); } catch (_e) { /* best effort */ } }
+        return new Response(body, { headers: { ...headers, 'X-MP-Cache': 'miss' } });
+      } catch (err) {
+        return new Response(JSON.stringify({ ok: false, error: 'bottom score unavailable', detail: String((err && err.message) || err).slice(0, 160) }), { status: 503, headers: { ...headers, 'Cache-Control': 'no-store' } });
+      }
+    }
+
     if (url.pathname === '/prediction-freshness' && request.method === 'GET') {
       try {
         const { result, cache, age_ms } = await getPredictionFreshnessCached(env);
@@ -14033,6 +14050,24 @@ async function getSentimentV2Evidence(env, nowTs, hours, limit) {
   } catch (err) {
     return { ok: false, available: false, health: 'error', generated_at: nowTs, items: [], error: sv2ReadError('sv2_evidence', err) };
   }
+}
+
+// Market Pulse: V1's Market Bottom score as V1 logged it (history.bottom_score, calcBottomScore(false) in V1's app: Fear &
+// Greed, BTC RSI 14d, drawdown from the cycle ATH, bear duration, capitulation catalyst, 30-day trend). Stages are V1's
+// own labels (V1 renderBottomSignal); the frontend adds V1's "price still falling" rule from the 30-day BTC trend.
+const MARKET_PULSE_BOTTOM_STALE_MS = 36 * 3600 * 1000;
+async function getMarketPulseBottom(env, nowTs) {
+  const r = await env.DB.prepare('SELECT ts, score, bottom_score FROM history ORDER BY rowid DESC LIMIT 5').all();
+  const rows = ((r && r.results) || []).filter((x) => Number.isFinite(Number(x.ts)));
+  const withBottom = rows.filter((x) => x.bottom_score !== null && x.bottom_score !== undefined && Number.isFinite(Number(x.bottom_score)));
+  const latest = withBottom.reduce((a, x) => (!a || Number(x.ts) > Number(a.ts) ? x : a), null);
+  if (!latest) return { ok: true, available: false, reason: 'V1 has not logged a bottom score recently', generated_ts: nowTs, source: 'V1 history.bottom_score' };
+  const score = Math.max(0, Math.min(100, Number(latest.bottom_score)));
+  const ageMs = nowTs - Number(latest.ts);
+  return { ok: true, available: true, score, ts: Number(latest.ts), age_ms: ageMs, stale: ageMs > MARKET_PULSE_BOTTOM_STALE_MS,
+    stale_after_ms: MARKET_PULSE_BOTTOM_STALE_MS, v1_score: Number.isFinite(Number(latest.score)) ? Number(latest.score) : null,
+    generated_ts: nowTs, source: 'V1 history.bottom_score (V1 calcBottomScore, logged by the V1 app)',
+    stages: [{ min: 70, label: 'Extreme Capitulation' }, { min: 50, label: 'High Bottom Probability' }, { min: 30, label: 'Early Bottom Setup' }, { min: 0, label: 'No Bottom Signal Detected' }] };
 }
 
 async function getSentimentV2ComparisonCached(env, period, nowTs) {

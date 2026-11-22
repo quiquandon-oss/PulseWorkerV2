@@ -3,7 +3,7 @@
 // version, because the versions are part of the package hash (idempotency) and of every stored record.
 
 export const GLM_INPUT_VERSION = 'glm-input-4';   // 4: deterministic technical snapshot (4h + 1d) and resolved decision history; 3: item quality (valid/stale/degraded/invalid), per-group input quality, package status
-export const GLM_PROMPT_VERSION = 'glm-prompt-5'; // 5: conciseness duty (production 2026-11-22: a 1,500-token answer was cut off); 4: technical interpretation and decision-history duties; 3: package_status / item quality duties (2: Gemini assessment duties)
+export const GLM_PROMPT_VERSION = 'glm-prompt-6'; // 6: the format lines themselves carry the lower maxima (production 11:00: 2,200 tokens, cut off); 5: conciseness duty (production 2026-11-22: a 1,500-token answer was cut off); 4: technical interpretation and decision-history duties; 3: package_status / item quality duties (2: Gemini assessment duties)
 export const GLM_SCHEMA_VERSION = 'glm-signal-3'; // 3: technical_assessment, learning_assessment (required when the item exists); 2: ai_interpretation/unknown findings, Gemini assessment fields
 export const GLM_RULE_VERSION = 'glm-qual-0.5';            // PROVISIONAL; 0.5: decision-history items never corroborate, technical labels cross-checked against the deterministic snapshot (cap, thresholds, persistence unchanged); 0.4: production influence (bounded cap, no-flip safeguard); 0.3: insufficient package -> no model call, NO_SIGNAL (0.2: AI-only chains never corroborate)
 export const GLM_MODEL = '@cf/zai-org/glm-4.7-flash';

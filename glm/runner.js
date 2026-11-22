@@ -235,6 +235,9 @@ export async function glmDailySignalRun(env, deps = {}, opts = {}) {
           runStatus = 'invalid_output';
           // a cut-off answer is named as such (it used every allowed output token), not only as malformed JSON
           validationErrors = Number(ai.meta?.output_tokens) >= GLM_LIMITS.maxCompletionTokens ? ['output_truncated_at_max_completion_tokens', ...v.errors] : v.errors;
+          // Diagnosis without storing the whole invalid answer: its first 240 and last 160 characters (control characters removed).
+          const rawText = (typeof ai.raw === 'string' ? ai.raw : JSON.stringify(ai.raw ?? null)).replace(/[\u0000-\u001f\u007f]+/g, ' ');
+          validationErrors = [...validationErrors, 'raw_chars:' + rawText.length, 'raw_head:' + rawText.slice(0, 240), 'raw_tail:' + rawText.slice(-160)];
           await ai.record({ ...ai.meta, status: 'invalid_output' });
         }
         else { output = v.value; runStatus = output.status; await ai.record({ ...ai.meta, status: 'ok' }); }

@@ -410,3 +410,11 @@ from HTTP reads: `/chart-data` 1.04M (247 calls), `/api/comparison/v1-v2` 0.89M 
   The protocol is not changed; its analysis must group overlapping signals (owner to decide when the analysis is due).
 - **Switches:** `GLM_RUN_HOURS_UTC = ""` stops the scheduled hours (07:00 stays); `GLM_INFERENCE_ENABLED = "0"` stops all
   model calls.
+
+## 16. Market Pulse bottom score route (2026-11-22)
+
+`GET /api/market-pulse/bottom` returns V1's own Market Bottom score as V1 logged it (`history.bottom_score`, V1's
+`calcBottomScore(false)`: Fear & Greed, BTC RSI 14d, drawdown from the cycle ATH, bear duration, capitulation catalyst,
+30-day trend; 0–100). Read-only, one bounded read (5 newest rows by rowid), edge-cached 5 min. `stale` after 36 h; a
+missing score is `available: false`, never 0 or 50. Stages are V1's labels (≥ 70 Extreme Capitulation, ≥ 50 High
+Bottom Probability, ≥ 30 Early Bottom Setup, else No Bottom Signal Detected). A high score is not a confirmed low.

@@ -112,7 +112,7 @@ describe('technical evidence in the GLM package', () => {
   it('decision memory: snapshot id/hash, labels, learning refs, baseline and forecast refs stored with the run; versions bumped', async () => {
     await glmDailySignalRun(mkEnv(ON, aiConsistent()), deps(), { scheduledTs: CUT, now: clock });
     const rr = run();
-    expect([rr.input_version, rr.prompt_version, rr.schema_version, rr.rule_version]).toEqual(['glm-input-4', 'glm-prompt-7', 'glm-signal-3', 'glm-qual-0.5']);
+    expect([rr.input_version, rr.prompt_version, rr.schema_version, rr.rule_version]).toEqual(['glm-input-4', 'glm-prompt-8', 'glm-signal-4', 'glm-qual-0.5']);
     const ctx = JSON.parse(rr.usage_json).decision_context;
     expect(ctx.technical.primary).toMatchObject({ timeframe: '4h', status: 'ok', calc_version: 'tech-1.0.0' });
     expect(ctx.technical.primary.hash).toMatch(/^[0-9a-f]{64}$/);
@@ -176,7 +176,7 @@ describe('technical evidence in the GLM package', () => {
     expect(ve[3]).toBe('raw_head:{"status":"completed","horizons":[{"horizon_hours":24,"dir');
     expect(ve[4].startsWith('raw_tail:')).toBe(true);
     const sys = ai.run.mock.calls[0][1].messages[0].content;
-    expect(sys).toContain('(at most 6).'); expect(sys).not.toContain('(at most 12)'); expect(sys).toContain('(at most 4).');
+    expect(sys).not.toContain('(at most 12)'); expect(sys).toContain('(at most 4).'); expect(sys).toContain('Do NOT return a findings list');
     expect(ai.run.mock.calls[0][1].max_completion_tokens).toBe(3500);
     expect(ai.run.mock.calls[0][1].messages[0].content).toContain('written in this order: status, horizons, technical_assessment, learning_assessment');
     expect(ai.run.mock.calls[0][1].messages[0].content).toContain('Be concise');
@@ -335,5 +335,21 @@ describe('over-long explanation lists (production 2026-11-22 17:00)', () => {
     const bad = (a) => ({ ...many(a), horizons: 'not an array' });
     const r2 = await glmDailySignalRun(mkEnv(ON, aiConsistent(bad)), deps(), { scheduledTs: CUT, now: clock });
     expect(r2.status).toBe('invalid_output');
+  });
+});
+
+describe('glm-signal-4: no findings list (production 2026-11-22 19:00)', () => {
+  it('an answer without findings is valid and qualifies; the prompt no longer asks for findings', async () => {
+    const noFindings = (a) => { const b = { ...a }; delete b.findings; return b; };
+    const ai = aiConsistent(noFindings);
+    const r = await glmDailySignalRun(mkEnv(ON, ai), deps(), { scheduledTs: CUT, now: clock });
+    expect(r.status).toBe('completed');
+    expect(JSON.parse(run().output_json).findings).toBeUndefined();
+    expect(d1.db.prepare('SELECT eligibility FROM glm_signals WHERE horizon_hours = 24').get().eligibility).toBe('CANDIDATE');
+    const sys = ai.run.mock.calls[0][1].messages[0].content;
+    expect(sys).toContain('Do NOT return a findings list');
+    expect(sys).not.toMatch(/findings: \[\{"type"/);
+    const g = await glmTickAdjust(mkEnv(ON), { coin: 'BTC', horizon: 24, predictResult: { status: 'ok', persisted: true, ts: CUT + 2 * H, p_up: 0.58 }, selection: { ok: true, chosen_variant: 'original' }, now: CUT + 2 * H });
+    expect(g.explanation.findings).toEqual([]);
   });
 });

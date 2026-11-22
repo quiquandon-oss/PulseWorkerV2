@@ -2,7 +2,9 @@
 // The model proposes; this code decides. Nothing invalid is repaired into a valid-looking result.
 import { GLM_RULE_VERSION, GLM_ADJUST, GLM_LIMITS, GLM_SCOPE } from './contract.js';
 
-const TOP_KEYS = ['status', 'horizons', 'findings', 'forecast_comparison', 'gemini_vs_original', 'uncertainty', 'limitations'];
+// glm-signal-4: `findings` is no longer requested (production 2026-11-22 19:00: the model enumerated one finding per V1 source
+// until the 3,500-token cap). It stays an accepted optional key (validated strictly, trimmed to 12) for robustness.
+const TOP_KEYS = ['status', 'horizons', 'forecast_comparison', 'gemini_vs_original', 'uncertainty', 'limitations'];
 const STATUS = ['completed', 'no_conclusion', 'insufficient_evidence'];
 const DIR = ['UP', 'DOWN', 'NEUTRAL'];
 const STRENGTH = ['weak', 'moderate', 'strong'];
@@ -13,7 +15,7 @@ const REL = ['consistent', 'contradicts', 'omits', 'unsupported', 'unverifiable'
 const ASSESS = ['included', 'discounted', 'excluded'];
 const UNC = ['low', 'medium', 'high'];
 // glm-signal-3 (glm-input-4): technical and decision-history assessments. Required when the package holds the item.
-const OPT_KEYS = ['technical_assessment', 'learning_assessment'];
+const OPT_KEYS = ['technical_assessment', 'learning_assessment', 'findings'];
 const TA_KEYS = ['refs', 'trend', 'momentum', 'volatility', 'indicator_agreement', 'evidence_relation', 'direction_effect', 'risk_note', 'note'];
 const TREND = ['bullish', 'bearish', 'mixed', 'neutral', 'unavailable'];
 const MOM = ['positive_strengthening', 'positive_weakening', 'negative_strengthening', 'negative_weakening', 'flat', 'unavailable'];
@@ -91,7 +93,8 @@ export function validateGlmOutput(raw, pkg, { ungroundedNumbers } = {}) {
       str(h.rationale, 400, `${p}.rationale`, errs);
     });
   }
-  if (!Array.isArray(v.findings) || v.findings.length > 12) errs.push('$.findings: array of at most 12');
+  if (v.findings === undefined) { /* glm-signal-4: optional */ }
+  else if (!Array.isArray(v.findings) || v.findings.length > 12) errs.push('$.findings: array of at most 12');
   else v.findings.forEach((f, i) => {
     const p = `$.findings[${i}]`;
     if (!isObj(f)) { errs.push(`${p}: not an object`); return; }

@@ -7,20 +7,25 @@ import { assertAdditive } from './staging-migrations.mjs';
 
 export const PRODUCTION_ALLOWED = Object.freeze({
   '0033_glm_decision_outcomes.sql': Object.freeze({ table: 'glm_decision_outcomes', index: 'idx_glm_outcomes_asset_h_resolved', preserved: ['glm_runs', 'glm_signals', 'glm_adjustments', 'predictions'] }),
+  // CMC integration (owner licensing green light 2026-11-22): three cmc_* tables + two indexes, nothing else touched. Required only
+  // before CMC_ENABLED is set to "1" in production; harmless while the integration is off.
+  '0034_cmc_market_intelligence.sql': Object.freeze({ objects: ['cmc_credit_budget', 'cmc_snapshots', 'cmc_usage_daily', 'idx_cmc_credit_budget_month', 'idx_cmc_snapshots_dataset_fetched'], preserved: ['predictions', 'glm_runs'] }),
 });
+const objectsOf = (spec) => (spec.objects ? [...spec.objects] : [spec.table, spec.index]);
 
 export function checkFile(file, sql) {
   const spec = PRODUCTION_ALLOWED[file];
   if (!spec) throw new Error(`${file} is not on the production allow-list`);
   const objects = assertAdditive(file, sql);
   const names = objects.map((o) => o.name).sort();
-  if (JSON.stringify(names) !== JSON.stringify([spec.index, spec.table].sort())) throw new Error(`${file} creates ${names.join(',')}, expected ${spec.table},${spec.index}`);
+  const expected = objectsOf(spec).sort();
+  if (JSON.stringify(names) !== JSON.stringify(expected)) throw new Error(`${file} creates ${names.join(',')}, expected ${expected.join(',')}`);
   return spec;
 }
 
 // The evidence query (one statement per result set, run with wrangler d1 execute --json).
 export function evidenceSql(spec) {
-  return [`SELECT name, type FROM sqlite_master WHERE name IN ('${spec.table}', '${spec.index}') ORDER BY name`,
+  return [`SELECT name, type FROM sqlite_master WHERE name IN (${objectsOf(spec).map((n) => `'${n}'`).join(', ')}) ORDER BY name`,
     ...spec.preserved.map((t) => `SELECT '${t}' AS t, COUNT(*) AS n FROM ${t}`)].join('; ');
 }
 
@@ -32,7 +37,7 @@ export function parseEvidence(json) {
 
 export function verify(spec, pre, post) {
   const errs = [];
-  for (const n of [spec.table, spec.index]) if (!post.objects.includes(n)) errs.push(`missing after migration: ${n}`);
+  for (const n of objectsOf(spec)) if (!post.objects.includes(n)) errs.push(`missing after migration: ${n}`);
   // rows can only grow (live writers); a decrease would mean data loss
   for (const [t, n] of Object.entries(pre.counts)) if (!(post.counts[t] >= n)) errs.push(`${t}: ${n} rows before, ${post.counts[t]} after`);
   return errs;
@@ -48,7 +53,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(JSON.stringify({ pre, post }, null, 2));
     const errs = verify(spec, pre, post);
     if (errs.length) { console.error(errs.join('\n')); process.exit(1); }
-    console.log(`verified: ${spec.table} and ${spec.index} present; preserved tables not reduced`);
+    console.log(`verified: ${objectsOf(spec).join(', ')} present; preserved tables not reduced`);
     process.exit(0);
   }
   console.error('usage: check|verify <file> [pre.json post.json]'); process.exit(2);

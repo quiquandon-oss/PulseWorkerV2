@@ -1,5 +1,6 @@
 name: Apply production D1 migration
 # Owner authorisation 2026-11-22: apply migration 0033 (GLM decision outcomes) to the production database
+# Owner authorisation 2026-11-22 (CMC licensing green light): 0034 (cmc_* tables only), needed before CMC is enabled in production
 # sentiment-history. Manual only, main only, behind the same fail-closed approval gate and `production` environment
 # (required reviewers) as the Worker deploy. Only allow-listed, purely additive migrations (scripts/production-migration.mjs);
 # before/after evidence shows the new objects exist and no existing table lost rows. Rollback: .ai/rollback/<file>.down.sql.
@@ -12,6 +13,7 @@ on:
         type: choice
         options:
           - 0033_glm_decision_outcomes.sql
+          - 0034_cmc_market_intelligence.sql
 
 permissions:
   contents: read

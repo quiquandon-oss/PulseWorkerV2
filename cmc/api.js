@@ -155,10 +155,10 @@ export async function venuePrices(fetchImpl = fetch, now = Date.now()) {
 
 export async function cmcAssets(env, deps) {
   const now = (deps.now || Date.now)();
-  const [g, l, info, venue, ledger] = await Promise.all([
+  // Asset metadata (logos) is not requested: the dashboard does not display it (data minimisation; no CMC-hosted imagery).
+  const [g, l, venue, ledger] = await Promise.all([
     getDataset(env, 'global_latest', 'global_latest', {}, deps),
     getDataset(env, 'listings_top100', 'listings_top100', {}, deps),
-    getDataset(env, 'asset_info', 'asset_info', {}, deps),
     venuePrices(deps.fetchImpl || fetch, now),
     deps.chronosLedger ? deps.chronosLedger() : Promise.resolve(null),
   ]);
@@ -172,7 +172,6 @@ export async function cmcAssets(env, deps) {
     const venueP = venue.prices[t.symbol];
     const row = assetVsMarket(a, g.value, breadth, venueP ? { source: 'Hyperliquid allMids (existing CryptoPulse price source)', price: venueP, observed_ts: venue.observed_ts } : null)
       || { id: t.id, symbol: t.symbol, unavailable: true };
-    row.logo = info.value && info.value.assets[String(t.id)] ? info.value.assets[String(t.id)].logo : null;
     const ctx = context ? context[t.symbol] : null;
     row.prediction_context = ctx;
     // Cross-source check of the latest RESOLVED k-NN window (immutable history: stored once, never re-requested).
@@ -191,7 +190,7 @@ export async function cmcAssets(env, deps) {
     venue: { source: 'Hyperliquid', ok: venue.ok, error: venue.error, observed_ts: venue.observed_ts },
     chronos_ledger: ledger ? { ok: !!(ledger && ledger.ledger), error: ledger.error || null } : { ok: false, error: 'not requested' },
     assets, governance: 'Display only. CMC data is not an input to any CryptoPulse prediction, selection, calibration or GLM decision. Each model keeps its own reading; one resolved window per asset is not evidence of accuracy.',
-    provenance: [g, l, info, ...windowDatasets].map(prov), attribution: CMC_ATTRIBUTION };
+    provenance: [g, l, ...windowDatasets].map(prov), attribution: CMC_ATTRIBUTION };
 }
 
 // As-of context for a research record at time ts: only snapshots fetched at or before ts (no look-ahead), D1 only.

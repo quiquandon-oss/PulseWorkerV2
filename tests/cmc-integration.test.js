@@ -796,9 +796,10 @@ describe('public routes publish derived, application-level fields only (no raw C
     for (const p of ['/api/cmc/market', '/api/cmc/history?range=7D', '/api/cmc/assets', `/api/cmc/context?ts=${NOW}`]) {
       const r = await handleCmcRoutes(new Request('https://w' + p), env, new URL('https://w' + p), {}, { fetchImpl: m.fetchImpl, now: () => NOW, sleepImpl: noSleep });
       const t = await r.text();
-      for (const raw of ['"quote"', '"USD"', '"cmc_rank"', '"credit_count"', '"error_code"', '"self_reported', '"num_market_pairs"', '"tags"', '"platform"', '"circulating_supply"', '"max_supply"']) {
+      for (const raw of ['"quote"', '"USD"', '"cmc_rank"', '"credit_count"', '"error_code"', '"self_reported', '"num_market_pairs"', '"tags"', '"platform"', '"circulating_supply"', '"max_supply"', '"logo"', 's2.coinmarketcap.com']) {
         expect(t.includes(raw), `${p} contains ${raw}`).toBe(false);
       }
     }
+    expect(m.cmcCalls().some((c) => c.path === '/v2/cryptocurrency/info')).toBe(false);   // unused metadata is not even requested
   });
 });

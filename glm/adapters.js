@@ -629,7 +629,9 @@ export function normTechnical(snapshots, cutoffTs) {
       times: times({ created_ts: s.latest_close_ts }, ['created_ts']),
       quality: { status: status === 'valid' && issues.length ? 'degraded' : status, issues },
       ident: { content_hash: s.hash },
-      content: { kind: 'technical_snapshot', timeframe: s.timeframe, candles: s.quality?.n_candles, values: promptNums(s.values),
+      // params: the indicator periods (EMA 12/26, MACD 9, Bollinger 20 x 2, ATR 14, momentum 10, RV 20, RSI 14) are part of
+      // DATA, so "EMA 26" in an answer is grounded (production 2026-11-23 07:00: "26" was rejected as ungrounded).
+      content: { kind: 'technical_snapshot', timeframe: s.timeframe, candles: s.quality?.n_candles, params: s.params || null, values: promptNums(s.values),
         trend: it.trend ? { direction: it.trend.direction, strength: it.trend.strength, ema_spread_atr: promptNum(it.trend.ema_spread_atr) } : null,
         momentum: it.momentum ? { state: it.momentum.state, macd_vs_signal: it.momentum.macd_vs_signal, recent_cross: it.momentum.recent_cross, momentum10_sign: it.momentum.momentum10_sign } : null,
         volatility: it.volatility ? { regime: it.volatility.regime, rv20_percentile: it.volatility.rv20_percentile } : null,

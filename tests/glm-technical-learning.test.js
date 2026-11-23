@@ -112,7 +112,7 @@ describe('technical evidence in the GLM package', () => {
   it('decision memory: snapshot id/hash, labels, learning refs, baseline and forecast refs stored with the run; versions bumped', async () => {
     await glmDailySignalRun(mkEnv(ON, aiConsistent()), deps(), { scheduledTs: CUT, now: clock });
     const rr = run();
-    expect([rr.input_version, rr.prompt_version, rr.schema_version, rr.rule_version]).toEqual(['glm-input-4', 'glm-prompt-8', 'glm-signal-4', 'glm-qual-0.5']);
+    expect([rr.input_version, rr.prompt_version, rr.schema_version, rr.rule_version]).toEqual(['glm-input-5', 'glm-prompt-8', 'glm-signal-4', 'glm-qual-0.5']);
     const ctx = JSON.parse(rr.usage_json).decision_context;
     expect(ctx.technical.primary).toMatchObject({ timeframe: '4h', status: 'ok', calc_version: 'tech-1.0.0' });
     expect(ctx.technical.primary.hash).toMatch(/^[0-9a-f]{64}$/);
@@ -385,5 +385,17 @@ describe('number grounding with honest rounding (production 2026-11-22 22:00)', 
     const bad = await glmDailySignalRun(mkEnv(ON, mk(() => 'ATR is 987.65 percent of price')), deps(), { scheduledTs: CUT, now: clock });
     expect(bad.status).toBe('invalid_output');
     expect(JSON.parse(run().validation_errors_json).join(' ')).toMatch(/ungrounded_numbers: 987\.65/);
+  });
+});
+
+describe('indicator periods are DATA (production 2026-11-23 07:00)', () => {
+  it('"EMA 12 below EMA 26" and "MACD 12/26/9" validate; the periods are in the technical item', async () => {
+    const quote = (a) => ({ ...a, technical_assessment: { ...a.technical_assessment, note: 'EMA 12 below EMA 26; MACD 12/26/9 histogram rising; Bollinger 20 x 2; ATR 14' } });
+    const ai = aiConsistent(quote);
+    const r = await glmDailySignalRun(mkEnv(ON, ai), deps(), { scheduledTs: CUT, now: clock });
+    expect(r.status).toBe('completed');
+    const user = ai.run.mock.calls[0][1].messages[1].content, data = JSON.parse(user.slice(user.indexOf('{')));
+    const t4 = data.items.find((i) => i.ref === data.header.technical.primary_ref);
+    expect(t4.content.params).toMatchObject({ ema_fast: 12, ema_slow: 26, macd_signal: 9, bb_period: 20, bb_k: 2, atr_period: 14, momentum_period: 10, vol_period: 20 });
   });
 });

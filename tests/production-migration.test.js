@@ -14,7 +14,7 @@ describe('production migration helper', () => {
     expect(() => checkFile('0031_glm_signal.sql', 'CREATE TABLE x (a)')).toThrow(/allow-list/);
     expect(() => checkFile('0033_glm_decision_outcomes.sql', SQL + '\nDROP TABLE glm_runs;')).toThrow(/additive/);
     expect(() => checkFile('0033_glm_decision_outcomes.sql', 'CREATE TABLE IF NOT EXISTS other (a INTEGER);')).toThrow(/expected/);
-    expect(Object.keys(PRODUCTION_ALLOWED)).toEqual(['0033_glm_decision_outcomes.sql']);
+    expect(Object.keys(PRODUCTION_ALLOWED)).toEqual(['0033_glm_decision_outcomes.sql', '0034_cmc_market_intelligence.sql']);
   });
   it('evidence: new objects must exist after, existing tables may not lose rows', () => {
     const spec = PRODUCTION_ALLOWED['0033_glm_decision_outcomes.sql'];
@@ -34,9 +34,27 @@ describe('apply-production-migration.yml', () => {
     expect(WF).toMatch(/verify_production_environment\.py --repo "\$\{\{ github\.repository \}\}" --environment production --branch main/);
     expect(WF).toMatch(/environment: production/);
     expect((WF.match(/if: github\.ref == 'refs\/heads\/main'/g) || []).length).toBe(2);
-    expect(WF).toMatch(/options:\n {10}- 0033_glm_decision_outcomes\.sql\n/);
+    expect(WF).toMatch(/options:\n {10}- 0033_glm_decision_outcomes\.sql\n {10}- 0034_cmc_market_intelligence\.sql\n/);
     expect(WF).toMatch(/production-migration\.mjs check/);
     expect(WF).toMatch(/production-migration\.mjs verify/);
     expect(WF).toMatch(/group: production-migration-pulseworker-v2/);   // never replaces a pending Worker deploy
+  });
+});
+
+describe('0034 (CMC) on the production allow-list', () => {
+  const SQL34 = readFileSync('.ai/migrations/0034_cmc_market_intelligence.sql', 'utf8');
+  it('is additive and creates exactly the five cmc_* objects', () => {
+    const spec = checkFile('0034_cmc_market_intelligence.sql', SQL34);
+    expect(spec.objects).toHaveLength(5);
+    expect(() => checkFile('0034_cmc_market_intelligence.sql', SQL34 + '\nCREATE TABLE extra (x INTEGER);')).toThrow(/expected/);
+    expect(() => checkFile('0034_cmc_market_intelligence.sql', SQL34 + '\nDROP TABLE predictions;')).toThrow(/additive/);
+  });
+  it('evidence query and verification cover every created object and preserved tables', () => {
+    const spec = PRODUCTION_ALLOWED['0034_cmc_market_intelligence.sql'];
+    const sql = evidenceSql(spec);
+    for (const n of spec.objects) expect(sql).toContain(`'${n}'`);
+    const pre = { objects: [], counts: { predictions: 10, glm_runs: 5 } };
+    expect(verify(spec, pre, { objects: [...spec.objects], counts: { predictions: 11, glm_runs: 5 } })).toEqual([]);
+    expect(verify(spec, pre, { objects: spec.objects.slice(1), counts: { predictions: 9, glm_runs: 5 } })).toHaveLength(2);
   });
 });

@@ -1,0 +1,340 @@
+{
+ "_note": "Recorded excerpt of a real CoinMarketCap API response (2026-11-22, Basic-plan key), trimmed to the fields CryptoPulse reads. Test fixture only; CMC data, not for redistribution.",
+ "status": {
+  "timestamp": "2026-11-22T14:30:48.189Z",
+  "error_code": 0,
+  "error_message": null,
+  "elapsed": 45,
+  "credit_count": 1,
+  "total_count": 7930,
+  "notice": null
+ },
+ "data": [
+  {
+   "id": 1,
+   "name": "Bitcoin",
+   "symbol": "BTC",
+   "slug": "bitcoin",
+   "cmc_rank": 1,
+   "circulating_supply": 20115806,
+   "last_updated": "2026-11-22T14:30:33.047Z",
+   "tags": [],
+   "quote": {
+    "USD": {
+     "price": 60536.073645910365,
+     "volume_24h": 30912693430.715137,
+     "percent_change_1h": -0.149880465312,
+     "percent_change_24h": 0.475329453428,
+     "percent_change_7d": -6.662518455199,
+     "percent_change_30d": -25.577204562409,
+     "market_cap": 1217731913462.8457,
+     "market_cap_dominance": 58.7295,
+     "last_updated": "2026-11-22T14:30:33.047Z"
+    }
+   }
+  },
+  {
+   "id": 1027,
+   "name": "Ethereum",
+   "symbol": "ETH",
+   "slug": "ethereum",
+   "cmc_rank": 2,
+   "circulating_supply": 122241915.09116153,
+   "last_updated": "2026-11-22T14:30:33.285Z",
+   "tags": [],
+   "quote": {
+    "USD": {
+     "price": 1700.496974629155,
+     "volume_24h": 8903075537.891449,
+     "percent_change_1h": -0.125378298429,
+     "percent_change_24h": 0.635448940011,
+     "percent_change_7d": -6.095866975146,
+     "percent_change_30d": -28.882680671628,
+     "market_cap": 207872006785.39423,
+     "market_cap_dominance": 10.0283,
+     "last_updated": "2026-11-22T14:30:33.285Z"
+    }
+   }
+  },
+  {
+   "id": 825,
+   "name": "Tether USDt",
+   "symbol": "USDT",
+   "slug": "tether",
+   "cmc_rank": 3,
+   "circulating_supply": 174843700863.34244,
+   "last_updated": "2026-11-22T14:30:33.213Z",
+   "tags": [
+    "stablecoin"
+   ],
+   "quote": {
+    "USD": {
+     "price": 0.9985335453415701,
+     "volume_24h": 49381473971.86414,
+     "percent_change_1h": 0.003717708876,
+     "percent_change_24h": 0.018182177163,
+     "percent_change_7d": -0.080242900041,
+     "percent_change_30d": -0.002244152901,
+     "market_cap": 174587300503.71426,
+     "market_cap_dominance": 8.4201,
+     "last_updated": "2026-11-22T14:30:33.213Z"
+    }
+   }
+  },
+  {
+   "id": 1839,
+   "name": "BNB",
+   "symbol": "BNB",
+   "slug": "bnb",
+   "cmc_rank": 4,
+   "circulating_supply": 131510157.45,
+   "last_updated": "2026-11-22T14:30:33.213Z",
+   "tags": [],
+   "quote": {
+    "USD": {
+     "price": 554.4020548662028,
+     "volume_24h": 793320571.2216763,
+     "percent_change_1h": 0.078904589433,
+     "percent_change_24h": 1.33680921592,
+     "percent_change_7d": -6.559463083603,
+     "percent_change_30d": -25.471564068954,
+     "market_cap": 72909501526.05786,
+     "market_cap_dominance": 3.5163,
+     "last_updated": "2026-11-22T14:30:33.213Z"
+    }
+   }
+  },
+  {
+   "id": 3408,
+   "name": "USDC",
+   "symbol": "USDC",
+   "slug": "usd-coin",
+   "cmc_rank": 5,
+   "circulating_supply": 68422566690.36492,
+   "last_updated": "2026-11-22T14:30:33.275Z",
+   "tags": [
+    "stablecoin"
+   ],
+   "quote": {
+    "USD": {
+     "price": 0.9998590475214523,
+     "volume_24h": 9615229274.757029,
+     "percent_change_1h": -0.007634358464,
+     "percent_change_24h": 0.001611053279,
+     "percent_change_7d": 0.011717206868,
+     "percent_change_30d": 0.001786645519,
+     "market_cap": 68412922360.00132,
+     "market_cap_dominance": 3.3004,
+     "last_updated": "2026-11-22T14:30:33.275Z"
+    }
+   }
+  },
+  {
+   "id": 52,
+   "name": "XRP",
+   "symbol": "XRP",
+   "slug": "xrp",
+   "cmc_rank": 6,
+   "circulating_supply": 63516606953,
+   "last_updated": "2026-11-22T14:30:33.193Z",
+   "tags": [],
+   "quote": {
+    "USD": {
+     "price": 0.9195367441331649,
+     "volume_24h": 1438527372.874913,
+     "percent_change_1h": -0.232084916384,
+     "percent_change_24h": -1.040691298622,
+     "percent_change_7d": -4.744143761859,
+     "percent_change_30d": -29.701278709883,
+     "market_cap": 58405853955.94756,
+     "market_cap_dominance": 2.8157,
+     "last_updated": "2026-11-22T14:30:33.193Z"
+    }
+   }
+  },
+  {
+   "id": 5426,
+   "name": "Solana",
+   "symbol": "SOL",
+   "slug": "solana",
+   "cmc_rank": 7,
+   "circulating_supply": 591961458.7905747,
+   "last_updated": "2026-11-22T14:30:33.290Z",
+   "tags": [],
+   "quote": {
+    "USD": {
+     "price": 70.03109908629638,
+     "volume_24h": 2096039178.2965877,
+     "percent_change_1h": -0.021744397374,
+     "percent_change_24h": -0.737193022159,
+     "percent_change_7d": -2.725299400347,
+     "percent_change_30d": -32.598804099738,
+     "market_cap": 41455711575.83128,
+     "market_cap_dominance": 2.0001,
+     "last_updated": "2026-11-22T14:30:33.290Z"
+    }
+   }
+  },
+  {
+   "id": 1958,
+   "name": "TRON",
+   "symbol": "TRX",
+   "slug": "tron",
+   "cmc_rank": 8,
+   "circulating_supply": 95052688714.15117,
+   "last_updated": "2026-11-22T14:30:33.263Z",
+   "tags": [],
+   "quote": {
+    "USD": {
+     "price": 0.30471300789564015,
+     "volume_24h": 355834357.5110991,
+     "percent_change_1h": -0.04048395473,
+     "percent_change_24h": -0.199113380064,
+     "percent_change_7d": -0.692271558335,
+     "percent_change_30d": -7.497362712675,
+     "market_cap": 28963790686.65697,
+     "market_cap_dominance": 1.3963,
+     "last_updated": "2026-11-22T14:30:33.263Z"
+    }
+   }
+  },
+  {
+   "id": 32196,
+   "name": "Hyperliquid",
+   "symbol": "HYPE",
+   "slug": "hyperliquid",
+   "cmc_rank": 9,
+   "circulating_supply": 252223709.8399297,
+   "last_updated": "2026-11-22T14:30:33.263Z",
+   "tags": [],
+   "quote": {
+    "USD": {
+     "price": 62.40134504933432,
+     "volume_24h": 593620419.900891,
+     "percent_change_1h": -0.531659120937,
+     "percent_change_24h": 2.261815617708,
+     "percent_change_7d": -7.308650369338,
+     "percent_change_30d": -19.680943230028,
+     "market_cap": 15739098747.344633,
+     "market_cap_dominance": 0.7588,
+     "last_updated": "2026-11-22T14:30:33.263Z"
+    }
+   }
+  },
+  {
+   "id": 1437,
+   "name": "Zcash",
+   "symbol": "ZEC",
+   "slug": "zcash",
+   "cmc_rank": 10,
+   "circulating_supply": 16977751.72089793,
+   "last_updated": "2026-11-22T14:30:33.133Z",
+   "tags": [],
+   "quote": {
+    "USD": {
+     "price": 789.887238229698,
+     "volume_24h": 626582891.7729604,
+     "percent_change_1h": -0.423741948128,
+     "percent_change_24h": -0.304327963786,
+     "percent_change_7d": -11.34610535719,
+     "percent_change_30d": -35.634382505351,
+     "market_cap": 13410509418.169569,
+     "market_cap_dominance": 0.647,
+     "last_updated": "2026-11-22T14:30:33.133Z"
+    }
+   }
+  },
+  {
+   "id": 328,
+   "name": "Monero",
+   "symbol": "XMR",
+   "slug": "monero",
+   "cmc_rank": 11,
+   "circulating_supply": 18834364.91910119,
+   "last_updated": "2026-11-22T14:30:33.047Z",
+   "tags": [],
+   "quote": {
+    "USD": {
+     "price": 491.6146120360488,
+     "volume_24h": 97328489.46715021,
+     "percent_change_1h": 1.323735366473,
+     "percent_change_24h": 3.994772972883,
+     "percent_change_7d": -1.795924034341,
+     "percent_change_30d": -18.827861722735,
+     "market_cap": 9259249002.6493,
+     "market_cap_dominance": 0.4466,
+     "last_updated": "2026-11-22T14:30:33.047Z"
+    }
+   }
+  },
+  {
+   "id": 74,
+   "name": "Dogecoin",
+   "symbol": "DOGE",
+   "slug": "dogecoin",
+   "cmc_rank": 12,
+   "circulating_supply": 156854992860.16806,
+   "last_updated": "2026-11-22T14:30:33.275Z",
+   "tags": [],
+   "quote": {
+    "USD": {
+     "price": 0.054851286108979734,
+     "volume_24h": 425687106.47713065,
+     "percent_change_1h": -0.203089814103,
+     "percent_change_24h": -0.580146521094,
+     "percent_change_7d": -7.045232850227,
+     "percent_change_30d": -30.860923583223,
+     "market_cap": 8603698090.995052,
+     "market_cap_dominance": 0.4151,
+     "last_updated": "2026-11-22T14:30:33.275Z"
+    }
+   }
+  },
+  {
+   "id": 3957,
+   "name": "UNUS SED LEO",
+   "symbol": "LEO",
+   "slug": "unus-sed-leo",
+   "cmc_rank": 13,
+   "circulating_supply": 919857851.9,
+   "last_updated": "2026-11-22T14:30:33.232Z",
+   "tags": [],
+   "quote": {
+    "USD": {
+     "price": 9.162035738500592,
+     "volume_24h": 762463.2122925441,
+     "percent_change_1h": 0.070457825636,
+     "percent_change_24h": 0.514931729568,
+     "percent_change_7d": 0.161347148074,
+     "percent_change_30d": 1.462220353437,
+     "market_cap": 8427770513.448185,
+     "market_cap_dominance": 0.4065,
+     "last_updated": "2026-11-22T14:30:33.232Z"
+    }
+   }
+  },
+  {
+   "id": 1975,
+   "name": "Chainlink",
+   "symbol": "LINK",
+   "slug": "chainlink",
+   "cmc_rank": 14,
+   "circulating_supply": 748099970.424884,
+   "last_updated": "2026-11-22T14:30:33.133Z",
+   "tags": [],
+   "quote": {
+    "USD": {
+     "price": 8.761831601818383,
+     "volume_24h": 196625506.1446516,
+     "percent_change_1h": 0.035797086931,
+     "percent_change_24h": 1.452991490529,
+     "percent_change_7d": -5.600077751948,
+     "percent_change_30d": -26.596504444413,
+     "market_cap": 6554725962.188146,
+     "market_cap_dominance": 0.3162,
+     "last_updated": "2026-11-22T14:30:33.133Z"
+    }
+   }
+  }
+ ]
+}

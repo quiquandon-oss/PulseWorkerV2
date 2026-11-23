@@ -25,7 +25,8 @@ function parseToml(src) {
     if (/^\[\s*("(?:[^"\\]|\\.)*"\s*(,\s*)?)*\]$/.test(v)) return JSON.parse(v.replace(/,\s*\]$/, ']'));
     throw new Error(`unsupported TOML value: ${v}`);
   };
-  const walk = (path, create) => path.split('.').reduce((o, k) => { if (!(k in o)) o[k] = create === 'array' ? [] : {}; return o[k]; }, root);
+  // TOML: a dotted header after [[a]] (e.g. [a.b]) refers to the LAST element of the array of tables a
+  const walk = (path, create) => path.split('.').reduce((o, k) => { if (!(k in o)) o[k] = create === 'array' ? [] : {}; return Array.isArray(o[k]) ? o[k][o[k].length - 1] : o[k]; }, root);
   for (const raw of src.split('\n')) {
     const line = stripComment(raw).trim();
     if (!line) continue;
@@ -100,10 +101,14 @@ describe('production wrangler.toml: GLM is OFF; the collector is ON behind its s
         GLM_DAILY_NEURONS: '5000',              // OD-23: GLM's own Neuron cap (up to 10 analyses a day), shared atomic ledger
         GLM_TECHNICAL_INPUT_ENABLED: '1',       // 2026-11-22 mandate: technical snapshot as a GLM input (same runs, no extra call)
         GLM_LEARNING_ENABLED: '1',              // 2026-11-22 mandate: resolved decision history as GLM context (migration 0033)
+        CMC_ENABLED: '0',                       // CMC hackathon integration (cmc/): OFF in production; no CMC_API_KEY secret here
       },
       d1_databases: [{ binding: 'DB', database_name: 'sentiment-history', database_id: 'f91ca980-b886-423a-bd6f-f3baea46d181' }],
       triggers: { crons: ['0 * * * *', '0 2,5,7,10,11,14,17,19,22,23 * * *'] },   // OD-23: 07:00 + scheduled GLM hours, one trigger
       observability: { logs: { enabled: true, head_sampling_rate: 0.1, invocation_logs: false, persist: true }, traces: { enabled: false, head_sampling_rate: 1, persist: true } },
+      // CMC integration abuse protection (inactive while CMC_ENABLED = "0"); production-only namespaces 7311/7312
+      ratelimits: [{ name: 'CMC_RATE_LIMITER', namespace_id: '7311', simple: { limit: 30, period: 60 } },
+        { name: 'CMC_GLOBAL_RATE_LIMITER', namespace_id: '7312', simple: { limit: 300, period: 60 } }],
     });
   });
   it('the parser itself rejects constructs it does not understand (so nothing can hide behind unsupported syntax)', () => {
@@ -125,9 +130,9 @@ describe('production wrangler.toml: GLM is OFF; the collector is ON behind its s
     const d1kv = (k) => (d1.match(new RegExp(`^${k}\\s*=\\s*"(.*)"`, 'm')) || [])[1];
     expect({ binding: d1kv('binding'), database_name: d1kv('database_name'), database_id: d1kv('database_id') })
       .toEqual({ binding: 'DB', database_name: 'sentiment-history', database_id: 'f91ca980-b886-423a-bd6f-f3baea46d181' });
-    // the same set of tables as before: no new binding, trigger table, service, route or build step
+    // the same set of tables as before plus the two CMC rate-limit bindings: no other binding, trigger table, service, route or build step
     expect([...code.matchAll(/^\[{1,2}([\w.]+)\]{1,2}/gm)].map((m) => m[1]).sort())
-      .toEqual(['ai', 'd1_databases', 'observability.logs', 'observability.traces', 'triggers', 'vars']);
+      .toEqual(['ai', 'd1_databases', 'observability.logs', 'observability.traces', 'ratelimits', 'ratelimits', 'triggers', 'vars']);   // [ratelimits.simple] sub-tables are indented
     expect(code).not.toMatch(/^(routes?|services|kv_namespaces|r2_buckets|queues|durable_objects|build|env)\b/m);
   });
 });

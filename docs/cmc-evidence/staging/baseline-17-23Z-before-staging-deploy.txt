@@ -1,0 +1,2 @@
+pulseworker-v2 True [('dfc7a14d-93f2-405e-9535-98eff60a819c', '2026-11-22T17:14:41.789883Z', ['b92f722a-7439-405e-bb44-40bcfb64b7aa'], None)]
+pulseworker-v2-staging True [('5f68f0a2-26bf-418d-8ab9-9f4e250bf46b', '2026-11-22T10:15:55.852831Z', ['6308c54e-779b-4080-b638-164bcfd882ad'], None)]

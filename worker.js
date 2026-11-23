@@ -15,6 +15,7 @@ import { handleTechnicalRoute } from './technical/api.js';
 import { glmDailySignalRun, glmTickAdjust, handleGlmRoutes, glmTickProbe, glmStagingProbesEnabled, glmForecastTrigger, glmRecordCoveredByDaily, glmScheduledRun, glmRunHours, GLM_SCHEDULE_CRON } from './glm/runner.js';
 import { fetchChronosLedger } from './glm/adapters.js';
 import { getOpsHealth } from './observability/ops-health.js';
+import { handleCmcRoutes } from './cmc/api.js';
 import { sv2fModelSource, sv2fForecastSource, sv2fGlm, sv2ForecastResearch, SV2F_EVAL_WINDOW_MS, SV2F_VERSION } from './sentiment-v2/forecast-family.js';
 // ---- BTC k-NN historical analog model ----
 // Feature vector: the 4 headline gauges already computed and logged by the
@@ -10642,6 +10643,15 @@ const pulseWorkerHandlers = {
     // ---- GLM evidence intelligence, read-only research API (/api/glm/status|signals|run|adjustments) ----
     const glmRoute = await handleGlmRoutes(request, env, url, corsHeaders);
     if (glmRoute) return glmRoute;
+
+    // ---- CoinMarketCap Global Market Intelligence (/api/cmc/*; hackathon integration, docs/CMC_INTEGRATION_ARCHITECTURE.md). GET only,
+    // display/research only: never read by prediction, selection, calibration or GLM. Disabled unless the CMC_API_KEY secret is set
+    // and CMC_ENABLED is not "0" (production ships "0"); credit ceilings, TTL cache and fail-closed budget in cmc/. ----
+    const cmcRoute = await handleCmcRoutes(request, env, url, corsHeaders, {
+      chronosLedger: () => fetchChronosLedger(),
+      log: (o) => logBounded('log', '[cmc]', o),
+    });
+    if (cmcRoute) return cmcRoute;
 
     // ---- Deterministic technical indicators (/api/technical?asset=&tf=); GET only, one bounded candle read, cached 5 min ----
     const techRoute = await handleTechnicalRoute(request, env, url, corsHeaders);

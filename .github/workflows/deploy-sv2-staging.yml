@@ -72,7 +72,7 @@ jobs:
           python3 - <<'PYEOF'
           import tomllib, sys
           c = tomllib.load(open('wrangler.staging.toml', 'rb'))
-          allowed = {'name', 'main', 'compatibility_date', 'account_id', 'vars', 'd1_databases', 'ai', 'observability', 'workers_dev'}
+          allowed = {'name', 'main', 'compatibility_date', 'account_id', 'vars', 'd1_databases', 'ai', 'observability', 'workers_dev', 'ratelimits'}
           extra = set(c) - allowed
           if extra: sys.exit(f"::error::keys not allowed in the staging config: {sorted(extra)} (no build, env, triggers, routes, services)")
           if c.get('name') != 'pulseworker-v2-staging': sys.exit('::error::not the staging Worker name')

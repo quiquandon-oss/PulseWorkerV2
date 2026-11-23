@@ -1,0 +1,15 @@
+{
+ "data": {
+  "value": 8,
+  "update_time": "2026-11-22T14:23:10.029Z",
+  "value_classification": "Extreme fear"
+ },
+ "status": {
+  "timestamp": "2026-11-22T14:30:48.542Z",
+  "error_code": "0",
+  "error_message": "",
+  "elapsed": 5,
+  "credit_count": 1
+ },
+ "_note": "Recorded excerpt of a real CoinMarketCap API response (2026-11-22, Basic-plan key), trimmed to the fields CryptoPulse reads. Test fixture only; CMC data, not for redistribution."
+}

@@ -1,0 +1,398 @@
+{
+  "run_ts": 1795358850441,
+  "git_sha": "8ac656007e29597c3758369572d04b5b34dd4e7c",
+  "seeded": {
+    "predictions": {
+      "rows": 40,
+      "source": "GET https://pulseworker-v2.quiquandon.workers.dev/chart-data (read-only), last 40 rows; resolved_ts approximated by target_ts (not exposed by the route)"
+    },
+    "eth_predictions": {
+      "rows": 40,
+      "source": "GET https://pulseworker-v2.quiquandon.workers.dev/eth-chart-data (read-only), last 40 rows; resolved_ts approximated by target_ts (not exposed by the route)"
+    },
+    "link_predictions": {
+      "rows": 40,
+      "source": "GET https://pulseworker-v2.quiquandon.workers.dev/link-chart-data (read-only), last 40 rows; resolved_ts approximated by target_ts (not exposed by the route)"
+    },
+    "experiment_4_timesfm": {
+      "rows": 20,
+      "source": "GET https://pulseworker-v2.quiquandon.workers.dev/research/timesfm-recent?horizon=24 (read-only)"
+    }
+  },
+  "calls": [
+    {
+      "name": "01-status-cold",
+      "path": "/api/cmc/status",
+      "http": 200,
+      "ok": true,
+      "ms": 543,
+      "ledger_credits_total": 0,
+      "ledger_calls_total": 0
+    },
+    {
+      "name": "02-market-cold",
+      "path": "/api/cmc/market",
+      "http": 200,
+      "ok": true,
+      "ms": 590,
+      "ledger_credits_total": 6,
+      "ledger_calls_total": 6,
+      "datasets": [
+        "global_latest:live/miss",
+        "listings_top100:live/miss",
+        "fear_greed:live/miss",
+        "altcoin_season:live/miss",
+        "cmc100:live/miss",
+        "global_history:1M:historical/miss"
+      ]
+    },
+    {
+      "name": "03-history-24h",
+      "path": "/api/cmc/history?range=24H",
+      "http": 200,
+      "ok": true,
+      "ms": 185,
+      "ledger_credits_total": 8,
+      "ledger_calls_total": 8,
+      "datasets": [
+        "global_history:24H:historical/miss",
+        "quotes_history:BTC:24H:historical/miss"
+      ]
+    },
+    {
+      "name": "04-history-7d",
+      "path": "/api/cmc/history?range=7D",
+      "http": 200,
+      "ok": true,
+      "ms": 132,
+      "ledger_credits_total": 10,
+      "ledger_calls_total": 10,
+      "datasets": [
+        "global_history:7D:historical/miss",
+        "quotes_history:BTC:7D:historical/miss"
+      ]
+    },
+    {
+      "name": "05-assets",
+      "path": "/api/cmc/assets",
+      "http": 200,
+      "ok": true,
+      "ms": 679,
+      "ledger_credits_total": 17,
+      "ledger_calls_total": 14,
+      "datasets": [
+        "global_latest:live/memo",
+        "listings_top100:live/memo",
+        "asset_info:reference/miss",
+        "quotes_window:BTC:1824:historical/miss",
+        "quotes_window:ETH:925:historical/miss",
+        "quotes_window:LINK:1619:historical/miss"
+      ]
+    },
+    {
+      "name": "06-market-warm",
+      "path": "/api/cmc/market",
+      "http": 200,
+      "ok": true,
+      "ms": 2,
+      "ledger_credits_total": 17,
+      "ledger_calls_total": 14,
+      "datasets": [
+        "global_latest:live/memo",
+        "listings_top100:live/memo",
+        "fear_greed:live/memo",
+        "altcoin_season:live/memo",
+        "cmc100:live/memo",
+        "global_history:1M:historical/memo"
+      ]
+    },
+    {
+      "name": "07-assets-warm",
+      "path": "/api/cmc/assets",
+      "http": 200,
+      "ok": true,
+      "ms": 1,
+      "ledger_credits_total": 17,
+      "ledger_calls_total": 14,
+      "datasets": [
+        "global_latest:live/memo",
+        "listings_top100:live/memo",
+        "asset_info:reference/memo",
+        "quotes_window:BTC:1824:historical/memo",
+        "quotes_window:ETH:925:historical/memo",
+        "quotes_window:LINK:1619:historical/memo"
+      ]
+    },
+    {
+      "name": "08-context-now",
+      "path": "/api/cmc/context?ts=1795358850437",
+      "http": 200,
+      "ok": true,
+      "ms": 2,
+      "ledger_credits_total": 17,
+      "ledger_calls_total": 14
+    },
+    {
+      "name": "09-context-before",
+      "path": "/api/cmc/context?ts=1795272450439",
+      "http": 200,
+      "ok": true,
+      "ms": 1,
+      "ledger_credits_total": 17,
+      "ledger_calls_total": 14
+    },
+    {
+      "name": "10-status-after",
+      "path": "/api/cmc/status",
+      "http": 200,
+      "ok": true,
+      "ms": 1,
+      "ledger_credits_total": 17,
+      "ledger_calls_total": 14
+    }
+  ],
+  "snapshots": [
+    {
+      "dataset": "global_latest",
+      "endpoint": "/v1/global-metrics/quotes/latest",
+      "fetched_ts": 1795358849046,
+      "observed_ts": 1795358759999,
+      "credits": 1,
+      "payload_hash": "87e12e20ad4cda9c8b1043e999b5c9566f99b4a262548f073c5b203116412c8f",
+      "norm_version": "cmc-norm-1",
+      "client_version": "cmc-client-1",
+      "git_sha": "8ac656007e29597c3758369572d04b5b34dd4e7c",
+      "correlation_id": "cmc-mwryaxqq-c43eef98"
+    },
+    {
+      "dataset": "listings_top100",
+      "endpoint": "/v1/cryptocurrency/listings/latest",
+      "fetched_ts": 1795358849274,
+      "observed_ts": 1795358838244,
+      "credits": 1,
+      "payload_hash": "24d4f33847c6d89d9076d11ec7ef3b6e81de78b4b48177fdf19c04b3ba130a62",
+      "norm_version": "cmc-norm-1",
+      "client_version": "cmc-client-1",
+      "git_sha": "8ac656007e29597c3758369572d04b5b34dd4e7c",
+      "correlation_id": "cmc-mwryaxqr-8cdb5f89"
+    },
+    {
+      "dataset": "cmc100",
+      "endpoint": "/v3/index/cmc100-latest",
+      "fetched_ts": 1795358849287,
+      "observed_ts": 1795358700000,
+      "credits": 1,
+      "payload_hash": "32d55afeaf40b5faea47ed25f0acca73dce79e8cc7fafb4928724d7fcdb982ce",
+      "norm_version": "cmc-norm-1",
+      "client_version": "cmc-client-1",
+      "git_sha": "8ac656007e29597c3758369572d04b5b34dd4e7c",
+      "correlation_id": "cmc-mwryaxqr-41b34ccf"
+    },
+    {
+      "dataset": "fear_greed",
+      "endpoint": "/v3/fear-and-greed/latest",
+      "fetched_ts": 1795358849291,
+      "observed_ts": 1795358290021,
+      "credits": 1,
+      "payload_hash": "b589ec00ff4a935439fef8ab0cfbc24e664c561bb7bcc46de085a0a4487f930f",
+      "norm_version": "cmc-norm-1",
+      "client_version": "cmc-client-1",
+      "git_sha": "8ac656007e29597c3758369572d04b5b34dd4e7c",
+      "correlation_id": "cmc-mwryaxqr-0df5b68a"
+    },
+    {
+      "dataset": "global_history:1M",
+      "endpoint": "/v1/global-metrics/quotes/historical",
+      "fetched_ts": 1795358849345,
+      "observed_ts": 1795305600000,
+      "credits": 1,
+      "payload_hash": "677435274a9f2c3ef7c34bc3f8e9448d57d30337011ef65d0dde4a200d2855cc",
+      "norm_version": "cmc-norm-1",
+      "client_version": "cmc-client-1",
+      "git_sha": "8ac656007e29597c3758369572d04b5b34dd4e7c",
+      "correlation_id": "cmc-mwryaxqr-d5a2477e"
+    },
+    {
+      "dataset": "altcoin_season",
+      "endpoint": "/v1/altcoin-season-index/latest",
+      "fetched_ts": 1795358849435,
+      "observed_ts": 1795358463000,
+      "credits": 1,
+      "payload_hash": "6efd892c745b70e368b85b9742956e562c341b733d95a39590ca349d4d3371c2",
+      "norm_version": "cmc-norm-1",
+      "client_version": "cmc-client-1",
+      "git_sha": "8ac656007e29597c3758369572d04b5b34dd4e7c",
+      "correlation_id": "cmc-mwryaxqr-2bf2bd55"
+    },
+    {
+      "dataset": "global_history:24H",
+      "endpoint": "/v1/global-metrics/quotes/historical",
+      "fetched_ts": 1795358849591,
+      "observed_ts": 1795358700000,
+      "credits": 1,
+      "payload_hash": "07bfbb9ee01c394dba2d3f842d2b8a45ff4c031635f4ecbd9831c92d7e2975d0",
+      "norm_version": "cmc-norm-1",
+      "client_version": "cmc-client-1",
+      "git_sha": "8ac656007e29597c3758369572d04b5b34dd4e7c",
+      "correlation_id": "cmc-mwryay73-6fad7df7"
+    },
+    {
+      "dataset": "quotes_history:BTC:24H",
+      "endpoint": "/v2/cryptocurrency/quotes/historical",
+      "fetched_ts": 1795358849621,
+      "observed_ts": 1795358700000,
+      "credits": 1,
+      "payload_hash": "73defa146bb7837c6524512632edf6b9f3bb6da9c59ebe5cc2834465c86d972e",
+      "norm_version": "cmc-norm-1",
+      "client_version": "cmc-client-1",
+      "git_sha": "8ac656007e29597c3758369572d04b5b34dd4e7c",
+      "correlation_id": "cmc-mwryay73-e43512bb"
+    },
+    {
+      "dataset": "quotes_history:BTC:7D",
+      "endpoint": "/v2/cryptocurrency/quotes/historical",
+      "fetched_ts": 1795358849742,
+      "observed_ts": 1795356000000,
+      "credits": 1,
+      "payload_hash": "b66ce2b4d72e13cd01fa9927916b9ef02d31d4937df9ca92008721834cc29987",
+      "norm_version": "cmc-norm-1",
+      "client_version": "cmc-client-1",
+      "git_sha": "8ac656007e29597c3758369572d04b5b34dd4e7c",
+      "correlation_id": "cmc-mwryayc8-a13c07a2"
+    },
+    {
+      "dataset": "global_history:7D",
+      "endpoint": "/v1/global-metrics/quotes/historical",
+      "fetched_ts": 1795358849753,
+      "observed_ts": 1795356000000,
+      "credits": 1,
+      "payload_hash": "6f2987a4507157f7ee51e692fb8af447cf8292b9d24ae37c0c59a714e9d25505",
+      "norm_version": "cmc-norm-1",
+      "client_version": "cmc-client-1",
+      "git_sha": "8ac656007e29597c3758369572d04b5b34dd4e7c",
+      "correlation_id": "cmc-mwryayc8-94826e3d"
+    },
+    {
+      "dataset": "asset_info",
+      "endpoint": "/v2/cryptocurrency/info",
+      "fetched_ts": 1795358849872,
+      "observed_ts": null,
+      "credits": 1,
+      "payload_hash": "acdf7b9efc79d79d9e3a2b1e388580c84466f651d6813d0596a433c694397c86",
+      "norm_version": "cmc-norm-1",
+      "client_version": "cmc-client-1",
+      "git_sha": "8ac656007e29597c3758369572d04b5b34dd4e7c",
+      "correlation_id": "cmc-mwryayfw-5fc82ed4"
+    },
+    {
+      "dataset": "quotes_window:BTC:1824",
+      "endpoint": "/v2/cryptocurrency/quotes/historical",
+      "fetched_ts": 1795358850166,
+      "observed_ts": 1795340700000,
+      "credits": 2,
+      "payload_hash": "e5654d455d2d504c5fd824ab5faa817f007334010bd8a57520c0d36e67da2427",
+      "norm_version": "cmc-norm-1",
+      "client_version": "cmc-client-1",
+      "git_sha": "8ac656007e29597c3758369572d04b5b34dd4e7c",
+      "correlation_id": "cmc-mwryaynu-2a7a4ba8"
+    },
+    {
+      "dataset": "quotes_window:ETH:925",
+      "endpoint": "/v2/cryptocurrency/quotes/historical",
+      "fetched_ts": 1795358850304,
+      "observed_ts": 1795340700000,
+      "credits": 2,
+      "payload_hash": "7ef63e3d188a3095881244b9d51dcc762871a3a038fceb907f30e0c9c4403eb3",
+      "norm_version": "cmc-norm-1",
+      "client_version": "cmc-client-1",
+      "git_sha": "8ac656007e29597c3758369572d04b5b34dd4e7c",
+      "correlation_id": "cmc-mwryayrb-d6f87d45"
+    },
+    {
+      "dataset": "quotes_window:LINK:1619",
+      "endpoint": "/v2/cryptocurrency/quotes/historical",
+      "fetched_ts": 1795358850432,
+      "observed_ts": 1795340700000,
+      "credits": 2,
+      "payload_hash": "856bedf1babc424bf07c2ae2af49d50bc79c4d008aab767a977f1215ee89521e",
+      "norm_version": "cmc-norm-1",
+      "client_version": "cmc-client-1",
+      "git_sha": "8ac656007e29597c3758369572d04b5b34dd4e7c",
+      "correlation_id": "cmc-mwryayv5-aad2deab"
+    }
+  ],
+  "usage_ledger": [
+    {
+      "day": "2026-11-22",
+      "endpoint": "altcoin_season",
+      "calls": 1,
+      "credits": 1,
+      "errors": 0,
+      "rate_limited": 0,
+      "updated_ts": 1795358849435
+    },
+    {
+      "day": "2026-11-22",
+      "endpoint": "asset_info",
+      "calls": 1,
+      "credits": 1,
+      "errors": 0,
+      "rate_limited": 0,
+      "updated_ts": 1795358849871
+    },
+    {
+      "day": "2026-11-22",
+      "endpoint": "cmc100",
+      "calls": 1,
+      "credits": 1,
+      "errors": 0,
+      "rate_limited": 0,
+      "updated_ts": 1795358849287
+    },
+    {
+      "day": "2026-11-22",
+      "endpoint": "fear_greed",
+      "calls": 1,
+      "credits": 1,
+      "errors": 0,
+      "rate_limited": 0,
+      "updated_ts": 1795358849291
+    },
+    {
+      "day": "2026-11-22",
+      "endpoint": "global_history",
+      "calls": 3,
+      "credits": 3,
+      "errors": 0,
+      "rate_limited": 0,
+      "updated_ts": 1795358849753
+    },
+    {
+      "day": "2026-11-22",
+      "endpoint": "global_latest",
+      "calls": 1,
+      "credits": 1,
+      "errors": 0,
+      "rate_limited": 0,
+      "updated_ts": 1795358849045
+    },
+    {
+      "day": "2026-11-22",
+      "endpoint": "listings_top100",
+      "calls": 1,
+      "credits": 1,
+      "errors": 0,
+      "rate_limited": 0,
+      "updated_ts": 1795358849273
+    },
+    {
+      "day": "2026-11-22",
+      "endpoint": "quotes_history",
+      "calls": 5,
+      "credits": 8,
+      "errors": 0,
+      "rate_limited": 0,
+      "updated_ts": 1795358850432
+    }
+  ]
+}

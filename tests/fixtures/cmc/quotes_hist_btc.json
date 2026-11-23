@@ -1,0 +1,442 @@
+{
+ "data": {
+  "BTC": [
+   {
+    "id": 1,
+    "name": "Bitcoin",
+    "symbol": "BTC",
+    "is_active": 1,
+    "is_fiat": 0,
+    "quotes": [
+     {
+      "timestamp": "2026-11-20T00:00:00.000Z",
+      "quote": {
+       "USD": {
+        "price": 61904.761885308966,
+        "percent_change_1h": -0.335409200795,
+        "percent_change_24h": -1.718639765571,
+        "percent_change_7d": -13.264352704796,
+        "percent_change_30d": -25.362122107942,
+        "volume_24h": 33507232050.25,
+        "market_cap": 1245179247227.7627,
+        "circulating_supply": 20114434,
+        "total_supply": 20114434,
+        "timestamp": "2026-11-20T00:00:00.000Z"
+       }
+      }
+     },
+     {
+      "timestamp": "2026-11-21T00:00:00.000Z",
+      "quote": {
+       "USD": {
+        "price": 58802.60300308212,
+        "percent_change_1h": -0.396862669184,
+        "percent_change_24h": -5.011179734403,
+        "percent_change_7d": -13.827450907977,
+        "percent_change_30d": -30.017259086878,
+        "volume_24h": 60854507592.82,
+        "market_cap": 1182812301315.8918,
+        "circulating_supply": 20114965,
+        "total_supply": 20114965,
+        "timestamp": "2026-11-21T00:00:00.000Z"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": 38552,
+    "name": "Bitcoin Base",
+    "symbol": "BTC",
+    "is_active": 1,
+    "is_fiat": 0,
+    "quotes": [
+     {
+      "timestamp": "2026-11-20T00:00:00.000Z",
+      "quote": {
+       "USD": {
+        "price": 0.002893566187209417,
+        "percent_change_1h": 0,
+        "percent_change_24h": 3.064878108614,
+        "percent_change_7d": -3.376230183834,
+        "percent_change_30d": -15.87922761287,
+        "volume_24h": 0,
+        "market_cap": 60507.89206334838,
+        "circulating_supply": 20911183,
+        "total_supply": 21000000,
+        "timestamp": "2026-11-20T00:00:00.000Z"
+       }
+      }
+     },
+     {
+      "timestamp": "2026-11-21T00:00:00.000Z",
+      "quote": {
+       "USD": {
+        "price": 0.002623097485128383,
+        "percent_change_1h": 0,
+        "percent_change_24h": -9.347244354617,
+        "percent_change_7d": -9.204553787192,
+        "percent_change_30d": -25.896921498097,
+        "volume_24h": 0,
+        "market_cap": 54852.07153835939,
+        "circulating_supply": 20911183,
+        "total_supply": 21000000,
+        "timestamp": "2026-11-21T00:00:00.000Z"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": 38692,
+    "name": "Bitcoin Second Chance",
+    "symbol": "BTC",
+    "is_active": 1,
+    "is_fiat": 0,
+    "quotes": [
+     {
+      "timestamp": "2026-11-20T00:00:00.000Z",
+      "quote": {
+       "USD": {
+        "price": 0.001592367603839895,
+        "percent_change_1h": 0,
+        "percent_change_24h": 8.292782695053,
+        "percent_change_7d": 10.287646275581,
+        "percent_change_30d": 0.731555257444,
+        "volume_24h": 0,
+        "market_cap": 33435.32952315401,
+        "circulating_supply": 20997243,
+        "total_supply": 21000000,
+        "timestamp": "2026-11-20T00:00:00.000Z"
+       }
+      }
+     },
+     {
+      "timestamp": "2026-11-21T00:00:00.000Z",
+      "quote": {
+       "USD": {
+        "price": 0.00114585535390032,
+        "percent_change_1h": 0,
+        "percent_change_24h": -28.040777070749,
+        "percent_change_7d": -22.546703941892,
+        "percent_change_30d": -20.548706782407,
+        "volume_24h": 0,
+        "market_cap": 24059.803308696017,
+        "circulating_supply": 20997243,
+        "total_supply": 21000000,
+        "timestamp": "2026-11-21T00:00:00.000Z"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": 38133,
+    "name": "Bitcoin AI",
+    "symbol": "BTC",
+    "is_active": 1,
+    "is_fiat": 0,
+    "quotes": [
+     {
+      "timestamp": "2026-11-20T00:00:00.000Z",
+      "quote": {
+       "USD": {
+        "price": 0.000848466434862147,
+        "percent_change_1h": 0,
+        "percent_change_24h": 3.939580037665,
+        "percent_change_7d": -16.979032784135,
+        "percent_change_30d": -39.685985011095,
+        "volume_24h": 0,
+        "market_cap": 17802.538008673397,
+        "circulating_supply": 20982018,
+        "total_supply": 21000000,
+        "timestamp": "2026-11-20T00:00:00.000Z"
+       }
+      }
+     },
+     {
+      "timestamp": "2026-11-21T00:00:00.000Z",
+      "quote": {
+       "USD": {
+        "price": 0.000786746929086096,
+        "percent_change_1h": 0,
+        "percent_change_24h": -7.274242473255,
+        "percent_change_7d": -12.983807596456,
+        "percent_change_30d": -44.719548711678,
+        "volume_24h": 0,
+        "market_cap": 16507.53822752919,
+        "circulating_supply": 20982018,
+        "total_supply": 21000000,
+        "timestamp": "2026-11-21T00:00:00.000Z"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": 42691,
+    "name": "Big Titty Coin",
+    "symbol": "BTC",
+    "is_active": 1,
+    "is_fiat": 0,
+    "quotes": [
+     {
+      "timestamp": "2026-11-20T00:00:00.000Z",
+      "quote": {
+       "USD": {
+        "price": 2.483725613686e-06,
+        "percent_change_1h": -2.670494664791,
+        "percent_change_24h": -2.014504461467,
+        "percent_change_7d": -8.604356042465,
+        "percent_change_30d": -99.988460220206,
+        "volume_24h": 1.8,
+        "market_cap": 2483.725613686,
+        "circulating_supply": 1000000000,
+        "total_supply": 1000000000,
+        "timestamp": "2026-11-20T00:00:00.000Z"
+       }
+      }
+     },
+     {
+      "timestamp": "2026-11-21T00:00:00.000Z",
+      "quote": {
+       "USD": {
+        "price": 2.471708066456e-06,
+        "percent_change_1h": 0,
+        "percent_change_24h": -0.483851644633,
+        "percent_change_7d": -8.521740224934,
+        "percent_change_30d": -99.98851605562,
+        "volume_24h": 0,
+        "market_cap": 2471.708066456,
+        "circulating_supply": 1000000000,
+        "total_supply": 1000000000,
+        "timestamp": "2026-11-21T00:00:00.000Z"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": 38601,
+    "name": "Bitcoin X (tokenxoff.xyz)",
+    "symbol": "BTC",
+    "is_active": 1,
+    "is_fiat": 0,
+    "quotes": [
+     {
+      "timestamp": "2026-11-20T00:00:00.000Z",
+      "quote": {
+       "USD": {
+        "price": 8.4270904699872e-05,
+        "percent_change_1h": 0,
+        "percent_change_24h": -1.881554681998,
+        "percent_change_7d": -6.945404671158,
+        "percent_change_30d": -9.05639311411,
+        "volume_24h": 0,
+        "market_cap": 1769.688998697312,
+        "circulating_supply": 21000000,
+        "total_supply": 21000000,
+        "timestamp": "2026-11-20T00:00:00.000Z"
+       }
+      }
+     },
+     {
+      "timestamp": "2026-11-21T00:00:00.000Z",
+      "quote": {
+       "USD": {
+        "price": 7.9742268188879e-05,
+        "percent_change_1h": 0,
+        "percent_change_24h": -5.37390280444,
+        "percent_change_7d": -12.159067358713,
+        "percent_change_30d": -14.519891652059,
+        "volume_24h": 0,
+        "market_cap": 1674.587631966459,
+        "circulating_supply": 21000000,
+        "total_supply": 21000000,
+        "timestamp": "2026-11-21T00:00:00.000Z"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": 38650,
+    "name": "Bitcoin Inu (tokeninu.xyz)",
+    "symbol": "BTC",
+    "is_active": 1,
+    "is_fiat": 0,
+    "quotes": [
+     {
+      "timestamp": "2026-11-20T00:00:00.000Z",
+      "quote": {
+       "USD": {
+        "price": 0.000114074992779938,
+        "percent_change_1h": 0,
+        "percent_change_24h": 0.383794313266,
+        "percent_change_7d": -12.20297234059,
+        "percent_change_30d": -19.743020079278,
+        "volume_24h": 0,
+        "market_cap": 2395.574848378698,
+        "circulating_supply": 21000000,
+        "total_supply": 21000000,
+        "timestamp": "2026-11-20T00:00:00.000Z"
+       }
+      }
+     },
+     {
+      "timestamp": "2026-11-21T00:00:00.000Z",
+      "quote": {
+       "USD": {
+        "price": 0.000108618927701367,
+        "percent_change_1h": 0,
+        "percent_change_24h": -4.782875672932,
+        "percent_change_7d": -12.139182363371,
+        "percent_change_30d": -24.745901589433,
+        "volume_24h": 0,
+        "market_cap": 2280.997481728707,
+        "circulating_supply": 21000000,
+        "total_supply": 21000000,
+        "timestamp": "2026-11-21T00:00:00.000Z"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": 39579,
+    "name": "Bitcoin Gold AI",
+    "symbol": "BTC",
+    "is_active": 1,
+    "is_fiat": 0,
+    "quotes": [
+     {
+      "timestamp": "2026-11-20T00:00:00.000Z",
+      "quote": {
+       "USD": {
+        "price": 0.00012446850671246,
+        "percent_change_1h": 0,
+        "percent_change_24h": 27.22838902907,
+        "percent_change_7d": 30.793021520376,
+        "percent_change_30d": -30.386765597815,
+        "volume_24h": 0,
+        "market_cap": 2613.83864096166,
+        "circulating_supply": 21000000,
+        "total_supply": 21000000,
+        "timestamp": "2026-11-20T00:00:00.000Z"
+       }
+      }
+     },
+     {
+      "timestamp": "2026-11-21T00:00:00.000Z",
+      "quote": {
+       "USD": {
+        "price": 9.8236877368744e-05,
+        "percent_change_1h": 0.337034992995,
+        "percent_change_24h": -21.074912872792,
+        "percent_change_7d": -23.666664279471,
+        "percent_change_30d": -30.08616976823,
+        "volume_24h": 0,
+        "market_cap": 2062.974424743624,
+        "circulating_supply": 21000000,
+        "total_supply": 21000000,
+        "timestamp": "2026-11-21T00:00:00.000Z"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": 39556,
+    "name": "Bridged BTC (NEAR Intents)",
+    "symbol": "BTC",
+    "is_active": 1,
+    "is_fiat": 0,
+    "quotes": [
+     {
+      "timestamp": "2026-11-20T00:00:00.000Z",
+      "quote": {
+       "USD": {
+        "price": 62699.85904505693,
+        "percent_change_1h": -0.264146090806,
+        "percent_change_24h": -1.828684943995,
+        "percent_change_7d": -13.145388341669,
+        "percent_change_30d": -25.292749806802,
+        "volume_24h": 0,
+        "market_cap": 3824691.401748473,
+        "circulating_supply": 61,
+        "total_supply": 61,
+        "timestamp": "2026-11-20T00:00:00.000Z"
+       }
+      }
+     },
+     {
+      "timestamp": "2026-11-21T00:00:00.000Z",
+      "quote": {
+       "USD": {
+        "price": 59456.08861384506,
+        "percent_change_1h": -0.490602395574,
+        "percent_change_24h": -5.173489192186,
+        "percent_change_7d": -13.958179001843,
+        "percent_change_30d": -30.103282906078,
+        "volume_24h": 0,
+        "market_cap": 3626821.4054445485,
+        "circulating_supply": 61,
+        "total_supply": 61,
+        "timestamp": "2026-11-21T00:00:00.000Z"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": 30938,
+    "name": "Satoshi Pumpomoto",
+    "symbol": "BTC",
+    "is_active": 0,
+    "is_fiat": 0,
+    "quotes": []
+   },
+   {
+    "id": 31469,
+    "name": "Boost Trump Campaign",
+    "symbol": "BTC",
+    "is_active": 0,
+    "is_fiat": 0,
+    "quotes": []
+   },
+   {
+    "id": 31652,
+    "name": "batcat",
+    "symbol": "BTC",
+    "is_active": 0,
+    "is_fiat": 0,
+    "quotes": []
+   },
+   {
+    "id": 32295,
+    "name": "Bullish Trump Coin",
+    "symbol": "BTC",
+    "is_active": 0,
+    "is_fiat": 0,
+    "quotes": []
+   },
+   {
+    "id": 34316,
+    "name": "HarryPotterTrumpSonic100Inu",
+    "symbol": "BTC",
+    "is_active": 0,
+    "is_fiat": 0,
+    "quotes": []
+   }
+  ]
+ },
+ "status": {
+  "timestamp": "2026-11-22T14:30:48.954Z",
+  "error_code": 0,
+  "error_message": null,
+  "elapsed": 12,
+  "credit_count": 1,
+  "notice": null
+ },
+ "_note": "Recorded excerpt of a real CoinMarketCap API response (2026-11-22, Basic-plan key), trimmed to the fields CryptoPulse reads. Test fixture only; CMC data, not for redistribution."
+}

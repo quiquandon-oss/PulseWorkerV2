@@ -1,0 +1,10 @@
+2026-11-22T18:07:36Z
+pulseworker-v2 deployment: dfc7a14d-93f2-405e-9535-98eff60a819c 2026-11-22T17:14:41.789883Z ['b92f722a-7439-405e-bb44-40bcfb64b7aa']
+pulseworker-v2-staging deployment: 908370f2-1e0a-4178-9640-eb04d753b20f 2026-11-22T18:07:21.468991Z ['b1856ebf-03df-497c-b90f-53f432130bb2']
+prod secret names: ['EVENT_DETECTION_ENABLED', 'EVENT_RUN_TOKEN', 'EVENT_SEC_USER_AGENT', 'GEMINI_API_KEY', 'RESEARCH_DISPATCH_TOKEN', 'STAGE7_ADMIN_TOKEN']
+PROD D1 fingerprint: [{'type': 'index', 'n': 80}, {'type': 'table', 'n': 72}, {'type': 'trigger', 'n': 6}, {'type': 'view', 'n': 1}]
+PROD /api/cmc/status -> 404
+PROD /api/cmc/market -> 404
+PROD /api/cmc/history -> 404
+PROD /api/cmc/assets -> 404
+PROD /api/cmc/context?ts=1 -> 404

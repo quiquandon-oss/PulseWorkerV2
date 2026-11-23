@@ -112,7 +112,7 @@ describe('technical evidence in the GLM package', () => {
   it('decision memory: snapshot id/hash, labels, learning refs, baseline and forecast refs stored with the run; versions bumped', async () => {
     await glmDailySignalRun(mkEnv(ON, aiConsistent()), deps(), { scheduledTs: CUT, now: clock });
     const rr = run();
-    expect([rr.input_version, rr.prompt_version, rr.schema_version, rr.rule_version]).toEqual(['glm-input-4', 'glm-prompt-6', 'glm-signal-3', 'glm-qual-0.5']);
+    expect([rr.input_version, rr.prompt_version, rr.schema_version, rr.rule_version]).toEqual(['glm-input-5', 'glm-prompt-8', 'glm-signal-4', 'glm-qual-0.5']);
     const ctx = JSON.parse(rr.usage_json).decision_context;
     expect(ctx.technical.primary).toMatchObject({ timeframe: '4h', status: 'ok', calc_version: 'tech-1.0.0' });
     expect(ctx.technical.primary.hash).toMatch(/^[0-9a-f]{64}$/);
@@ -168,7 +168,7 @@ describe('technical evidence in the GLM package', () => {
   });
 
   it('an answer that used every output token is recorded as truncated (production 2026-11-22 10:00 failure mode)', async () => {
-    const ai = { run: vi.fn(async () => ({ response: '{"status":"completed","horizons":[{"horizon_hours":24,"dir', usage: { prompt_tokens: 8000, completion_tokens: 2200 } })) };
+    const ai = { run: vi.fn(async () => ({ response: '{"status":"completed","horizons":[{"horizon_hours":24,"dir', usage: { prompt_tokens: 8000, completion_tokens: 3500 } })) };
     const r = await glmDailySignalRun(mkEnv(ON, ai), deps(), { scheduledTs: CUT, now: clock });
     expect(r.status).toBe('invalid_output');
     const ve = JSON.parse(run().validation_errors_json);
@@ -176,8 +176,9 @@ describe('technical evidence in the GLM package', () => {
     expect(ve[3]).toBe('raw_head:{"status":"completed","horizons":[{"horizon_hours":24,"dir');
     expect(ve[4].startsWith('raw_tail:')).toBe(true);
     const sys = ai.run.mock.calls[0][1].messages[0].content;
-    expect(sys).toContain('(at most 6).'); expect(sys).not.toContain('(at most 12)'); expect(sys).toContain('(at most 4).');
-    expect(ai.run.mock.calls[0][1].max_completion_tokens).toBe(2200);
+    expect(sys).not.toContain('(at most 12)'); expect(sys).toContain('(at most 4).'); expect(sys).toContain('Do NOT return a findings list');
+    expect(ai.run.mock.calls[0][1].max_completion_tokens).toBe(3500);
+    expect(ai.run.mock.calls[0][1].messages[0].content).toContain('written in this order: status, horizons, technical_assessment, learning_assessment');
     expect(ai.run.mock.calls[0][1].messages[0].content).toContain('Be concise');
   });
 
@@ -317,5 +318,84 @@ describe('wiring and migration', () => {
     const out = { status: 'no_conclusion', horizons: [], findings: [], forecast_comparison: { timesfm_direction: 'UP', chronos_direction: 'MISSING', agreement: 'unavailable', note: 'x' }, gemini_vs_original: [], uncertainty: 'high', limitations: [] };
     expect(validateGlmOutput(out, pkg).ok).toBe(true);
     expect(qualifySignal({ output: out, pkg }).direction).toBe('NO_SIGNAL');
+  });
+});
+
+describe('over-long explanation lists (production 2026-11-22 17:00)', () => {
+  it('more than 12 findings / 6 limitations: the first ones are kept and the trim reported; the decision part stays strict', async () => {
+    const many = (a) => ({ ...a, findings: Array.from({ length: 15 }, () => a.findings[0]), limitations: Array.from({ length: 8 }, (_, i) => 'limit ' + 'abcdefgh'[i]) });
+    const r = await glmDailySignalRun(mkEnv(ON, aiConsistent(many)), deps(), { scheduledTs: CUT, now: clock });
+    expect(r.status).toBe('completed');
+    const rr = run(), out = JSON.parse(rr.output_json);
+    expect(out.findings).toHaveLength(12);
+    expect(out.limitations).toEqual(['limit a', 'limit b', 'limit c', 'limit d', 'limit e', 'limit f']);
+    expect(rr.reason).toMatch(/trimmed beyond the maxima \(explanation only\): 3 findings, 2 limitations/);
+    // the decision part is never trimmed or repaired: a contradicting technical label is still rejected
+    d1.db.exec('DELETE FROM glm_runs; DELETE FROM glm_signals; DELETE FROM sv2_ai_neurons');
+    const bad = (a) => ({ ...many(a), horizons: 'not an array' });
+    const r2 = await glmDailySignalRun(mkEnv(ON, aiConsistent(bad)), deps(), { scheduledTs: CUT, now: clock });
+    expect(r2.status).toBe('invalid_output');
+  });
+});
+
+describe('glm-signal-4: no findings list (production 2026-11-22 19:00)', () => {
+  it('an answer without findings is valid and qualifies; the prompt no longer asks for findings', async () => {
+    const noFindings = (a) => { const b = { ...a }; delete b.findings; return b; };
+    const ai = aiConsistent(noFindings);
+    const r = await glmDailySignalRun(mkEnv(ON, ai), deps(), { scheduledTs: CUT, now: clock });
+    expect(r.status).toBe('completed');
+    expect(JSON.parse(run().output_json).findings).toBeUndefined();
+    expect(d1.db.prepare('SELECT eligibility FROM glm_signals WHERE horizon_hours = 24').get().eligibility).toBe('CANDIDATE');
+    const sys = ai.run.mock.calls[0][1].messages[0].content;
+    expect(sys).toContain('Do NOT return a findings list');
+    expect(sys).not.toMatch(/findings: \[\{"type"/);
+    const g = await glmTickAdjust(mkEnv(ON), { coin: 'BTC', horizon: 24, predictResult: { status: 'ok', persisted: true, ts: CUT + 2 * H, p_up: 0.58 }, selection: { ok: true, chosen_variant: 'original' }, now: CUT + 2 * H });
+    expect(g.explanation.findings).toEqual([]);
+  });
+});
+
+describe('number grounding with honest rounding (production 2026-11-22 22:00)', () => {
+  it('a DATA value rounded to fewer decimals is grounded; a number not derivable by rounding is still rejected', async () => {
+    const { groundedByRounding } = await import('../glm/signal.js');
+    const data = 'DATA: {"atr_pct_of_price":2.347,"ema12":60186.2,"rsi14":47.5648}';
+    expect(groundedByRounding(['2.35', '60,186', '47.6', '48'], data)).toEqual([]);
+    expect(groundedByRounding(['2.36', '60,187', '3.1', '47.5649'], data)).toEqual(['2.36', '60,187', '3.1', '47.5649']);
+  });
+  it('the technical item is quoted at prompt precision (>= 100 whole, else 2 decimals); the stored snapshot keeps full precision', async () => {
+    const ai = aiConsistent();
+    await glmDailySignalRun(mkEnv(ON, ai), deps(), { scheduledTs: CUT, now: clock });
+    const user = ai.run.mock.calls[0][1].messages[1].content;
+    const data = JSON.parse(user.slice(user.indexOf('{')));
+    const t4 = data.items.find((i) => i.ref === data.header.technical.primary_ref);
+    for (const [k, v] of Object.entries(t4.content.values)) if (typeof v === 'number') {
+      if (Math.abs(v) >= 100) expect(Number.isInteger(v)).toBe(true); else expect(Math.round(v * 100) / 100).toBe(v);
+    }
+    const stored = JSON.parse(run().usage_json).decision_context.technical.primary.values;
+    expect(Object.values(stored).some((v) => typeof v === 'number' && !Number.isInteger(v) && Math.abs(v) >= 100)).toBe(true);
+  });
+  it('end to end: quoting a DATA value rounded to 1 decimal validates; an invented number is rejected', async () => {
+    const mk = (note) => ({ run: vi.fn(async (_m, opts) => {
+      const user = opts.messages[1].content, data = JSON.parse(user.slice(user.indexOf('{')));
+      const atr = data.items.find((i) => i.ref === data.header.technical.primary_ref).content.atr.atr_pct_of_price;
+      return { response: JSON.stringify(consistentAnswer(user, (a) => ({ ...a, technical_assessment: { ...a.technical_assessment, note: note(atr) } }))), usage: { prompt_tokens: 6000, completion_tokens: 500 } };
+    }) });
+    const ok = await glmDailySignalRun(mkEnv(ON, mk((atr) => `ATR is about ${Number(atr).toFixed(1)} percent of price`)), deps(), { scheduledTs: CUT, now: clock });
+    expect(ok.status).toBe('completed');
+    d1.db.exec('DELETE FROM glm_runs; DELETE FROM glm_signals; DELETE FROM sv2_ai_neurons');
+    const bad = await glmDailySignalRun(mkEnv(ON, mk(() => 'ATR is 987.65 percent of price')), deps(), { scheduledTs: CUT, now: clock });
+    expect(bad.status).toBe('invalid_output');
+    expect(JSON.parse(run().validation_errors_json).join(' ')).toMatch(/ungrounded_numbers: 987\.65/);
+  });
+});
+
+describe('indicator periods are DATA (production 2026-11-23 07:00)', () => {
+  it('"EMA 12 below EMA 26" and "MACD 12/26/9" validate; the periods are in the technical item', async () => {
+    const quote = (a) => ({ ...a, technical_assessment: { ...a.technical_assessment, note: 'EMA 12 below EMA 26; MACD 12/26/9 histogram rising; Bollinger 20 x 2; ATR 14' } });
+    const ai = aiConsistent(quote);
+    const r = await glmDailySignalRun(mkEnv(ON, ai), deps(), { scheduledTs: CUT, now: clock });
+    expect(r.status).toBe('completed');
+    const user = ai.run.mock.calls[0][1].messages[1].content, data = JSON.parse(user.slice(user.indexOf('{')));
+    const t4 = data.items.find((i) => i.ref === data.header.technical.primary_ref);
+    expect(t4.content.params).toMatchObject({ ema_fast: 12, ema_slow: 26, macd_signal: 9, bb_period: 20, bb_k: 2, atr_period: 14, momentum_period: 10, vol_period: 20 });
   });
 });

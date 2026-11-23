@@ -2,7 +2,9 @@
 // The model proposes; this code decides. Nothing invalid is repaired into a valid-looking result.
 import { GLM_RULE_VERSION, GLM_ADJUST, GLM_LIMITS, GLM_SCOPE } from './contract.js';
 
-const TOP_KEYS = ['status', 'horizons', 'findings', 'forecast_comparison', 'gemini_vs_original', 'uncertainty', 'limitations'];
+// glm-signal-4: `findings` is no longer requested (production 2026-11-22 19:00: the model enumerated one finding per V1 source
+// until the 3,500-token cap). It stays an accepted optional key (validated strictly, trimmed to 12) for robustness.
+const TOP_KEYS = ['status', 'horizons', 'forecast_comparison', 'gemini_vs_original', 'uncertainty', 'limitations'];
 const STATUS = ['completed', 'no_conclusion', 'insufficient_evidence'];
 const DIR = ['UP', 'DOWN', 'NEUTRAL'];
 const STRENGTH = ['weak', 'moderate', 'strong'];
@@ -13,7 +15,7 @@ const REL = ['consistent', 'contradicts', 'omits', 'unsupported', 'unverifiable'
 const ASSESS = ['included', 'discounted', 'excluded'];
 const UNC = ['low', 'medium', 'high'];
 // glm-signal-3 (glm-input-4): technical and decision-history assessments. Required when the package holds the item.
-const OPT_KEYS = ['technical_assessment', 'learning_assessment'];
+const OPT_KEYS = ['technical_assessment', 'learning_assessment', 'findings'];
 const TA_KEYS = ['refs', 'trend', 'momentum', 'volatility', 'indicator_agreement', 'evidence_relation', 'direction_effect', 'risk_note', 'note'];
 const TREND = ['bullish', 'bearish', 'mixed', 'neutral', 'unavailable'];
 const MOM = ['positive_strengthening', 'positive_weakening', 'negative_strengthening', 'negative_weakening', 'flat', 'unavailable'];
@@ -43,6 +45,20 @@ function refs(x, pkgRefs, path, errs, { min = 0, max = 40 } = {}) {
   for (const r of x) if (typeof r !== 'string' || !pkgRefs.has(r)) errs.push(`${path}: unknown ref ${JSON.stringify(r)?.slice(0, 60)}`);
 }
 
+// Numbers of `bad` (strings as reported by the grounding checker) that are NOT a rounding of some number in `pkgText`.
+export function groundedByRounding(bad, pkgText) {
+  if (!bad.length) return bad;
+  const src = [...String(pkgText).matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => m[0]);
+  const dec = (s) => (s.includes('.') ? s.split('.')[1].length : 0);
+  return bad.filter((b) => {
+    const t = String(b).replace(/,/g, '').replace(/\u2212/g, '-');
+    const v = Number(t);
+    if (!Number.isFinite(v)) return true;
+    const d = dec(t);
+    return !src.some((s) => dec(s) > d && Number(Number(s).toFixed(d)) === v);
+  });
+}
+
 // Returns { ok, value, errors }. `ungroundedNumbers(texts, pkgText)` is the worker's existing checker (injected so the
 // grounding rule exists once). Strings longer than allowed, unknown keys/enums/refs, malformed JSON: all rejected.
 export function validateGlmOutput(raw, pkg, { ungroundedNumbers } = {}) {
@@ -55,6 +71,12 @@ export function validateGlmOutput(raw, pkg, { ungroundedNumbers } = {}) {
   // glm-out-0.2: a finding whose `type` is outside the allowed list is dropped and reported, never relabelled; the rest
   // of the answer is still validated strictly. Findings are explanation only (qualification never reads them).
   const dropped = [];
+  // glm-out-0.3 (production 2026-11-22 17:00: a complete answer listed more than 12 findings): findings and limitations
+  // are explanation only, so extra entries beyond the maxima are trimmed (first ones kept) and reported, never invented;
+  // every other part of the answer is still validated strictly.
+  const trimmed = {};
+  if (Array.isArray(v.findings) && v.findings.length > 12) { trimmed.findings = v.findings.length - 12; v = { ...v, findings: v.findings.slice(0, 12) }; }
+  if (Array.isArray(v.limitations) && v.limitations.length > 6) { trimmed.limitations = v.limitations.length - 6; v = { ...v, limitations: v.limitations.slice(0, 6) }; }
   if (Array.isArray(v.findings) && v.findings.length <= 12) {
     const kept = [];
     v.findings.forEach((f, i) => {
@@ -85,7 +107,8 @@ export function validateGlmOutput(raw, pkg, { ungroundedNumbers } = {}) {
       str(h.rationale, 400, `${p}.rationale`, errs);
     });
   }
-  if (!Array.isArray(v.findings) || v.findings.length > 12) errs.push('$.findings: array of at most 12');
+  if (v.findings === undefined) { /* glm-signal-4: optional */ }
+  else if (!Array.isArray(v.findings) || v.findings.length > 12) errs.push('$.findings: array of at most 12');
   else v.findings.forEach((f, i) => {
     const p = `$.findings[${i}]`;
     if (!isObj(f)) { errs.push(`${p}: not an object`); return; }
@@ -127,10 +150,12 @@ export function validateGlmOutput(raw, pkg, { ungroundedNumbers } = {}) {
       v.forecast_comparison?.note, ...(v.limitations || []), ...(v.gemini_vs_original || []).map((g) => g.reason),
       v.technical_assessment?.note, v.technical_assessment?.risk_note, v.learning_assessment?.note,
     ].filter((t) => typeof t === 'string');
-    const bad = ungroundedNumbers(texts, pkg.prompt.user);
+    // glm-out-0.4: a figure that is a DATA value rounded to fewer decimals (2.347 -> 2.35, 60186.2 -> 60,186) is a faithful
+    // rounding, not an invented number; anything that cannot be obtained by rounding a DATA value is still rejected.
+    const bad = groundedByRounding(ungroundedNumbers(texts, pkg.prompt.user) || [], pkg.prompt.user);
     if (bad && bad.length) errs.push('ungrounded_numbers: ' + bad.slice(0, 5).join(','));
   }
-  return errs.length ? { ok: false, value: null, errors: errs.slice(0, 20), dropped } : { ok: true, value: v, errors: [], dropped };
+  return errs.length ? { ok: false, value: null, errors: errs.slice(0, 20), dropped, trimmed } : { ok: true, value: v, errors: [], dropped, trimmed };
 }
 
 // The deterministic 4 h snapshot item (primary) of a package, or null.

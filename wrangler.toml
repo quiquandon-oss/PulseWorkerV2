@@ -86,9 +86,11 @@ GLM_DAILY_NEURONS = "5000"
 GLM_TECHNICAL_INPUT_ENABLED = "1"
 GLM_LEARNING_ENABLED = "1"
 # CoinMarketCap Global Market Intelligence (cmc/, /api/cmc/*; CMC hackathon integration, docs/CMC_INTEGRATION_ARCHITECTURE.md).
-# OFF IN PRODUCTION: "0" here, and no CMC_API_KEY secret exists on this Worker. Display/research only; it never feeds prediction,
-# selection, calibration or GLM. Enabling it in production needs a separate owner decision, migration 0034 and the secret.
-CMC_ENABLED = "0"
+# ENABLED IN PRODUCTION (owner decision 2026-11-23, after the disabled release #202, migration 0034 and the CMC_API_KEY secret).
+# Display/research only; it never feeds prediction, selection, calibration or GLM. Hard ceilings 300 credits/day, 9,000/month
+# (cmc/client.js defaults); Cloudflare rate limits below. Kill switch: "0" here (one line + deploy), or delete the CMC_API_KEY secret
+# (immediate, no deploy). Without migration 0034 or without the rate-limit bindings the routes fail closed.
+CMC_ENABLED = "1"
 
 # Deliberately the SAME database as the original PulseWorker (sentiment-ff75) —
 # gives this Worker read access to the existing history/technical_eval tables

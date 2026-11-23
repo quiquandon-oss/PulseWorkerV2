@@ -101,7 +101,7 @@ describe('production wrangler.toml: GLM is OFF; the collector is ON behind its s
         GLM_DAILY_NEURONS: '5000',              // OD-23: GLM's own Neuron cap (up to 10 analyses a day), shared atomic ledger
         GLM_TECHNICAL_INPUT_ENABLED: '1',       // 2026-11-22 mandate: technical snapshot as a GLM input (same runs, no extra call)
         GLM_LEARNING_ENABLED: '1',              // 2026-11-22 mandate: resolved decision history as GLM context (migration 0033)
-        CMC_ENABLED: '0',                       // CMC hackathon integration (cmc/): OFF in production; no CMC_API_KEY secret here
+        CMC_ENABLED: '1',                       // CMC integration ON (owner decision 2026-11-23); display only; kill switch "0"
       },
       d1_databases: [{ binding: 'DB', database_name: 'sentiment-history', database_id: 'f91ca980-b886-423a-bd6f-f3baea46d181' }],
       triggers: { crons: ['0 * * * *', '0 2,5,7,10,11,14,17,19,22,23 * * *'] },   // OD-23: 07:00 + scheduled GLM hours, one trigger

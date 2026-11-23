@@ -508,8 +508,10 @@ describe('worker.js wiring and governance', () => {
     const imports = SRC.split('\n').filter((l) => /^import .*cmc\//.test(l));
     expect(imports).toEqual(["import { handleCmcRoutes } from './cmc/api.js';"]);
   });
-  it('production config ships the integration OFF; staging ON with explicit ceilings', () => {
-    expect(readFileSync(join(ROOT, 'wrangler.toml'), 'utf8')).toMatch(/^CMC_ENABLED = "0"$/m);
+  it('production and staging enable the integration with the default ceilings and no rate-limiter bypass', () => {
+    const prod = readFileSync(join(ROOT, 'wrangler.toml'), 'utf8');
+    expect(prod).toMatch(/^CMC_ENABLED = "1"$/m);
+    expect(prod).not.toMatch(/^CMC_(DAILY|MONTHLY)_CREDIT_CAP|^CMC_BASE_URL|^CMC_ALLOW_NO_RATE_LIMITER|^CMC_API_KEY/m);   // defaults 300/9000, CMC host only, key = secret
     const st = readFileSync(join(ROOT, 'wrangler.staging.toml'), 'utf8');
     expect(st).toMatch(/^CMC_ENABLED = "1"$/m);
     expect(st).toMatch(/^CMC_DAILY_CREDIT_CAP = "300"$/m);
@@ -712,7 +714,7 @@ describe('public exposure and abuse protection of /api/cmc/*', () => {
     expect((await checkRateLimit(new Request('https://w'), {}, cfg)).status).toBe(503);
     for (const f of ['wrangler.toml', 'wrangler.staging.toml']) expect(readFileSync(join(ROOT, f), 'utf8')).not.toMatch(/CMC_ALLOW_NO_RATE_LIMITER/);
   });
-  it('staging and production declare both rate-limit bindings in separate namespaces; production keeps the integration off', () => {
+  it('staging and production declare both rate-limit bindings in separate namespaces; production enabled', () => {
     const st = readFileSync(join(ROOT, 'wrangler.staging.toml'), 'utf8');
     expect(st).toMatch(/name = "CMC_RATE_LIMITER"/);
     expect(st).toMatch(/name = "CMC_GLOBAL_RATE_LIMITER"/);
@@ -720,7 +722,7 @@ describe('public exposure and abuse protection of /api/cmc/*', () => {
     expect(pr).toMatch(/name = "CMC_RATE_LIMITER"\nnamespace_id = "7311"/);
     expect(pr).toMatch(/name = "CMC_GLOBAL_RATE_LIMITER"\nnamespace_id = "7312"/);
     expect(st).toMatch(/namespace_id = "7301"/);
-    expect(pr).toMatch(/^CMC_ENABLED = "0"$/m);
+    expect(pr).toMatch(/^CMC_ENABLED = "1"$/m);
     expect(readFileSync(join(ROOT, '.github/workflows/deploy-sv2-staging.yml'), 'utf8')).toMatch(/'workers_dev', 'ratelimits'\}/);
   });
 });

@@ -151,20 +151,19 @@ head_sampling_rate = 1
 persist = true
 
 # CMC integration abuse protection (cmc/api.js checkRateLimit): Cloudflare Workers Rate Limiting, per client IP and one global key.
-# Inactive while CMC_ENABLED = "0" (the routes answer from configuration only). Required before enabling: without these bindings an
+# CMC abuse protection (CMC_ENABLED = "1"). Without these bindings an
 # enabled integration answers 503 (fail closed). Namespaces 7311/7312 are production-only (staging uses 7301/7302).
-[[ratelimits]]
+# Declared as [[unsafe.bindings]] type "ratelimit" (not [[ratelimits]]): production deploys with cloudflare/wrangler-action@v3,
+# whose wrangler 3.90.0 ignores a top-level [[ratelimits]] table ("Unexpected fields found in top-level field") and deployed
+# the Worker without these bindings (run 45250352934 -> 503 fail closed). Same names, namespaces and limits.
+[[unsafe.bindings]]
 name = "CMC_RATE_LIMITER"
+type = "ratelimit"
 namespace_id = "7311"
+simple = { limit = 30, period = 60 }
 
-  [ratelimits.simple]
-  limit = 30
-  period = 60
-
-[[ratelimits]]
+[[unsafe.bindings]]
 name = "CMC_GLOBAL_RATE_LIMITER"
+type = "ratelimit"
 namespace_id = "7312"
-
-  [ratelimits.simple]
-  limit = 300
-  period = 60
+simple = { limit = 300, period = 60 }

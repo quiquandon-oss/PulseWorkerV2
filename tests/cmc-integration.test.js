@@ -719,8 +719,12 @@ describe('public exposure and abuse protection of /api/cmc/*', () => {
     expect(st).toMatch(/name = "CMC_RATE_LIMITER"/);
     expect(st).toMatch(/name = "CMC_GLOBAL_RATE_LIMITER"/);
     const pr = readFileSync(join(ROOT, 'wrangler.toml'), 'utf8');
-    expect(pr).toMatch(/name = "CMC_RATE_LIMITER"\nnamespace_id = "7311"/);
-    expect(pr).toMatch(/name = "CMC_GLOBAL_RATE_LIMITER"\nnamespace_id = "7312"/);
+    // Production is deployed by cloudflare/wrangler-action@v3 (wrangler 3.90.0), which silently drops a top-level [[ratelimits]]
+    // table; the bindings must use the [[unsafe.bindings]] type "ratelimit" form there (deploy run 45250352934 shipped without them).
+    expect(pr).toMatch(/\[\[unsafe\.bindings\]\]\nname = "CMC_RATE_LIMITER"\ntype = "ratelimit"\nnamespace_id = "7311"\nsimple = \{ limit = 30, period = 60 \}/);
+    expect(pr).toMatch(/\[\[unsafe\.bindings\]\]\nname = "CMC_GLOBAL_RATE_LIMITER"\ntype = "ratelimit"\nnamespace_id = "7312"\nsimple = \{ limit = 300, period = 60 \}/);
+    expect(pr).not.toMatch(/^\[\[ratelimits\]\]/m);
+    expect(readFileSync(join(ROOT, '.github/workflows/deploy.yml'), 'utf8')).toMatch(/cloudflare\/wrangler-action@v3/);
     expect(st).toMatch(/namespace_id = "7301"/);
     expect(pr).toMatch(/^CMC_ENABLED = "1"$/m);
     expect(readFileSync(join(ROOT, '.github/workflows/deploy-sv2-staging.yml'), 'utf8')).toMatch(/'workers_dev', 'ratelimits'\}/);

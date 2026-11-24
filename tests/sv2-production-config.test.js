@@ -22,6 +22,7 @@ function parseToml(src) {
     if (/^"(?:[^"\\]|\\.)*"$/.test(v)) return JSON.parse(v);
     if (/^-?\d+(\.\d+)?$/.test(v)) return Number(v);
     if (v === 'true' || v === 'false') return v === 'true';
+    if (/^\{.*\}$/.test(v)) return Object.fromEntries(v.slice(1, -1).split(',').map((p) => p.trim()).filter(Boolean).map((p) => { const [k, x] = p.split('=').map((t) => t.trim()); return [k, val(x)]; }));   // flat inline table
     if (/^\[\s*("(?:[^"\\]|\\.)*"\s*(,\s*)?)*\]$/.test(v)) return JSON.parse(v.replace(/,\s*\]$/, ']'));
     throw new Error(`unsupported TOML value: ${v}`);
   };
@@ -106,13 +107,15 @@ describe('production wrangler.toml: GLM is OFF; the collector is ON behind its s
       d1_databases: [{ binding: 'DB', database_name: 'sentiment-history', database_id: 'f91ca980-b886-423a-bd6f-f3baea46d181' }],
       triggers: { crons: ['0 * * * *', '0 2,5,7,10,11,14,17,19,22,23 * * *'] },   // OD-23: 07:00 + scheduled GLM hours, one trigger
       observability: { logs: { enabled: true, head_sampling_rate: 0.1, invocation_logs: false, persist: true }, traces: { enabled: false, head_sampling_rate: 1, persist: true } },
-      // CMC integration abuse protection (inactive while CMC_ENABLED = "0"); production-only namespaces 7311/7312
-      ratelimits: [{ name: 'CMC_RATE_LIMITER', namespace_id: '7311', simple: { limit: 30, period: 60 } },
-        { name: 'CMC_GLOBAL_RATE_LIMITER', namespace_id: '7312', simple: { limit: 300, period: 60 } }],
+      // CMC integration abuse protection; production-only namespaces 7311/7312. [[unsafe.bindings]] form because wrangler 3.90.0
+      // (deploy.yml, wrangler-action@v3) drops a top-level [[ratelimits]] table. No other unsafe binding is allowed.
+      unsafe: { bindings: [{ name: 'CMC_RATE_LIMITER', type: 'ratelimit', namespace_id: '7311', simple: { limit: 30, period: 60 } },
+        { name: 'CMC_GLOBAL_RATE_LIMITER', type: 'ratelimit', namespace_id: '7312', simple: { limit: 300, period: 60 } }] },
     });
   });
   it('the parser itself rejects constructs it does not understand (so nothing can hide behind unsupported syntax)', () => {
-    expect(() => parseToml('a = { b = 1 }')).toThrow(/unsupported TOML value/);
+    expect(() => parseToml('a = { b = { c = 1 } }')).toThrow(/unsupported TOML value/);   // only flat inline tables of scalars
+    expect(parseToml('a = { b = 1, c = "x" }')).toEqual({ a: { b: 1, c: 'x' } });
     expect(() => parseToml('weird line')).toThrow(/unsupported TOML line/);
     expect(parseToml('[t]\nk = "a # not a comment"  # comment\n')).toEqual({ t: { k: 'a # not a comment' } });
   });
@@ -132,7 +135,7 @@ describe('production wrangler.toml: GLM is OFF; the collector is ON behind its s
       .toEqual({ binding: 'DB', database_name: 'sentiment-history', database_id: 'f91ca980-b886-423a-bd6f-f3baea46d181' });
     // the same set of tables as before plus the two CMC rate-limit bindings: no other binding, trigger table, service, route or build step
     expect([...code.matchAll(/^\[{1,2}([\w.]+)\]{1,2}/gm)].map((m) => m[1]).sort())
-      .toEqual(['ai', 'd1_databases', 'observability.logs', 'observability.traces', 'ratelimits', 'ratelimits', 'triggers', 'vars']);   // [ratelimits.simple] sub-tables are indented
+      .toEqual(['ai', 'd1_databases', 'observability.logs', 'observability.traces', 'triggers', 'unsafe.bindings', 'unsafe.bindings', 'vars']);
     expect(code).not.toMatch(/^(routes?|services|kv_namespaces|r2_buckets|queues|durable_objects|build|env)\b/m);
   });
 });

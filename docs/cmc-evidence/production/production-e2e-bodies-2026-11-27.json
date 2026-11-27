@@ -1,0 +1,4468 @@
+{
+ "staging /api/cmc/status": {
+  "status": 200,
+  "ms": 421,
+  "edge": null,
+  "body": {
+   "ok": true,
+   "generated_ts": 1795801139310,
+   "versions": {
+    "api": "cmc-api-1",
+    "client": "cmc-client-1",
+    "norm": "cmc-norm-1",
+    "intel": "cmc-intel-0.1"
+   },
+   "health": "OK",
+   "config": {
+    "enabled": true,
+    "reason": "enabled",
+    "key_configured": true,
+    "base_url": "https://pro-api.coinmarketcap.com",
+    "timeout_ms": 8000,
+    "daily_credit_cap": 300,
+    "monthly_credit_cap": 9000,
+    "max_calls_per_minute": 20,
+    "retries": 1,
+    "cooldown_ms_after_429": 60000
+   },
+   "usage": {
+    "day": "2026-11-27",
+    "month_start": "2026-11-01",
+    "budget": {
+     "today": {
+      "reserved": 19,
+      "actual": 19,
+      "unknown": 0
+     },
+     "month": {
+      "reserved": 19,
+      "actual": 19,
+      "unknown": 0
+     }
+    },
+    "today": {
+     "calls": 16,
+     "credits": 19,
+     "actual_credits": 19,
+     "errors": 0,
+     "rate_limited": 0
+    },
+    "month": {
+     "calls": 16,
+     "credits": 19,
+     "actual_credits": 19,
+     "errors": 0,
+     "rate_limited": 0
+    },
+    "by_endpoint_month": {
+     "altcoin_season": {
+      "calls": 1,
+      "credits": 1,
+      "errors": 0,
+      "rate_limited": 0
+     },
+     "cmc100": {
+      "calls": 1,
+      "credits": 1,
+      "errors": 0,
+      "rate_limited": 0
+     },
+     "fear_greed": {
+      "calls": 1,
+      "credits": 1,
+      "errors": 0,
+      "rate_limited": 0
+     },
+     "global_history": {
+      "calls": 4,
+      "credits": 4,
+      "errors": 0,
+      "rate_limited": 0
+     },
+     "global_latest": {
+      "calls": 1,
+      "credits": 1,
+      "errors": 0,
+      "rate_limited": 0
+     },
+     "listings_top100": {
+      "calls": 1,
+      "credits": 1,
+      "errors": 0,
+      "rate_limited": 0
+     },
+     "quotes_history": {
+      "calls": 7,
+      "credits": 10,
+      "errors": 0,
+      "rate_limited": 0
+     }
+    },
+    "rows": [
+     {
+      "day": "2026-11-27",
+      "endpoint": "altcoin_season",
+      "calls": 1,
+      "credits": 1,
+      "errors": 0,
+      "rate_limited": 0
+     },
+     {
+      "day": "2026-11-27",
+      "endpoint": "cmc100",
+      "calls": 1,
+      "credits": 1,
+      "errors": 0,
+      "rate_limited": 0
+     },
+     {
+      "day": "2026-11-27",
+      "endpoint": "fear_greed",
+      "calls": 1,
+      "credits": 1,
+      "errors": 0,
+      "rate_limited": 0
+     },
+     {
+      "day": "2026-11-27",
+      "endpoint": "global_history",
+      "calls": 4,
+      "credits": 4,
+      "errors": 0,
+      "rate_limited": 0
+     },
+     {
+      "day": "2026-11-27",
+      "endpoint": "global_latest",
+      "calls": 1,
+      "credits": 1,
+      "errors": 0,
+      "rate_limited": 0
+     },
+     {
+      "day": "2026-11-27",
+      "endpoint": "listings_top100",
+      "calls": 1,
+      "credits": 1,
+      "errors": 0,
+      "rate_limited": 0
+     },
+     {
+      "day": "2026-11-27",
+      "endpoint": "quotes_history",
+      "calls": 7,
+      "credits": 10,
+      "errors": 0,
+      "rate_limited": 0
+     }
+    ]
+   },
+   "usage_error": null,
+   "cmc_account": {
+    "ok": true,
+    "plan": {
+     "credit_limit_monthly": 450000,
+     "rate_limit_minute": 600,
+     "credit_limit_monthly_reset_timestamp": "2026-12-01T00:00:00.000Z"
+    },
+    "usage": {
+     "credits_used_today": 19,
+     "credits_used_month": 143,
+     "credits_left_month": 449857
+    },
+    "fetched_ts": 1795801139508,
+    "credits": 0
+   },
+   "isolate": {
+    "client": {
+     "cooldown_until": null,
+     "ledger_failed_until": null,
+     "last_ledger_error": null,
+     "counters": {
+      "upstream_calls": 1,
+      "ok": 1,
+      "failed": 0,
+      "rate_limited": 0,
+      "retries": 0,
+      "budget_blocked": 0,
+      "ledger_failures": 0,
+      "estimate_exceeded": 0
+     }
+    },
+    "cache": {
+     "memo": 0,
+     "d1": 0,
+     "miss": 0,
+     "stale": 0,
+     "unavailable": 0
+    }
+   },
+   "abuse_protection": {
+    "per_ip": {
+     "binding": "CMC_RATE_LIMITER",
+     "limit": 30,
+     "period_s": 60,
+     "configured": true
+    },
+    "global": {
+     "binding": "CMC_GLOBAL_RATE_LIMITER",
+     "limit": 300,
+     "period_s": 60,
+     "configured": true
+    },
+    "note": "Cloudflare rate limits are approximate and per location; the credit ceiling is enforced separately by the atomic D1 reservation. No authentication: the routes are public by design (OD-06)."
+   },
+   "datasets": [
+    {
+     "dataset": "altcoin_season",
+     "fetched_ts": 1795801096148,
+     "n": 1
+    },
+    {
+     "dataset": "cmc100",
+     "fetched_ts": 1795801096213,
+     "n": 1
+    },
+    {
+     "dataset": "fear_greed",
+     "fetched_ts": 1795801096153,
+     "n": 1
+    },
+    {
+     "dataset": "global_history:1M",
+     "fetched_ts": 1795801096171,
+     "n": 1
+    },
+    {
+     "dataset": "global_history:24H",
+     "fetched_ts": 1795801096649,
+     "n": 1
+    },
+    {
+     "dataset": "global_history:3M",
+     "fetched_ts": 1795801097646,
+     "n": 1
+    },
+    {
+     "dataset": "global_history:7D",
+     "fetched_ts": 1795801097026,
+     "n": 1
+    },
+    {
+     "dataset": "global_latest",
+     "fetched_ts": 1795801096224,
+     "n": 1
+    },
+    {
+     "dataset": "listings_top100",
+     "fetched_ts": 1795801096249,
+     "n": 1
+    },
+    {
+     "dataset": "quotes_history:BTC:1M",
+     "fetched_ts": 1795801097303,
+     "n": 1
+    },
+    {
+     "dataset": "quotes_history:BTC:24H",
+     "fetched_ts": 1795801096687,
+     "n": 1
+    },
+    {
+     "dataset": "quotes_history:BTC:3M",
+     "fetched_ts": 1795801097607,
+     "n": 1
+    },
+    {
+     "dataset": "quotes_history:BTC:7D",
+     "fetched_ts": 1795801097010,
+     "n": 1
+    },
+    {
+     "dataset": "quotes_window:BTC:1907",
+     "fetched_ts": 1795801098341,
+     "n": 1
+    },
+    {
+     "dataset": "quotes_window:ETH:1006",
+     "fetched_ts": 1795801098551,
+     "n": 1
+    },
+    {
+     "dataset": "quotes_window:LINK:1704",
+     "fetched_ts": 1795801098789,
+     "n": 1
+    }
+   ],
+   "endpoints": {
+    "global_latest": {
+     "path": "/v1/global-metrics/quotes/latest",
+     "ttl_ms": 900000,
+     "est_credits": 1,
+     "kind": "latest"
+    },
+    "listings_top100": {
+     "path": "/v1/cryptocurrency/listings/latest",
+     "ttl_ms": 900000,
+     "est_credits": 1,
+     "kind": "latest"
+    },
+    "fear_greed": {
+     "path": "/v3/fear-and-greed/latest",
+     "ttl_ms": 3600000,
+     "est_credits": 1,
+     "kind": "latest"
+    },
+    "altcoin_season": {
+     "path": "/v1/altcoin-season-index/latest",
+     "ttl_ms": 3600000,
+     "est_credits": 1,
+     "kind": "latest"
+    },
+    "cmc100": {
+     "path": "/v3/index/cmc100-latest",
+     "ttl_ms": 3600000,
+     "est_credits": 1,
+     "kind": "latest"
+    },
+    "asset_info": {
+     "path": "/v2/cryptocurrency/info",
+     "ttl_ms": 604800000,
+     "est_credits": 1,
+     "kind": "reference"
+    },
+    "global_history": {
+     "path": "/v1/global-metrics/quotes/historical",
+     "ttl_ms": 1800000,
+     "est_credits": 2,
+     "kind": "historical"
+    },
+    "quotes_history": {
+     "path": "/v2/cryptocurrency/quotes/historical",
+     "ttl_ms": 1800000,
+     "est_credits": 2,
+     "kind": "historical"
+    },
+    "key_info": {
+     "path": "/v1/key/info",
+     "ttl_ms": 300000,
+     "est_credits": 0,
+     "kind": "account"
+    }
+   },
+   "attribution": "Data provided by CoinMarketCap.com (https://coinmarketcap.com). Shown inside CryptoPulse only, as derived research indicators; not a standalone data feed and not for redistribution. CryptoPulse is not affiliated with, sponsored by or endorsed by CoinMarketCap."
+  }
+ },
+ "staging /api/cmc/market": {
+  "status": 200,
+  "ms": 270,
+  "edge": null,
+  "body": {
+   "ok": true,
+   "generated_ts": 1795801099297,
+   "versions": {
+    "api": "cmc-api-1",
+    "client": "cmc-client-1",
+    "norm": "cmc-norm-1",
+    "intel": "cmc-intel-0.1"
+   },
+   "overview": {
+    "total_market_cap": 2052177207220.4412,
+    "total_market_cap_change_24h_pct": -0.87010067,
+    "total_volume_24h": 71151127586.2,
+    "total_volume_change_24h_pct": 13.92617433,
+    "btc_dominance": 58.459598782008,
+    "btc_dominance_change_pp": -0.2645,
+    "eth_dominance": 9.917323142144,
+    "altcoin_market_cap": 852482645583.5475,
+    "stablecoin_market_cap": 267538915586.68903,
+    "defi_market_cap": 61709265987.38013,
+    "derivatives_volume_24h": 706027483074.3232,
+    "active_cryptocurrencies": 7825,
+    "active_exchanges": 989,
+    "observed_ts": 1795801019999
+   },
+   "intelligence": {
+    "version": "cmc-intel-0.1",
+    "bands": {
+     "status": "presentation convention, not validated",
+     "flat_pct": 0.5,
+     "dominance_flat_pp": 0.1,
+     "breadth_broad": 0.65,
+     "relative_inline_pp": 1,
+     "spread_consistent_bps": 25,
+     "vol_change_ratio": 1.25
+    },
+    "indicators": {
+     "global_pulse": {
+      "id": "global_pulse",
+      "label": "Global market pulse (24 h)",
+      "value": -0.87,
+      "state": "down",
+      "unit": "%",
+      "formula": "total_market_cap vs total_market_cap 24 h earlier, in percent (CMC field total_market_cap_yesterday_percentage_change)",
+      "inputs": {
+       "total_market_cap": 2052177207220.4412,
+       "total_market_cap_yesterday": 2070189943891.8357
+      },
+      "source": "CMC /v1/global-metrics/quotes/latest",
+      "observed_ts": 1795801019999,
+      "version": "cmc-intel-0.1"
+     },
+     "btc_dominance": {
+      "id": "btc_dominance",
+      "label": "BTC dominance",
+      "value": 58.46,
+      "unit": "%",
+      "change_pp": -0.26,
+      "state": "falling",
+      "leadership": "alt_led",
+      "btc_pct_24h": -1.28,
+      "alt_median_pct_24h": 0.27,
+      "formula": "change_pp = btc_dominance - btc_dominance_yesterday; leadership = btc_led if change_pp > band AND BTC 24 h % > median 24 h % of the other top-100 non-stablecoins; alt_led if the reverse; else mixed",
+      "source": "CMC /v1/global-metrics/quotes/latest + /v1/cryptocurrency/listings/latest",
+      "observed_ts": 1795801019999,
+      "version": "cmc-intel-0.1"
+     },
+     "market_breadth": {
+      "id": "market_breadth",
+      "label": "Market breadth (top 100 ex-stablecoins, 24 h)",
+      "value": 0.563,
+      "unit": "share of advancers",
+      "state": "mixed",
+      "n": 87,
+      "advancers": 49,
+      "decliners": 38,
+      "unchanged": 0,
+      "median_pct_24h": 0.25,
+      "advancers_7d_share": 0.747,
+      "formula": "advancers = count(percent_change_24h > 0) / n over CMC top 100 by market cap excluding assets tagged stablecoin",
+      "source": "CMC /v1/cryptocurrency/listings/latest (limit 100)",
+      "observed_ts": 1795801083249,
+      "version": "cmc-intel-0.1"
+     },
+     "large_vs_broad": {
+      "id": "large_vs_broad",
+      "label": "Large caps vs broader market (24 h)",
+      "value": 0.12,
+      "unit": "pp",
+      "state": "in_line",
+      "large_median_pct_24h": 0.37,
+      "broad_median_pct_24h": 0.25,
+      "n_large": 10,
+      "n_broad": 77,
+      "formula": "median 24 h % of the 10 largest non-stablecoins minus median 24 h % of the next ones in the top 100",
+      "source": "CMC /v1/cryptocurrency/listings/latest",
+      "observed_ts": 1795801083249,
+      "version": "cmc-intel-0.1"
+     },
+     "concentration": {
+      "id": "concentration",
+      "label": "Market concentration (top 10 share)",
+      "value": 0.9154,
+      "unit": "share of total market cap",
+      "top10": [
+       "BTC",
+       "ETH",
+       "USDT",
+       "BNB",
+       "USDC",
+       "XRP",
+       "SOL",
+       "TRX",
+       "HYPE",
+       "ZEC"
+      ],
+      "formula": "sum(market_cap of CMC ranks 1-10) / total_market_cap (stablecoins included, as in the CMC total)",
+      "source": "CMC listings + global metrics",
+      "observed_ts": 1795801019999,
+      "version": "cmc-intel-0.1"
+     },
+     "co_movement": {
+      "id": "co_movement",
+      "label": "Are assets moving together? (24 h)",
+      "value": 0.563,
+      "unit": "share on the majority side",
+      "dispersion_pp": 2.83,
+      "state": "diverging",
+      "formula": "share of top-100 non-stablecoins whose 24 h change has the majority sign; dispersion = cross-sectional standard deviation of 24 h % changes",
+      "source": "CMC /v1/cryptocurrency/listings/latest",
+      "observed_ts": 1795801083249,
+      "version": "cmc-intel-0.1"
+     },
+     "volatility_trend": {
+      "id": "volatility_trend",
+      "label": "Market volatility trend",
+      "value": 1.03,
+      "unit": "7 d / 30 d realised vol ratio",
+      "vol_7d_pct": 2.43,
+      "vol_30d_pct": 2.36,
+      "n_returns": 29,
+      "state": "stable",
+      "formula": "stdev of daily log changes of total market cap: last 7 vs last 30 (percent)",
+      "source": "CMC /v1/global-metrics/quotes/historical (daily)",
+      "observed_ts": 1795737600000,
+      "version": "cmc-intel-0.1"
+     },
+     "market_regime": {
+      "id": "market_regime",
+      "label": "Market regime (rule-based description)",
+      "value": "risk_off",
+      "votes": {
+       "pulse_24h": "down",
+       "change_7d_pct": -2.45,
+       "breadth": "mixed"
+      },
+      "context": {
+       "fear_greed": 9,
+       "fear_greed_class": "Extreme fear",
+       "volatility": "stable"
+      },
+      "confidence": null,
+      "confidence_note": "No confidence figure is produced: the regime is a deterministic description, not a model output.",
+      "formula": "three votes (+1/0/-1): 24 h market-cap direction, 7 d market-cap direction (daily history), 24 h breadth state; sum >= 2 risk_on, <= -2 risk_off, else neutral_mixed; at least 2 votes required. Fear & Greed and volatility are shown as context and do not vote.",
+      "source": "CMC global metrics (latest + historical) and listings",
+      "observed_ts": 1795801019999,
+      "version": "cmc-intel-0.1"
+     }
+    },
+    "sentiment": {
+     "fear_greed": {
+      "observed_ts": 1795800190023,
+      "value": 9,
+      "classification": "Extreme fear"
+     },
+     "altcoin_season": {
+      "observed_ts": 1795800903000,
+      "index": 62,
+      "yearly_high": 64,
+      "yearly_low": 14,
+      "altcoin_market_cap": 852328922997.82
+     },
+     "cmc100": {
+      "observed_ts": 1795800900000,
+      "value": 116.51,
+      "change_24h_pct": -1.02,
+      "n_constituents": 100
+     }
+    }
+   },
+   "top_movers": {
+    "universe": "CMC top 100 by market cap, stablecoins excluded",
+    "n_universe": 87,
+    "gainers": [
+     {
+      "id": 3773,
+      "symbol": "FET",
+      "name": "Artificial Superintelligence Alliance",
+      "rank": 94,
+      "price": 0.12557310663899987,
+      "pct_24h": 8.47,
+      "market_cap": 311425252.33304757
+     },
+     {
+      "id": 32196,
+      "symbol": "HYPE",
+      "name": "Hyperliquid",
+      "rank": 9,
+      "price": 63.825115342582336,
+      "pct_24h": 5.89,
+      "market_cap": 16079706615.868156
+     },
+     {
+      "id": 39125,
+      "symbol": "LIT",
+      "name": "Lighter",
+      "rank": 71,
+      "price": 2.587507673811054,
+      "pct_24h": 5.7,
+      "market_cap": 646876918.4527636
+     },
+     {
+      "id": 5690,
+      "symbol": "RENDER",
+      "name": "Render",
+      "rank": 66,
+      "price": 1.3920988804626082,
+      "pct_24h": 5.55,
+      "market_cap": 775221125.4508823
+     },
+     {
+      "id": 1437,
+      "symbol": "ZEC",
+      "name": "Zcash",
+      "rank": 10,
+      "price": 733.3972211919647,
+      "pct_24h": 4.56,
+      "market_cap": 12457409737.051802
+     }
+    ],
+    "losers": [
+     {
+      "id": 33251,
+      "symbol": "WLFI",
+      "name": "World Liberty Financial",
+      "rank": 49,
+      "price": 0.03762849479749923,
+      "pct_24h": -11.4,
+      "market_cap": 1191420828.597052
+     },
+     {
+      "id": 328,
+      "symbol": "XMR",
+      "name": "Monero",
+      "rank": 13,
+      "price": 404.5145526009445,
+      "pct_24h": -8.54,
+      "market_cap": 7619673417.549773
+     },
+     {
+      "id": 35697,
+      "symbol": "PI",
+      "name": "Pi",
+      "rank": 73,
+      "price": 0.05084426128800378,
+      "pct_24h": -6.82,
+      "market_cap": 579806932.705611
+     },
+     {
+      "id": 38482,
+      "symbol": "FF",
+      "name": "Falcon Finance",
+      "rank": 90,
+      "price": 0.09822743493464811,
+      "pct_24h": -4.27,
+      "market_cap": 348325398.3285578
+     },
+     {
+      "id": 2280,
+      "symbol": "FIL",
+      "name": "Filecoin",
+      "rank": 81,
+      "price": 0.5273303585808381,
+      "pct_24h": -3.52,
+      "market_cap": 450511714.78074473
+     }
+    ],
+    "note": "Computed from the top-100 listing already fetched (no extra credits). The dedicated gainers/losers endpoint is not available on this API plan."
+   },
+   "provenance": [
+    {
+     "dataset": "global_latest",
+     "endpoint": "/v1/global-metrics/quotes/latest",
+     "provider": "CoinMarketCap",
+     "state": "live",
+     "cache": "d1",
+     "fetched_ts": 1795801096224,
+     "observed_ts": 1795801019999,
+     "age_ms": 3073,
+     "ttl_ms": 900000,
+     "credits": 1,
+     "payload_hash": "038cf718bddd05b3ee024c642b40dc171ae75e9dac7e3b6c29377e09d0ac7378",
+     "issues_count": 0,
+     "error": null,
+     "message": null
+    },
+    {
+     "dataset": "listings_top100",
+     "endpoint": "/v1/cryptocurrency/listings/latest",
+     "provider": "CoinMarketCap",
+     "state": "live",
+     "cache": "d1",
+     "fetched_ts": 1795801096249,
+     "observed_ts": 1795801083249,
+     "age_ms": 3048,
+     "ttl_ms": 900000,
+     "credits": 1,
+     "payload_hash": "93efc48644a09a23a0ae7e85ba83999db07ed0c2d6859af25e660e829b56efed",
+     "issues_count": 0,
+     "error": null,
+     "message": null
+    },
+    {
+     "dataset": "fear_greed",
+     "endpoint": "/v3/fear-and-greed/latest",
+     "provider": "CoinMarketCap",
+     "state": "live",
+     "cache": "d1",
+     "fetched_ts": 1795801096153,
+     "observed_ts": 1795800190023,
+     "age_ms": 3144,
+     "ttl_ms": 3600000,
+     "credits": 1,
+     "payload_hash": "03bafab174633765e92ff5b14c9a057b74406109815d847adea0e017c0881c15",
+     "issues_count": 0,
+     "error": null,
+     "message": null
+    },
+    {
+     "dataset": "altcoin_season",
+     "endpoint": "/v1/altcoin-season-index/latest",
+     "provider": "CoinMarketCap",
+     "state": "live",
+     "cache": "d1",
+     "fetched_ts": 1795801096148,
+     "observed_ts": 1795800903000,
+     "age_ms": 3149,
+     "ttl_ms": 3600000,
+     "credits": 1,
+     "payload_hash": "b90017e60f1e672db372e517d8e7c1f2852f095817bc8d97e741b5d085dcfc24",
+     "issues_count": 0,
+     "error": null,
+     "message": null
+    },
+    {
+     "dataset": "cmc100",
+     "endpoint": "/v3/index/cmc100-latest",
+     "provider": "CoinMarketCap",
+     "state": "live",
+     "cache": "d1",
+     "fetched_ts": 1795801096213,
+     "observed_ts": 1795800900000,
+     "age_ms": 3084,
+     "ttl_ms": 3600000,
+     "credits": 1,
+     "payload_hash": "c041521cf47ae68566824bb62d26242fee73711d2b2f9581983c8e566939aba3",
+     "issues_count": 0,
+     "error": null,
+     "message": null
+    },
+    {
+     "dataset": "global_history:1M",
+     "endpoint": "/v1/global-metrics/quotes/historical",
+     "provider": "CoinMarketCap",
+     "state": "historical",
+     "cache": "d1",
+     "fetched_ts": 1795801096171,
+     "observed_ts": 1795737600000,
+     "age_ms": 3126,
+     "ttl_ms": 43200000,
+     "credits": 1,
+     "payload_hash": "fa5f5fc39b1c4934c5bfe4d727b5290363ad6ba43d9875e35aac38e0352cdc03",
+     "issues_count": 0,
+     "error": null,
+     "message": null
+    }
+   ],
+   "attribution": "Data provided by CoinMarketCap.com (https://coinmarketcap.com). Shown inside CryptoPulse only, as derived research indicators; not a standalone data feed and not for redistribution. CryptoPulse is not affiliated with, sponsored by or endorsed by CoinMarketCap."
+  }
+ },
+ "staging /api/cmc/history?range=24H": {
+  "status": 200,
+  "ms": 386,
+  "edge": null,
+  "body": {
+   "ok": true,
+   "generated_ts": 1795801096444,
+   "range": "24H",
+   "interval": "15m",
+   "versions": {
+    "api": "cmc-api-1",
+    "client": "cmc-client-1",
+    "norm": "cmc-norm-1",
+    "intel": "cmc-intel-0.1"
+   },
+   "total_market_cap": [
+    {
+     "ts": 1795715100000,
+     "total_market_cap": 2068406686895.57,
+     "total_volume_24h": 61839223537.51,
+     "btc_dominance": 58.7136
+    },
+    {
+     "ts": 1795716000000,
+     "total_market_cap": 2070927612058.75,
+     "total_volume_24h": 61269061279.93,
+     "btc_dominance": 58.7284
+    },
+    {
+     "ts": 1795716900000,
+     "total_market_cap": 2071118870680.75,
+     "total_volume_24h": 60489760561.47,
+     "btc_dominance": 58.7078
+    },
+    {
+     "ts": 1795717800000,
+     "total_market_cap": 2076635731694,
+     "total_volume_24h": 59618449437.12,
+     "btc_dominance": 58.7408
+    },
+    {
+     "ts": 1795718700000,
+     "total_market_cap": 2075053274397.01,
+     "total_volume_24h": 59133951288.74,
+     "btc_dominance": 58.7151
+    },
+    {
+     "ts": 1795719600000,
+     "total_market_cap": 2072492847074.88,
+     "total_volume_24h": 58985520115.7,
+     "btc_dominance": 58.6465
+    },
+    {
+     "ts": 1795720500000,
+     "total_market_cap": 2073857840430.99,
+     "total_volume_24h": 58308377648.09,
+     "btc_dominance": 58.6556
+    },
+    {
+     "ts": 1795721400000,
+     "total_market_cap": 2076092536922.86,
+     "total_volume_24h": 57644091636.06,
+     "btc_dominance": 58.6655
+    },
+    {
+     "ts": 1795722300000,
+     "total_market_cap": 2077818712604.22,
+     "total_volume_24h": 57026557726.75,
+     "btc_dominance": 58.6796
+    },
+    {
+     "ts": 1795723200000,
+     "total_market_cap": 2078457028479.39,
+     "total_volume_24h": 56471951990.82,
+     "btc_dominance": 58.7089
+    },
+    {
+     "ts": 1795724100000,
+     "total_market_cap": 2079106166801.35,
+     "total_volume_24h": 55678148916.95,
+     "btc_dominance": 58.6991
+    },
+    {
+     "ts": 1795725000000,
+     "total_market_cap": 2078205565151.2,
+     "total_volume_24h": 55427604384.37,
+     "btc_dominance": 58.6929
+    },
+    {
+     "ts": 1795725900000,
+     "total_market_cap": 2080956475692.66,
+     "total_volume_24h": 54954808354.11,
+     "btc_dominance": 58.7108
+    },
+    {
+     "ts": 1795726800000,
+     "total_market_cap": 2079980050948.81,
+     "total_volume_24h": 54440639809.74,
+     "btc_dominance": 58.698
+    },
+    {
+     "ts": 1795727700000,
+     "total_market_cap": 2081366446342.27,
+     "total_volume_24h": 53757270722.85,
+     "btc_dominance": 58.7072
+    },
+    {
+     "ts": 1795728600000,
+     "total_market_cap": 2083385542601.99,
+     "total_volume_24h": 53580001336.08,
+     "btc_dominance": 58.7369
+    },
+    {
+     "ts": 1795729500000,
+     "total_market_cap": 2083993346007.11,
+     "total_volume_24h": 53296152247.86,
+     "btc_dominance": 58.7175
+    },
+    {
+     "ts": 1795730400000,
+     "total_market_cap": 2082091362893.49,
+     "total_volume_24h": 53061164631.43,
+     "btc_dominance": 58.7082
+    },
+    {
+     "ts": 1795731300000,
+     "total_market_cap": 2073930969601.09,
+     "total_volume_24h": 52829584932.8,
+     "btc_dominance": 58.6689
+    },
+    {
+     "ts": 1795732200000,
+     "total_market_cap": 2075507727138.01,
+     "total_volume_24h": 52628410792.48,
+     "btc_dominance": 58.6813
+    },
+    {
+     "ts": 1795733100000,
+     "total_market_cap": 2075206784234.81,
+     "total_volume_24h": 52488082234.06,
+     "btc_dominance": 58.7065
+    },
+    {
+     "ts": 1795734000000,
+     "total_market_cap": 2071745900299.03,
+     "total_volume_24h": 52317591127.25,
+     "btc_dominance": 58.701
+    },
+    {
+     "ts": 1795734900000,
+     "total_market_cap": 2068787786985.28,
+     "total_volume_24h": 52132063079.11,
+     "btc_dominance": 58.7196
+    },
+    {
+     "ts": 1795735800000,
+     "total_market_cap": 2068392376896.42,
+     "total_volume_24h": 52095546480.05,
+     "btc_dominance": 58.7309
+    },
+    {
+     "ts": 1795736700000,
+     "total_market_cap": 2069112689501.34,
+     "total_volume_24h": 51919850515.97,
+     "btc_dominance": 58.7299
+    },
+    {
+     "ts": 1795737600000,
+     "total_market_cap": 2071613260338.43,
+     "total_volume_24h": 51876882465.38,
+     "btc_dominance": 58.7462
+    },
+    {
+     "ts": 1795738500000,
+     "total_market_cap": 2071326572990.4,
+     "total_volume_24h": 51269597191.74,
+     "btc_dominance": 58.7366
+    },
+    {
+     "ts": 1795739400000,
+     "total_market_cap": 2071243611128.52,
+     "total_volume_24h": 49389969214.58,
+     "btc_dominance": 58.7146
+    },
+    {
+     "ts": 1795740300000,
+     "total_market_cap": 2076533093044.91,
+     "total_volume_24h": 49009001796.4,
+     "btc_dominance": 58.7447
+    },
+    {
+     "ts": 1795741200000,
+     "total_market_cap": 2076913053281.35,
+     "total_volume_24h": 48816523736.84,
+     "btc_dominance": 58.7063
+    },
+    {
+     "ts": 1795742100000,
+     "total_market_cap": 2080288216967.09,
+     "total_volume_24h": 48728232280.64,
+     "btc_dominance": 58.7254
+    },
+    {
+     "ts": 1795743000000,
+     "total_market_cap": 2080302415520.5,
+     "total_volume_24h": 48634757573.56,
+     "btc_dominance": 58.7179
+    },
+    {
+     "ts": 1795743900000,
+     "total_market_cap": 2077259846544.39,
+     "total_volume_24h": 48463411680.46,
+     "btc_dominance": 58.6992
+    },
+    {
+     "ts": 1795744800000,
+     "total_market_cap": 2077657964053.75,
+     "total_volume_24h": 48289806794.88,
+     "btc_dominance": 58.7032
+    },
+    {
+     "ts": 1795745700000,
+     "total_market_cap": 2094294794296.65,
+     "total_volume_24h": 48921148318.53,
+     "btc_dominance": 58.7861
+    },
+    {
+     "ts": 1795746600000,
+     "total_market_cap": 2102613594659.78,
+     "total_volume_24h": 49662555354.72,
+     "btc_dominance": 58.7775
+    },
+    {
+     "ts": 1795747500000,
+     "total_market_cap": 2103615064296.71,
+     "total_volume_24h": 50638984969.42,
+     "btc_dominance": 58.7564
+    },
+    {
+     "ts": 1795748400000,
+     "total_market_cap": 2098204304063.78,
+     "total_volume_24h": 50376794445.73,
+     "btc_dominance": 58.7368
+    },
+    {
+     "ts": 1795749300000,
+     "total_market_cap": 2105763341961.03,
+     "total_volume_24h": 51114878217.56,
+     "btc_dominance": 58.7535
+    },
+    {
+     "ts": 1795750200000,
+     "total_market_cap": 2105964679128.46,
+     "total_volume_24h": 51364251387.88,
+     "btc_dominance": 58.7736
+    },
+    {
+     "ts": 1795751100000,
+     "total_market_cap": 2103475440970.24,
+     "total_volume_24h": 51344752634.75,
+     "btc_dominance": 58.7313
+    },
+    {
+     "ts": 1795752000000,
+     "total_market_cap": 2101077153262.81,
+     "total_volume_24h": 51577288979.94,
+     "btc_dominance": 58.7233
+    },
+    {
+     "ts": 1795752900000,
+     "total_market_cap": 2103388721912.18,
+     "total_volume_24h": 51156913424.17,
+     "btc_dominance": 58.7441
+    },
+    {
+     "ts": 1795753800000,
+     "total_market_cap": 2102806133519.34,
+     "total_volume_24h": 51357154239.69,
+     "btc_dominance": 58.728
+    },
+    {
+     "ts": 1795754700000,
+     "total_market_cap": 2105266081659.88,
+     "total_volume_24h": 51369415421.71,
+     "btc_dominance": 58.7096
+    },
+    {
+     "ts": 1795755600000,
+     "total_market_cap": 2101962957503.76,
+     "total_volume_24h": 51319652648.26,
+     "btc_dominance": 58.7019
+    },
+    {
+     "ts": 1795756500000,
+     "total_market_cap": 2109504591185.88,
+     "total_volume_24h": 51570431514.83,
+     "btc_dominance": 58.7278
+    },
+    {
+     "ts": 1795757400000,
+     "total_market_cap": 2111437108046.71,
+     "total_volume_24h": 51728826366.07,
+     "btc_dominance": 58.7429
+    },
+    {
+     "ts": 1795758300000,
+     "total_market_cap": 2111466777827.32,
+     "total_volume_24h": 51752322916.27,
+     "btc_dominance": 58.754
+    },
+    {
+     "ts": 1795759200000,
+     "total_market_cap": 2111362922533.55,
+     "total_volume_24h": 52512860475.49,
+     "btc_dominance": 58.7488
+    },
+    {
+     "ts": 1795760100000,
+     "total_market_cap": 2115971621334.32,
+     "total_volume_24h": 52265784214.66,
+     "btc_dominance": 58.809
+    },
+    {
+     "ts": 1795761000000,
+     "total_market_cap": 2110539816461.31,
+     "total_volume_24h": 51848002610.69,
+     "btc_dominance": 58.7575
+    },
+    {
+     "ts": 1795761900000,
+     "total_market_cap": 2108894102619.38,
+     "total_volume_24h": 52439519173.57,
+     "btc_dominance": 58.7676
+    },
+    {
+     "ts": 1795762800000,
+     "total_market_cap": 2109909363266.55,
+     "total_volume_24h": 52112874041.87,
+     "btc_dominance": 58.7687
+    },
+    {
+     "ts": 1795763700000,
+     "total_market_cap": 2111790814519.96,
+     "total_volume_24h": 51744703901.75,
+     "btc_dominance": 58.7767
+    },
+    {
+     "ts": 1795764600000,
+     "total_market_cap": 2112209110706.52,
+     "total_volume_24h": 51792765941.84,
+     "btc_dominance": 58.8025
+    },
+    {
+     "ts": 1795765500000,
+     "total_market_cap": 2104310623710.31,
+     "total_volume_24h": 52141669840.7,
+     "btc_dominance": 58.7305
+    },
+    {
+     "ts": 1795766400000,
+     "total_market_cap": 2109383680292.34,
+     "total_volume_24h": 51952129231.27,
+     "btc_dominance": 58.749
+    },
+    {
+     "ts": 1795767300000,
+     "total_market_cap": 2113226325899.62,
+     "total_volume_24h": 52875968856.5,
+     "btc_dominance": 58.8055
+    },
+    {
+     "ts": 1795768200000,
+     "total_market_cap": 2114408617140.92,
+     "total_volume_24h": 53667305349.98,
+     "btc_dominance": 58.7937
+    },
+    {
+     "ts": 1795769100000,
+     "total_market_cap": 2111328021182.3,
+     "total_volume_24h": 54104920783.63,
+     "btc_dominance": 58.7991
+    },
+    {
+     "ts": 1795770000000,
+     "total_market_cap": 2109877256938.52,
+     "total_volume_24h": 53656672473.16,
+     "btc_dominance": 58.7744
+    },
+    {
+     "ts": 1795770900000,
+     "total_market_cap": 2109959132655.43,
+     "total_volume_24h": 53498795265.91,
+     "btc_dominance": 58.7652
+    },
+    {
+     "ts": 1795771800000,
+     "total_market_cap": 2111082263466.67,
+     "total_volume_24h": 53631159120.44,
+     "btc_dominance": 58.766
+    },
+    {
+     "ts": 1795772700000,
+     "total_market_cap": 2110006229104.6,
+     "total_volume_24h": 53709252755.75,
+     "btc_dominance": 58.7488
+    },
+    {
+     "ts": 1795773600000,
+     "total_market_cap": 2108412753828.41,
+     "total_volume_24h": 54052964818.8,
+     "btc_dominance": 58.7478
+    },
+    {
+     "ts": 1795774500000,
+     "total_market_cap": 2108378334235.69,
+     "total_volume_24h": 54145292559.07,
+     "btc_dominance": 58.7642
+    },
+    {
+     "ts": 1795775400000,
+     "total_market_cap": 2109084336132,
+     "total_volume_24h": 54130610979.36,
+     "btc_dominance": 58.7714
+    },
+    {
+     "ts": 1795776300000,
+     "total_market_cap": 2108598273875.51,
+     "total_volume_24h": 54199507040.3,
+     "btc_dominance": 58.7346
+    },
+    {
+     "ts": 1795777200000,
+     "total_market_cap": 2109241367416.53,
+     "total_volume_24h": 54114009846.79,
+     "btc_dominance": 58.7432
+    },
+    {
+     "ts": 1795778100000,
+     "total_market_cap": 2107674188822.47,
+     "total_volume_24h": 54195026365.27,
+     "btc_dominance": 58.7523
+    },
+    {
+     "ts": 1795779000000,
+     "total_market_cap": 2108999481192.3,
+     "total_volume_24h": 54269482056.71,
+     "btc_dominance": 58.7765
+    },
+    {
+     "ts": 1795779900000,
+     "total_market_cap": 2110210380207.54,
+     "total_volume_24h": 54398904246.32,
+     "btc_dominance": 58.7914
+    },
+    {
+     "ts": 1795780800000,
+     "total_market_cap": 2107018804647.59,
+     "total_volume_24h": 54846155129.62,
+     "btc_dominance": 58.7892
+    },
+    {
+     "ts": 1795781700000,
+     "total_market_cap": 2107274186247.29,
+     "total_volume_24h": 54678254324.73,
+     "btc_dominance": 58.7895
+    },
+    {
+     "ts": 1795782600000,
+     "total_market_cap": 2105457716393.49,
+     "total_volume_24h": 54761180126.7,
+     "btc_dominance": 58.7773
+    },
+    {
+     "ts": 1795783500000,
+     "total_market_cap": 2105022089201.22,
+     "total_volume_24h": 54347444684.96,
+     "btc_dominance": 58.7721
+    },
+    {
+     "ts": 1795784400000,
+     "total_market_cap": 2106100856070.47,
+     "total_volume_24h": 54186779614.33,
+     "btc_dominance": 58.7827
+    },
+    {
+     "ts": 1795785300000,
+     "total_market_cap": 2103580163337.23,
+     "total_volume_24h": 54216901398.94,
+     "btc_dominance": 58.756
+    },
+    {
+     "ts": 1795786200000,
+     "total_market_cap": 2101969102359.68,
+     "total_volume_24h": 54517779596.75,
+     "btc_dominance": 58.7398
+    },
+    {
+     "ts": 1795787100000,
+     "total_market_cap": 2102239389159.55,
+     "total_volume_24h": 54902264183.69,
+     "btc_dominance": 58.7191
+    },
+    {
+     "ts": 1795788000000,
+     "total_market_cap": 2104092748970.45,
+     "total_volume_24h": 55257673008.65,
+     "btc_dominance": 58.7268
+    },
+    {
+     "ts": 1795788900000,
+     "total_market_cap": 2103095536864.78,
+     "total_volume_24h": 54780108509.69,
+     "btc_dominance": 58.7524
+    },
+    {
+     "ts": 1795789800000,
+     "total_market_cap": 2100188218473.72,
+     "total_volume_24h": 55495021787.22,
+     "btc_dominance": 58.7617
+    },
+    {
+     "ts": 1795790700000,
+     "total_market_cap": 2063938343165.94,
+     "total_volume_24h": 58880835254.37,
+     "btc_dominance": 58.5448
+    },
+    {
+     "ts": 1795791600000,
+     "total_market_cap": 2039429768043.03,
+     "total_volume_24h": 63161324782.8,
+     "btc_dominance": 58.3861
+    },
+    {
+     "ts": 1795792500000,
+     "total_market_cap": 2049770772935.98,
+     "total_volume_24h": 65984884404.82,
+     "btc_dominance": 58.5326
+    },
+    {
+     "ts": 1795793400000,
+     "total_market_cap": 2053391885038.15,
+     "total_volume_24h": 66337261663.26,
+     "btc_dominance": 58.5391
+    },
+    {
+     "ts": 1795794300000,
+     "total_market_cap": 2063700392263.38,
+     "total_volume_24h": 68008018470.55,
+     "btc_dominance": 58.5695
+    },
+    {
+     "ts": 1795795200000,
+     "total_market_cap": 2063130759781.35,
+     "total_volume_24h": 68604734412.41,
+     "btc_dominance": 58.5825
+    },
+    {
+     "ts": 1795796100000,
+     "total_market_cap": 2061205303208.84,
+     "total_volume_24h": 68853117032.17,
+     "btc_dominance": 58.5522
+    },
+    {
+     "ts": 1795797000000,
+     "total_market_cap": 2060671866571.43,
+     "total_volume_24h": 68747714757.21,
+     "btc_dominance": 58.5595
+    },
+    {
+     "ts": 1795797900000,
+     "total_market_cap": 2066959744753,
+     "total_volume_24h": 70226398772.44,
+     "btc_dominance": 58.5936
+    },
+    {
+     "ts": 1795798800000,
+     "total_market_cap": 2060203168103.6,
+     "total_volume_24h": 70262196862.39,
+     "btc_dominance": 58.5323
+    },
+    {
+     "ts": 1795799700000,
+     "total_market_cap": 2059964906774.41,
+     "total_volume_24h": 70867254829.45,
+     "btc_dominance": 58.5368
+    },
+    {
+     "ts": 1795800600000,
+     "total_market_cap": 2053708030801.24,
+     "total_volume_24h": 70924747946.71,
+     "btc_dominance": 58.455
+    }
+   ],
+   "btc_price": [
+    {
+     "ts": 1795715100000,
+     "price": 60368.883999347585
+    },
+    {
+     "ts": 1795716000000,
+     "price": 60455.10170882232
+    },
+    {
+     "ts": 1795716900000,
+     "price": 60432.31472787006
+    },
+    {
+     "ts": 1795717800000,
+     "price": 60639.848127296806
+    },
+    {
+     "ts": 1795718700000,
+     "price": 60573.10177365271
+    },
+    {
+     "ts": 1795719600000,
+     "price": 60402.570083670085
+    },
+    {
+     "ts": 1795720500000,
+     "price": 60463.54859569739
+    },
+    {
+     "ts": 1795721400000,
+     "price": 60548.938798777155
+    },
+    {
+     "ts": 1795722300000,
+     "price": 60599.09219791336
+    },
+    {
+     "ts": 1795723200000,
+     "price": 60648.447208211306
+    },
+    {
+     "ts": 1795724100000,
+     "price": 60660.61216745309
+    },
+    {
+     "ts": 1795725000000,
+     "price": 60635.78895315182
+    },
+    {
+     "ts": 1795725900000,
+     "price": 60717.49998165619
+    },
+    {
+     "ts": 1795726800000,
+     "price": 60689.91754424225
+    },
+    {
+     "ts": 1795727700000,
+     "price": 60736.17058127591
+    },
+    {
+     "ts": 1795728600000,
+     "price": 60827.65073756956
+    },
+    {
+     "ts": 1795729500000,
+     "price": 60822.91996965752
+    },
+    {
+     "ts": 1795730400000,
+     "price": 60746.63821504263
+    },
+    {
+     "ts": 1795731300000,
+     "price": 60484.88793008925
+    },
+    {
+     "ts": 1795732200000,
+     "price": 60529.10929842432
+    },
+    {
+     "ts": 1795733100000,
+     "price": 60565.755750315446
+    },
+    {
+     "ts": 1795734000000,
+     "price": 60463.80065957639
+    },
+    {
+     "ts": 1795734900000,
+     "price": 60382.21069104206
+    },
+    {
+     "ts": 1795735800000,
+     "price": 60377.605974042584
+    },
+    {
+     "ts": 1795736700000,
+     "price": 60414.50943138264
+    },
+    {
+     "ts": 1795737600000,
+     "price": 60495.948402243324
+    },
+    {
+     "ts": 1795738500000,
+     "price": 60464.673661721776
+    },
+    {
+     "ts": 1795739400000,
+     "price": 60462.22606403395
+    },
+    {
+     "ts": 1795740300000,
+     "price": 60666.430107604
+    },
+    {
+     "ts": 1795741200000,
+     "price": 60616.559339151405
+    },
+    {
+     "ts": 1795742100000,
+     "price": 60728.23153160174
+    },
+    {
+     "ts": 1795743000000,
+     "price": 60715.23485574984
+    },
+    {
+     "ts": 1795743900000,
+     "price": 60616.816889779366
+    },
+    {
+     "ts": 1795744800000,
+     "price": 60645.111017427946
+    },
+    {
+     "ts": 1795745700000,
+     "price": 61188.48975074086
+    },
+    {
+     "ts": 1795746600000,
+     "price": 61451.732566633844
+    },
+    {
+     "ts": 1795747500000,
+     "price": 61433.55110765325
+    },
+    {
+     "ts": 1795748400000,
+     "price": 61246.874818527256
+    },
+    {
+     "ts": 1795749300000,
+     "price": 61485.37257787574
+    },
+    {
+     "ts": 1795750200000,
+     "price": 61517.21691688441
+    },
+    {
+     "ts": 1795751100000,
+     "price": 61390.54203673649
+    },
+    {
+     "ts": 1795752000000,
+     "price": 61334.49308303774
+    },
+    {
+     "ts": 1795752900000,
+     "price": 61418.965802988714
+    },
+    {
+     "ts": 1795753800000,
+     "price": 61391.5525270449
+    },
+    {
+     "ts": 1795754700000,
+     "price": 61439.56500795735
+    },
+    {
+     "ts": 1795755600000,
+     "price": 61335.18501586153
+    },
+    {
+     "ts": 1795756500000,
+     "price": 61561.817401909095
+    },
+    {
+     "ts": 1795757400000,
+     "price": 61665.153540583655
+    },
+    {
+     "ts": 1795758300000,
+     "price": 61665.91012824218
+    },
+    {
+     "ts": 1795759200000,
+     "price": 61691.11141599121
+    },
+    {
+     "ts": 1795760100000,
+     "price": 61841.92756713965
+    },
+    {
+     "ts": 1795761000000,
+     "price": 61642.9901517301
+    },
+    {
+     "ts": 1795761900000,
+     "price": 61608.095571125596
+    },
+    {
+     "ts": 1795762800000,
+     "price": 61624.011186599455
+    },
+    {
+     "ts": 1795763700000,
+     "price": 61699.960087443134
+    },
+    {
+     "ts": 1795764600000,
+     "price": 61740.11784798733
+    },
+    {
+     "ts": 1795765500000,
+     "price": 61439.833470156336
+    },
+    {
+     "ts": 1795766400000,
+     "price": 61594.00094123305
+    },
+    {
+     "ts": 1795767300000,
+     "price": 61789.587413171954
+    },
+    {
+     "ts": 1795768200000,
+     "price": 61763.43726914394
+    },
+    {
+     "ts": 1795769100000,
+     "price": 61707.92604310227
+    },
+    {
+     "ts": 1795770000000,
+     "price": 61646.645341566815
+    },
+    {
+     "ts": 1795770900000,
+     "price": 61616.396551763835
+    },
+    {
+     "ts": 1795771800000,
+     "price": 61656.065192558955
+    },
+    {
+     "ts": 1795772700000,
+     "price": 61624.60311816275
+    },
+    {
+     "ts": 1795773600000,
+     "price": 61568.32013810149
+    },
+    {
+     "ts": 1795774500000,
+     "price": 61589.94918899335
+    },
+    {
+     "ts": 1795775400000,
+     "price": 61635.808593278314
+    },
+    {
+     "ts": 1795776300000,
+     "price": 61557.54719904167
+    },
+    {
+     "ts": 1795777200000,
+     "price": 61588.582262526215
+    },
+    {
+     "ts": 1795778100000,
+     "price": 61560.10198969446
+    },
+    {
+     "ts": 1795779000000,
+     "price": 61613.03868130355
+    },
+    {
+     "ts": 1795779900000,
+     "price": 61629.057695620795
+    },
+    {
+     "ts": 1795780800000,
+     "price": 61576.13393238525
+    },
+    {
+     "ts": 1795781700000,
+     "price": 61552.46575549494
+    },
+    {
+     "ts": 1795782600000,
+     "price": 61502.24094836352
+    },
+    {
+     "ts": 1795783500000,
+     "price": 61475.731961913094
+    },
+    {
+     "ts": 1795784400000,
+     "price": 61558.1310581281
+    },
+    {
+     "ts": 1795785300000,
+     "price": 61423.044596281106
+    },
+    {
+     "ts": 1795786200000,
+     "price": 61358.657947382526
+    },
+    {
+     "ts": 1795787100000,
+     "price": 61356.857891632906
+    },
+    {
+     "ts": 1795788000000,
+     "price": 61405.299464797274
+    },
+    {
+     "ts": 1795788900000,
+     "price": 61418.35124433802
+    },
+    {
+     "ts": 1795789800000,
+     "price": 61353.31146413935
+    },
+    {
+     "ts": 1795790700000,
+     "price": 60152.20081104908
+    },
+    {
+     "ts": 1795791600000,
+     "price": 59122.723200580724
+    },
+    {
+     "ts": 1795792500000,
+     "price": 59619.365063911086
+    },
+    {
+     "ts": 1795793400000,
+     "price": 59762.160732483935
+    },
+    {
+     "ts": 1795794300000,
+     "price": 60102.56878672877
+    },
+    {
+     "ts": 1795795200000,
+     "price": 60068.346687999954
+    },
+    {
+     "ts": 1795796100000,
+     "price": 59971.5245495332
+    },
+    {
+     "ts": 1795797000000,
+     "price": 59984.979318882026
+    },
+    {
+     "ts": 1795797900000,
+     "price": 60233.531472603856
+    },
+    {
+     "ts": 1795798800000,
+     "price": 59905.290455879505
+    },
+    {
+     "ts": 1795799700000,
+     "price": 59932.186285047595
+    },
+    {
+     "ts": 1795800600000,
+     "price": 59612.384850040195
+    }
+   ],
+   "provenance": [
+    {
+     "dataset": "global_history:24H",
+     "endpoint": "/v1/global-metrics/quotes/historical",
+     "provider": "CoinMarketCap",
+     "state": "historical",
+     "cache": "miss",
+     "fetched_ts": 1795801096649,
+     "observed_ts": 1795800600000,
+     "age_ms": -205,
+     "ttl_ms": 900000,
+     "credits": 1,
+     "payload_hash": "5f42dec88d3b6e278ea0669c4383d17f643dc5f6642c66c0919f23e43b144b59",
+     "issues_count": 0,
+     "error": null,
+     "message": null
+    },
+    {
+     "dataset": "quotes_history:BTC:24H",
+     "endpoint": "/v2/cryptocurrency/quotes/historical",
+     "provider": "CoinMarketCap",
+     "state": "historical",
+     "cache": "miss",
+     "fetched_ts": 1795801096687,
+     "observed_ts": 1795800600000,
+     "age_ms": -243,
+     "ttl_ms": 900000,
+     "credits": 1,
+     "payload_hash": "8ad83fcbd46e735809583105882e1038bd89498a21aad84b677900276bfad55c",
+     "issues_count": 0,
+     "error": null,
+     "message": null
+    }
+   ],
+   "attribution": "Data provided by CoinMarketCap.com (https://coinmarketcap.com). Shown inside CryptoPulse only, as derived research indicators; not a standalone data feed and not for redistribution. CryptoPulse is not affiliated with, sponsored by or endorsed by CoinMarketCap."
+  }
+ },
+ "staging /api/cmc/history?range=7D": {
+  "status": 200,
+  "ms": 341,
+  "edge": null,
+  "body": {
+   "ok": true,
+   "generated_ts": 1795801096816,
+   "range": "7D",
+   "interval": "2h",
+   "versions": {
+    "api": "cmc-api-1",
+    "client": "cmc-client-1",
+    "norm": "cmc-norm-1",
+    "intel": "cmc-intel-0.1"
+   },
+   "total_market_cap": [
+    {
+     "ts": 1795197600000,
+     "total_market_cap": 2025139471644.15,
+     "total_volume_24h": 108685659710.01,
+     "btc_dominance": 58.6797
+    },
+    {
+     "ts": 1795204800000,
+     "total_market_cap": 2008444222693.43,
+     "total_volume_24h": 117790818383.5,
+     "btc_dominance": 58.5849
+    },
+    {
+     "ts": 1795212000000,
+     "total_market_cap": 2021161847438.2,
+     "total_volume_24h": 122013379637.13,
+     "btc_dominance": 58.649
+    },
+    {
+     "ts": 1795219200000,
+     "total_market_cap": 2019198524743.26,
+     "total_volume_24h": 123357009437.65,
+     "btc_dominance": 58.5625
+    },
+    {
+     "ts": 1795226400000,
+     "total_market_cap": 2020454721829.28,
+     "total_volume_24h": 122350406056.56,
+     "btc_dominance": 58.6317
+    },
+    {
+     "ts": 1795233600000,
+     "total_market_cap": 1954602903280.99,
+     "total_volume_24h": 125872910981.75,
+     "btc_dominance": 58.2706
+    },
+    {
+     "ts": 1795240800000,
+     "total_market_cap": 1931647175584.46,
+     "total_volume_24h": 138448273842.51,
+     "btc_dominance": 58.0104
+    },
+    {
+     "ts": 1795248000000,
+     "total_market_cap": 1992353876305.65,
+     "total_volume_24h": 150176312467.4,
+     "btc_dominance": 58.433
+    },
+    {
+     "ts": 1795255200000,
+     "total_market_cap": 1996629590790.99,
+     "total_volume_24h": 151802904901.71,
+     "btc_dominance": 58.3596
+    },
+    {
+     "ts": 1795262400000,
+     "total_market_cap": 2004790589220.67,
+     "total_volume_24h": 152816968599.14,
+     "btc_dominance": 58.3053
+    },
+    {
+     "ts": 1795269600000,
+     "total_market_cap": 2068558627953.92,
+     "total_volume_24h": 156027737807.76,
+     "btc_dominance": 58.8018
+    },
+    {
+     "ts": 1795276800000,
+     "total_market_cap": 2051321374844.43,
+     "total_volume_24h": 144383790940.11,
+     "btc_dominance": 58.6449
+    },
+    {
+     "ts": 1795284000000,
+     "total_market_cap": 2055764083620.17,
+     "total_volume_24h": 132350944968.7,
+     "btc_dominance": 58.6794
+    },
+    {
+     "ts": 1795291200000,
+     "total_market_cap": 2061624150039.38,
+     "total_volume_24h": 121924433150.38,
+     "btc_dominance": 58.753
+    },
+    {
+     "ts": 1795298400000,
+     "total_market_cap": 2064079412351.01,
+     "total_volume_24h": 113614551197.95,
+     "btc_dominance": 58.8057
+    },
+    {
+     "ts": 1795305600000,
+     "total_market_cap": 2058552453052.72,
+     "total_volume_24h": 111551593276.62,
+     "btc_dominance": 58.7187
+    },
+    {
+     "ts": 1795312800000,
+     "total_market_cap": 2056412519714.3,
+     "total_volume_24h": 108206586799.84,
+     "btc_dominance": 58.6685
+    },
+    {
+     "ts": 1795320000000,
+     "total_market_cap": 2033916512536.06,
+     "total_volume_24h": 98308891440.58,
+     "btc_dominance": 58.59
+    },
+    {
+     "ts": 1795327200000,
+     "total_market_cap": 2023063408060.98,
+     "total_volume_24h": 84628590647.52,
+     "btc_dominance": 58.4549
+    },
+    {
+     "ts": 1795334400000,
+     "total_market_cap": 2030743774572.06,
+     "total_volume_24h": 72018031176.09,
+     "btc_dominance": 58.4892
+    },
+    {
+     "ts": 1795341600000,
+     "total_market_cap": 2087483715867.11,
+     "total_volume_24h": 71869149379.32,
+     "btc_dominance": 58.9075
+    },
+    {
+     "ts": 1795348800000,
+     "total_market_cap": 2082447560781.22,
+     "total_volume_24h": 70248431528.1,
+     "btc_dominance": 58.9083
+    },
+    {
+     "ts": 1795356000000,
+     "total_market_cap": 2073698266694.43,
+     "total_volume_24h": 64873528179.6,
+     "btc_dominance": 58.8243
+    },
+    {
+     "ts": 1795363200000,
+     "total_market_cap": 2079750164847.06,
+     "total_volume_24h": 59636852986.29,
+     "btc_dominance": 58.8155
+    },
+    {
+     "ts": 1795370400000,
+     "total_market_cap": 2078676984269.08,
+     "total_volume_24h": 58701766747.27,
+     "btc_dominance": 58.7842
+    },
+    {
+     "ts": 1795377600000,
+     "total_market_cap": 2075892946163.57,
+     "total_volume_24h": 57392908120.82,
+     "btc_dominance": 58.7656
+    },
+    {
+     "ts": 1795384800000,
+     "total_market_cap": 2081104432193.38,
+     "total_volume_24h": 55494829174.68,
+     "btc_dominance": 58.8153
+    },
+    {
+     "ts": 1795392000000,
+     "total_market_cap": 2087617105148.86,
+     "total_volume_24h": 56188818589.45,
+     "btc_dominance": 58.8948
+    },
+    {
+     "ts": 1795399200000,
+     "total_market_cap": 2076591581862.18,
+     "total_volume_24h": 57707266570.85,
+     "btc_dominance": 58.8817
+    },
+    {
+     "ts": 1795406400000,
+     "total_market_cap": 2091436876666.59,
+     "total_volume_24h": 59465256307.26,
+     "btc_dominance": 58.872
+    },
+    {
+     "ts": 1795413600000,
+     "total_market_cap": 2101986162169.68,
+     "total_volume_24h": 59455068371.27,
+     "btc_dominance": 58.9532
+    },
+    {
+     "ts": 1795420800000,
+     "total_market_cap": 2095128738964.74,
+     "total_volume_24h": 60306208095.21,
+     "btc_dominance": 58.9231
+    },
+    {
+     "ts": 1795428000000,
+     "total_market_cap": 2095456924717.95,
+     "total_volume_24h": 57190189775.21,
+     "btc_dominance": 58.8966
+    },
+    {
+     "ts": 1795435200000,
+     "total_market_cap": 2096939683484.12,
+     "total_volume_24h": 56045312702.08,
+     "btc_dominance": 58.8568
+    },
+    {
+     "ts": 1795442400000,
+     "total_market_cap": 2157442576029.68,
+     "total_volume_24h": 56644333418.97,
+     "btc_dominance": 59.2156
+    },
+    {
+     "ts": 1795449600000,
+     "total_market_cap": 2145599772931.67,
+     "total_volume_24h": 87407009064.23,
+     "btc_dominance": 58.8918
+    },
+    {
+     "ts": 1795456800000,
+     "total_market_cap": 2111382805951.61,
+     "total_volume_24h": 93453851236.56,
+     "btc_dominance": 58.707
+    },
+    {
+     "ts": 1795464000000,
+     "total_market_cap": 2097055338977.35,
+     "total_volume_24h": 96389908672.46,
+     "btc_dominance": 58.6943
+    },
+    {
+     "ts": 1795471200000,
+     "total_market_cap": 2095790014148.66,
+     "total_volume_24h": 98014753503.86,
+     "btc_dominance": 58.8065
+    },
+    {
+     "ts": 1795478400000,
+     "total_market_cap": 2092365020090.91,
+     "total_volume_24h": 98716771505.77,
+     "btc_dominance": 58.8459
+    },
+    {
+     "ts": 1795485600000,
+     "total_market_cap": 2088771538164.66,
+     "total_volume_24h": 99361678747,
+     "btc_dominance": 58.7496
+    },
+    {
+     "ts": 1795492800000,
+     "total_market_cap": 2069924327056.83,
+     "total_volume_24h": 101308472115.27,
+     "btc_dominance": 58.5661
+    },
+    {
+     "ts": 1795500000000,
+     "total_market_cap": 2080307259510.7,
+     "total_volume_24h": 101188336445.26,
+     "btc_dominance": 58.5445
+    },
+    {
+     "ts": 1795507200000,
+     "total_market_cap": 2073030516787.9,
+     "total_volume_24h": 100653779083.92,
+     "btc_dominance": 58.5774
+    },
+    {
+     "ts": 1795514400000,
+     "total_market_cap": 2057899201030,
+     "total_volume_24h": 101189911824.28,
+     "btc_dominance": 58.5498
+    },
+    {
+     "ts": 1795521600000,
+     "total_market_cap": 2070504921723.32,
+     "total_volume_24h": 103429557534.53,
+     "btc_dominance": 58.6507
+    },
+    {
+     "ts": 1795528800000,
+     "total_market_cap": 2056294637614.8,
+     "total_volume_24h": 103425717494.26,
+     "btc_dominance": 58.6364
+    },
+    {
+     "ts": 1795536000000,
+     "total_market_cap": 2047261642494.36,
+     "total_volume_24h": 81203888265.15,
+     "btc_dominance": 58.6483
+    },
+    {
+     "ts": 1795543200000,
+     "total_market_cap": 2058146074634.13,
+     "total_volume_24h": 78355805439.15,
+     "btc_dominance": 58.6976
+    },
+    {
+     "ts": 1795550400000,
+     "total_market_cap": 2045226032924.11,
+     "total_volume_24h": 76032222733.91,
+     "btc_dominance": 58.626
+    },
+    {
+     "ts": 1795557600000,
+     "total_market_cap": 2051486981888.21,
+     "total_volume_24h": 74545581321.56,
+     "btc_dominance": 58.661
+    },
+    {
+     "ts": 1795564800000,
+     "total_market_cap": 2050514386555.06,
+     "total_volume_24h": 73649771910.73,
+     "btc_dominance": 58.6146
+    },
+    {
+     "ts": 1795572000000,
+     "total_market_cap": 2034505184974.56,
+     "total_volume_24h": 73055216845.08,
+     "btc_dominance": 58.5712
+    },
+    {
+     "ts": 1795579200000,
+     "total_market_cap": 2038100236757.48,
+     "total_volume_24h": 70051603814.55,
+     "btc_dominance": 58.5679
+    },
+    {
+     "ts": 1795586400000,
+     "total_market_cap": 2031758919852.68,
+     "total_volume_24h": 69694288979.23,
+     "btc_dominance": 58.4952
+    },
+    {
+     "ts": 1795593600000,
+     "total_market_cap": 2019537672302.82,
+     "total_volume_24h": 71074806564.5,
+     "btc_dominance": 58.4502
+    },
+    {
+     "ts": 1795600800000,
+     "total_market_cap": 2024895756798.34,
+     "total_volume_24h": 71442278236.51,
+     "btc_dominance": 58.5898
+    },
+    {
+     "ts": 1795608000000,
+     "total_market_cap": 2015849436686.37,
+     "total_volume_24h": 70670560361.22,
+     "btc_dominance": 58.4754
+    },
+    {
+     "ts": 1795615200000,
+     "total_market_cap": 1998543240799.35,
+     "total_volume_24h": 70039340279.02,
+     "btc_dominance": 58.3989
+    },
+    {
+     "ts": 1795622400000,
+     "total_market_cap": 2009140000563.78,
+     "total_volume_24h": 73619388321.73,
+     "btc_dominance": 58.373
+    },
+    {
+     "ts": 1795629600000,
+     "total_market_cap": 2046385074524.09,
+     "total_volume_24h": 77950989556.26,
+     "btc_dominance": 58.5138
+    },
+    {
+     "ts": 1795636800000,
+     "total_market_cap": 2057404942473.3,
+     "total_volume_24h": 82282748986.12,
+     "btc_dominance": 58.5164
+    },
+    {
+     "ts": 1795644000000,
+     "total_market_cap": 2065906167049.55,
+     "total_volume_24h": 84271067053.55,
+     "btc_dominance": 58.6129
+    },
+    {
+     "ts": 1795651200000,
+     "total_market_cap": 2070895277649.73,
+     "total_volume_24h": 85268529794.33,
+     "btc_dominance": 58.665
+    },
+    {
+     "ts": 1795658400000,
+     "total_market_cap": 2082789869656.27,
+     "total_volume_24h": 87363226437.26,
+     "btc_dominance": 58.7035
+    },
+    {
+     "ts": 1795665600000,
+     "total_market_cap": 2081261662888.86,
+     "total_volume_24h": 86197480220.73,
+     "btc_dominance": 58.672
+    },
+    {
+     "ts": 1795672800000,
+     "total_market_cap": 2081657338631.79,
+     "total_volume_24h": 85675100288.52,
+     "btc_dominance": 58.6959
+    },
+    {
+     "ts": 1795680000000,
+     "total_market_cap": 2073505632442.03,
+     "total_volume_24h": 85284300699.2,
+     "btc_dominance": 58.6484
+    },
+    {
+     "ts": 1795687200000,
+     "total_market_cap": 2084086197706,
+     "total_volume_24h": 83434376253.19,
+     "btc_dominance": 58.7416
+    },
+    {
+     "ts": 1795694400000,
+     "total_market_cap": 2078106557379.35,
+     "total_volume_24h": 81815198900.37,
+     "btc_dominance": 58.707
+    },
+    {
+     "ts": 1795701600000,
+     "total_market_cap": 2081461344986.04,
+     "total_volume_24h": 77537818486.51,
+     "btc_dominance": 58.7604
+    },
+    {
+     "ts": 1795708800000,
+     "total_market_cap": 2072020174870.06,
+     "total_volume_24h": 68060497735.88,
+     "btc_dominance": 58.7823
+    },
+    {
+     "ts": 1795716000000,
+     "total_market_cap": 2070927612058.75,
+     "total_volume_24h": 61269061279.93,
+     "btc_dominance": 58.7284
+    },
+    {
+     "ts": 1795723200000,
+     "total_market_cap": 2078457028479.39,
+     "total_volume_24h": 56471951990.82,
+     "btc_dominance": 58.7089
+    },
+    {
+     "ts": 1795730400000,
+     "total_market_cap": 2082091362893.49,
+     "total_volume_24h": 53061164631.43,
+     "btc_dominance": 58.7082
+    },
+    {
+     "ts": 1795737600000,
+     "total_market_cap": 2071613260338.43,
+     "total_volume_24h": 51876882465.38,
+     "btc_dominance": 58.7462
+    },
+    {
+     "ts": 1795744800000,
+     "total_market_cap": 2077657964053.75,
+     "total_volume_24h": 48289806794.88,
+     "btc_dominance": 58.7032
+    },
+    {
+     "ts": 1795752000000,
+     "total_market_cap": 2101077153262.81,
+     "total_volume_24h": 51577288979.94,
+     "btc_dominance": 58.7233
+    },
+    {
+     "ts": 1795759200000,
+     "total_market_cap": 2111362922533.55,
+     "total_volume_24h": 52512860475.49,
+     "btc_dominance": 58.7488
+    },
+    {
+     "ts": 1795766400000,
+     "total_market_cap": 2109383680292.34,
+     "total_volume_24h": 51952129231.27,
+     "btc_dominance": 58.749
+    },
+    {
+     "ts": 1795773600000,
+     "total_market_cap": 2108412753828.41,
+     "total_volume_24h": 54052964818.8,
+     "btc_dominance": 58.7478
+    },
+    {
+     "ts": 1795780800000,
+     "total_market_cap": 2107018804647.59,
+     "total_volume_24h": 54846155129.62,
+     "btc_dominance": 58.7892
+    },
+    {
+     "ts": 1795788000000,
+     "total_market_cap": 2104092748970.45,
+     "total_volume_24h": 55257673008.65,
+     "btc_dominance": 58.7268
+    },
+    {
+     "ts": 1795795200000,
+     "total_market_cap": 2063130759781.35,
+     "total_volume_24h": 68604734412.41,
+     "btc_dominance": 58.5825
+    }
+   ],
+   "btc_price": [
+    {
+     "ts": 1795197600000,
+     "price": 59094.38329529708
+    },
+    {
+     "ts": 1795204800000,
+     "price": 58484.616382338645
+    },
+    {
+     "ts": 1795212000000,
+     "price": 58945.4240325577
+    },
+    {
+     "ts": 1795219200000,
+     "price": 58802.60300308212
+    },
+    {
+     "ts": 1795226400000,
+     "price": 58907.613280605525
+    },
+    {
+     "ts": 1795233600000,
+     "price": 56628.63658457089
+    },
+    {
+     "ts": 1795240800000,
+     "price": 55708.13095885766
+    },
+    {
+     "ts": 1795248000000,
+     "price": 57878.67237671794
+    },
+    {
+     "ts": 1795255200000,
+     "price": 57919.61665508569
+    },
+    {
+     "ts": 1795262400000,
+     "price": 58111.28030978928
+    },
+    {
+     "ts": 1795269600000,
+     "price": 60481.07705055814
+    },
+    {
+     "ts": 1795276800000,
+     "price": 59828.167052683246
+    },
+    {
+     "ts": 1795284000000,
+     "price": 59964.39619217808
+    },
+    {
+     "ts": 1795291200000,
+     "price": 60228.116891178885
+    },
+    {
+     "ts": 1795298400000,
+     "price": 60341.60332103893
+    },
+    {
+     "ts": 1795305600000,
+     "price": 60093.007510483265
+    },
+    {
+     "ts": 1795312800000,
+     "price": 59981.903652105226
+    },
+    {
+     "ts": 1795320000000,
+     "price": 59220.397787561495
+    },
+    {
+     "ts": 1795327200000,
+     "price": 58798.972451921654
+    },
+    {
+     "ts": 1795334400000,
+     "price": 59054.33521768229
+    },
+    {
+     "ts": 1795341600000,
+     "price": 61036.0919380328
+    },
+    {
+     "ts": 1795348800000,
+     "price": 60970.89288222592
+    },
+    {
+     "ts": 1795356000000,
+     "price": 60646.13235431097
+    },
+    {
+     "ts": 1795363200000,
+     "price": 60807.96241041532
+    },
+    {
+     "ts": 1795370400000,
+     "price": 60741.55797303156
+    },
+    {
+     "ts": 1795377600000,
+     "price": 60645.24541280235
+    },
+    {
+     "ts": 1795384800000,
+     "price": 60844.76079106962
+    },
+    {
+     "ts": 1795392000000,
+     "price": 61162.19475015659
+    },
+    {
+     "ts": 1795399200000,
+     "price": 60766.64536285333
+    },
+    {
+     "ts": 1795406400000,
+     "price": 61191.86352463072
+    },
+    {
+     "ts": 1795413600000,
+     "price": 61591.089583896995
+    },
+    {
+     "ts": 1795420800000,
+     "price": 61378.50137265573
+    },
+    {
+     "ts": 1795428000000,
+     "price": 61360.00198528285
+    },
+    {
+     "ts": 1795435200000,
+     "price": 61352.69792878019
+    },
+    {
+     "ts": 1795442400000,
+     "price": 63813.36808443861
+    },
+    {
+     "ts": 1795449600000,
+     "price": 62841.403219840795
+    },
+    {
+     "ts": 1795456800000,
+     "price": 61613.44104520948
+    },
+    {
+     "ts": 1795464000000,
+     "price": 61192.04672857677
+    },
+    {
+     "ts": 1795471200000,
+     "price": 61265.58237075528
+    },
+    {
+     "ts": 1795478400000,
+     "price": 61211.147242473715
+    },
+    {
+     "ts": 1795485600000,
+     "price": 61006.52041566166
+    },
+    {
+     "ts": 1795492800000,
+     "price": 60268.25473358506
+    },
+    {
+     "ts": 1795500000000,
+     "price": 60549.6078458285
+    },
+    {
+     "ts": 1795507200000,
+     "price": 60375.51225006326
+    },
+    {
+     "ts": 1795514400000,
+     "price": 59914.05922327499
+    },
+    {
+     "ts": 1795521600000,
+     "price": 60358.874210371236
+    },
+    {
+     "ts": 1795528800000,
+     "price": 59936.261468287514
+    },
+    {
+     "ts": 1795536000000,
+     "price": 59654.20151064547
+    },
+    {
+     "ts": 1795543200000,
+     "price": 60042.31472278671
+    },
+    {
+     "ts": 1795550400000,
+     "price": 59597.32493187689
+    },
+    {
+     "ts": 1795557600000,
+     "price": 59820.740514620265
+    },
+    {
+     "ts": 1795564800000,
+     "price": 59745.65135808512
+    },
+    {
+     "ts": 1795572000000,
+     "price": 59205.40723907633
+    },
+    {
+     "ts": 1795579200000,
+     "price": 59342.39195710106
+    },
+    {
+     "ts": 1795586400000,
+     "price": 59066.451461424906
+    },
+    {
+     "ts": 1795593600000,
+     "price": 58677.4302539649
+    },
+    {
+     "ts": 1795600800000,
+     "price": 58997.17052476721
+    },
+    {
+     "ts": 1795608000000,
+     "price": 58553.35972088489
+    },
+    {
+     "ts": 1795615200000,
+     "price": 58010.30021392037
+    },
+    {
+     "ts": 1795622400000,
+     "price": 58278.52529762153
+    },
+    {
+     "ts": 1795629600000,
+     "price": 59536.54867386093
+    },
+    {
+     "ts": 1795636800000,
+     "price": 59812.748432214175
+    },
+    {
+     "ts": 1795644000000,
+     "price": 60168.2422779377
+    },
+    {
+     "ts": 1795651200000,
+     "price": 60378.57076364032
+    },
+    {
+     "ts": 1795658400000,
+     "price": 60786.08037412873
+    },
+    {
+     "ts": 1795665600000,
+     "price": 60689.82238182215
+    },
+    {
+     "ts": 1795672800000,
+     "price": 60738.19864660476
+    },
+    {
+     "ts": 1795680000000,
+     "price": 60449.57826771029
+    },
+    {
+     "ts": 1795687200000,
+     "price": 60858.88350704583
+    },
+    {
+     "ts": 1795694400000,
+     "price": 60639.27628720573
+    },
+    {
+     "ts": 1795701600000,
+     "price": 60795.55295162513
+    },
+    {
+     "ts": 1795708800000,
+     "price": 60539.28101386126
+    },
+    {
+     "ts": 1795716000000,
+     "price": 60455.10170882232
+    },
+    {
+     "ts": 1795723200000,
+     "price": 60648.447208211306
+    },
+    {
+     "ts": 1795730400000,
+     "price": 60746.63821504263
+    },
+    {
+     "ts": 1795737600000,
+     "price": 60495.948402243324
+    },
+    {
+     "ts": 1795744800000,
+     "price": 60645.111017427946
+    },
+    {
+     "ts": 1795752000000,
+     "price": 61334.49308303774
+    },
+    {
+     "ts": 1795759200000,
+     "price": 61691.11141599121
+    },
+    {
+     "ts": 1795766400000,
+     "price": 61594.00094123305
+    },
+    {
+     "ts": 1795773600000,
+     "price": 61568.32013810149
+    },
+    {
+     "ts": 1795780800000,
+     "price": 61576.13393238525
+    },
+    {
+     "ts": 1795788000000,
+     "price": 61405.299464797274
+    },
+    {
+     "ts": 1795795200000,
+     "price": 60068.346687999954
+    }
+   ],
+   "provenance": [
+    {
+     "dataset": "global_history:7D",
+     "endpoint": "/v1/global-metrics/quotes/historical",
+     "provider": "CoinMarketCap",
+     "state": "historical",
+     "cache": "miss",
+     "fetched_ts": 1795801097026,
+     "observed_ts": 1795795200000,
+     "age_ms": -210,
+     "ttl_ms": 7200000,
+     "credits": 1,
+     "payload_hash": "7b66ec32c915fb98b4de4f398369b11b2e4d4a363bd239a6483e3d77bb69bebc",
+     "issues_count": 0,
+     "error": null,
+     "message": null
+    },
+    {
+     "dataset": "quotes_history:BTC:7D",
+     "endpoint": "/v2/cryptocurrency/quotes/historical",
+     "provider": "CoinMarketCap",
+     "state": "historical",
+     "cache": "miss",
+     "fetched_ts": 1795801097010,
+     "observed_ts": 1795795200000,
+     "age_ms": -194,
+     "ttl_ms": 7200000,
+     "credits": 1,
+     "payload_hash": "f592c3a8a3beccdcf7b6cef8a28e040207a8e3d508401ed7243b3bbcf9f421d9",
+     "issues_count": 0,
+     "error": null,
+     "message": null
+    }
+   ],
+   "attribution": "Data provided by CoinMarketCap.com (https://coinmarketcap.com). Shown inside CryptoPulse only, as derived research indicators; not a standalone data feed and not for redistribution. CryptoPulse is not affiliated with, sponsored by or endorsed by CoinMarketCap."
+  }
+ },
+ "staging /api/cmc/history?range=1M": {
+  "status": 200,
+  "ms": 287,
+  "edge": null,
+  "body": {
+   "ok": true,
+   "generated_ts": 1795801097148,
+   "range": "1M",
+   "interval": "daily",
+   "versions": {
+    "api": "cmc-api-1",
+    "client": "cmc-client-1",
+    "norm": "cmc-norm-1",
+    "intel": "cmc-intel-0.1"
+   },
+   "total_market_cap": [
+    {
+     "ts": 1793232000000,
+     "total_market_cap": 2718204851783.97,
+     "total_volume_24h": 66608097871.4,
+     "btc_dominance": 60.1008
+    },
+    {
+     "ts": 1793318400000,
+     "total_market_cap": 2606188218340.45,
+     "total_volume_24h": 113263006811.18,
+     "btc_dominance": 60.0041
+    },
+    {
+     "ts": 1793404800000,
+     "total_market_cap": 2599837052178.77,
+     "total_volume_24h": 113016046472.92,
+     "btc_dominance": 59.7013
+    },
+    {
+     "ts": 1793491200000,
+     "total_market_cap": 2601767181307.9,
+     "total_volume_24h": 39424906304.78,
+     "btc_dominance": 59.8406
+    },
+    {
+     "ts": 1793577600000,
+     "total_market_cap": 2621001053763.35,
+     "total_volume_24h": 39081007169.77,
+     "btc_dominance": 60.019
+    },
+    {
+     "ts": 1793664000000,
+     "total_market_cap": 2574116776163.85,
+     "total_volume_24h": 65802906246.07,
+     "btc_dominance": 59.8911
+    },
+    {
+     "ts": 1793750400000,
+     "total_market_cap": 2595183918553.32,
+     "total_volume_24h": 57668832609.98,
+     "btc_dominance": 59.917
+    },
+    {
+     "ts": 1793836800000,
+     "total_market_cap": 2687292056464.72,
+     "total_volume_24h": 96474168976.73,
+     "btc_dominance": 60.1639
+    },
+    {
+     "ts": 1793923200000,
+     "total_market_cap": 2545868527186.62,
+     "total_volume_24h": 107610063988.36,
+     "btc_dominance": 59.9948
+    },
+    {
+     "ts": 1794009600000,
+     "total_market_cap": 2543715155439.15,
+     "total_volume_24h": 71438847703.01,
+     "btc_dominance": 59.8744
+    },
+    {
+     "ts": 1794096000000,
+     "total_market_cap": 2540556505498.8,
+     "total_volume_24h": 30290699837.39,
+     "btc_dominance": 59.9587
+    },
+    {
+     "ts": 1794182400000,
+     "total_market_cap": 2490172641941.35,
+     "total_volume_24h": 45972548179.89,
+     "btc_dominance": 60.2959
+    },
+    {
+     "ts": 1794268800000,
+     "total_market_cap": 2505096296854.6,
+     "total_volume_24h": 73473724614,
+     "btc_dominance": 60.401
+    },
+    {
+     "ts": 1794355200000,
+     "total_market_cap": 2451288830658.88,
+     "total_volume_24h": 73734023028.58,
+     "btc_dominance": 60.4749
+    },
+    {
+     "ts": 1794441600000,
+     "total_market_cap": 2453438516399.36,
+     "total_volume_24h": 61318983324.29,
+     "btc_dominance": 60.6109
+    },
+    {
+     "ts": 1794528000000,
+     "total_market_cap": 2388807914208.27,
+     "total_volume_24h": 67301172993.3,
+     "btc_dominance": 60.0775
+    },
+    {
+     "ts": 1794614400000,
+     "total_market_cap": 2302329994290.13,
+     "total_volume_24h": 94499053808.8,
+     "btc_dominance": 59.6146
+    },
+    {
+     "ts": 1794700800000,
+     "total_market_cap": 2163959134002.64,
+     "total_volume_24h": 100484024531.33,
+     "btc_dominance": 59.5988
+    },
+    {
+     "ts": 1794787200000,
+     "total_market_cap": 2210795993407.18,
+     "total_volume_24h": 86896782185.29,
+     "btc_dominance": 59.4138
+    },
+    {
+     "ts": 1794873600000,
+     "total_market_cap": 2194694609887.67,
+     "total_volume_24h": 73795325048.19,
+     "btc_dominance": 59.4248
+    },
+    {
+     "ts": 1794960000000,
+     "total_market_cap": 2204619898579.38,
+     "total_volume_24h": 78510388820.56,
+     "btc_dominance": 59.1974
+    },
+    {
+     "ts": 1795046400000,
+     "total_market_cap": 2152268942450.06,
+     "total_volume_24h": 69583206171.61,
+     "btc_dominance": 58.8857
+    },
+    {
+     "ts": 1795132800000,
+     "total_market_cap": 2123700799644.96,
+     "total_volume_24h": 75169675095.69,
+     "btc_dominance": 58.6386
+    },
+    {
+     "ts": 1795219200000,
+     "total_market_cap": 2019198524743.26,
+     "total_volume_24h": 123357009437.65,
+     "btc_dominance": 58.5625
+    },
+    {
+     "ts": 1795305600000,
+     "total_market_cap": 2058552453052.72,
+     "total_volume_24h": 111551593276.62,
+     "btc_dominance": 58.7187
+    },
+    {
+     "ts": 1795392000000,
+     "total_market_cap": 2087617105148.86,
+     "total_volume_24h": 56188818589.45,
+     "btc_dominance": 58.8948
+    },
+    {
+     "ts": 1795478400000,
+     "total_market_cap": 2092365020090.91,
+     "total_volume_24h": 98716771505.77,
+     "btc_dominance": 58.8459
+    },
+    {
+     "ts": 1795564800000,
+     "total_market_cap": 2050514386555.06,
+     "total_volume_24h": 73649771910.73,
+     "btc_dominance": 58.6146
+    },
+    {
+     "ts": 1795651200000,
+     "total_market_cap": 2070895277649.73,
+     "total_volume_24h": 85268529794.33,
+     "btc_dominance": 58.665
+    },
+    {
+     "ts": 1795737600000,
+     "total_market_cap": 2071613260338.43,
+     "total_volume_24h": 51876882465.38,
+     "btc_dominance": 58.7462
+    }
+   ],
+   "btc_price": [
+    {
+     "ts": 1793232000000,
+     "price": 81262.03733526212
+    },
+    {
+     "ts": 1793318400000,
+     "price": 77791.37558622801
+    },
+    {
+     "ts": 1793404800000,
+     "price": 77202.400791406
+    },
+    {
+     "ts": 1793491200000,
+     "price": 77440.93098277833
+    },
+    {
+     "ts": 1793577600000,
+     "price": 78235.56168800117
+    },
+    {
+     "ts": 1793664000000,
+     "price": 76683.88713172695
+    },
+    {
+     "ts": 1793750400000,
+     "price": 77338.22737666267
+    },
+    {
+     "ts": 1793836800000,
+     "price": 80428.30615693111
+    },
+    {
+     "ts": 1793923200000,
+     "price": 75982.80970380618
+    },
+    {
+     "ts": 1794009600000,
+     "price": 75741.01708408314
+    },
+    {
+     "ts": 1794096000000,
+     "price": 75753.70926425606
+    },
+    {
+     "ts": 1794182400000,
+     "price": 74719.81786117723
+    },
+    {
+     "ts": 1794268800000,
+     "price": 75253.85574931325
+    },
+    {
+     "ts": 1794355200000,
+     "price": 73708.87417179791
+    },
+    {
+     "ts": 1794441600000,
+     "price": 73925.19075641056
+    },
+    {
+     "ts": 1794528000000,
+     "price": 71371.76445414266
+    },
+    {
+     "ts": 1794614400000,
+     "price": 68238.20766899576
+    },
+    {
+     "ts": 1794700800000,
+     "price": 64119.781993623576
+    },
+    {
+     "ts": 1794787200000,
+     "price": 65314.55168850151
+    },
+    {
+     "ts": 1794873600000,
+     "price": 64828.374172831434
+    },
+    {
+     "ts": 1794960000000,
+     "price": 64875.80389533663
+    },
+    {
+     "ts": 1795046400000,
+     "price": 62987.2864372742
+    },
+    {
+     "ts": 1795132800000,
+     "price": 61904.761885308966
+    },
+    {
+     "ts": 1795219200000,
+     "price": 58802.60300308212
+    },
+    {
+     "ts": 1795305600000,
+     "price": 60093.007510483265
+    },
+    {
+     "ts": 1795392000000,
+     "price": 61162.19475015659
+    },
+    {
+     "ts": 1795478400000,
+     "price": 61211.147242473715
+    },
+    {
+     "ts": 1795564800000,
+     "price": 59745.65135808512
+    },
+    {
+     "ts": 1795651200000,
+     "price": 60378.57076364032
+    },
+    {
+     "ts": 1795737600000,
+     "price": 60495.948402243324
+    }
+   ],
+   "provenance": [
+    {
+     "dataset": "global_history:1M",
+     "endpoint": "/v1/global-metrics/quotes/historical",
+     "provider": "CoinMarketCap",
+     "state": "historical",
+     "cache": "memo",
+     "fetched_ts": 1795801096171,
+     "observed_ts": 1795737600000,
+     "age_ms": 977,
+     "ttl_ms": 43200000,
+     "credits": 1,
+     "payload_hash": "fa5f5fc39b1c4934c5bfe4d727b5290363ad6ba43d9875e35aac38e0352cdc03",
+     "issues_count": 0,
+     "error": null,
+     "message": null
+    },
+    {
+     "dataset": "quotes_history:BTC:1M",
+     "endpoint": "/v2/cryptocurrency/quotes/historical",
+     "provider": "CoinMarketCap",
+     "state": "historical",
+     "cache": "miss",
+     "fetched_ts": 1795801097303,
+     "observed_ts": 1795737600000,
+     "age_ms": -155,
+     "ttl_ms": 43200000,
+     "credits": 1,
+     "payload_hash": "eff986792ed3c39ddca2ddbe9b5e3d59a89ba733d9e044ff038e025e035139af",
+     "issues_count": 0,
+     "error": null,
+     "message": null
+    }
+   ],
+   "attribution": "Data provided by CoinMarketCap.com (https://coinmarketcap.com). Shown inside CryptoPulse only, as derived research indicators; not a standalone data feed and not for redistribution. CryptoPulse is not affiliated with, sponsored by or endorsed by CoinMarketCap."
+  }
+ },
+ "staging /api/cmc/history?range=3M": {
+  "status": 200,
+  "ms": 329,
+  "edge": null,
+  "body": {
+   "ok": true,
+   "generated_ts": 1795801097454,
+   "range": "3M",
+   "interval": "daily",
+   "versions": {
+    "api": "cmc-api-1",
+    "client": "cmc-client-1",
+    "norm": "cmc-norm-1",
+    "intel": "cmc-intel-0.1"
+   },
+   "total_market_cap": [
+    {
+     "ts": 1788048000000,
+     "total_market_cap": 2639481300947.54,
+     "total_volume_24h": 42554441422.28,
+     "btc_dominance": 59.5129
+    },
+    {
+     "ts": 1788134400000,
+     "total_market_cap": 2612725888857.46,
+     "total_volume_24h": 59581052931.2,
+     "btc_dominance": 59.6967
+    },
+    {
+     "ts": 1788220800000,
+     "total_market_cap": 2641368826434.4,
+     "total_volume_24h": 79674757428.14,
+     "btc_dominance": 59.7082
+    },
+    {
+     "ts": 1788307200000,
+     "total_market_cap": 2606650234319.52,
+     "total_volume_24h": 82161630703.07,
+     "btc_dominance": 59.6186
+    },
+    {
+     "ts": 1788393600000,
+     "total_market_cap": 2605423437342.62,
+     "total_volume_24h": 73484496262.5,
+     "btc_dominance": 59.5756
+    },
+    {
+     "ts": 1788480000000,
+     "total_market_cap": 2726005455192.26,
+     "total_volume_24h": 104292363785.14,
+     "btc_dominance": 59.8634
+    },
+    {
+     "ts": 1788566400000,
+     "total_market_cap": 2682396418745.22,
+     "total_volume_24h": 100954299777.97,
+     "btc_dominance": 59.6421
+    },
+    {
+     "ts": 1788652800000,
+     "total_market_cap": 2703716390983.96,
+     "total_volume_24h": 59389006759.21,
+     "btc_dominance": 59.2871
+    },
+    {
+     "ts": 1788739200000,
+     "total_market_cap": 2727160755507.33,
+     "total_volume_24h": 68704378343.47,
+     "btc_dominance": 59.1639
+    },
+    {
+     "ts": 1788825600000,
+     "total_market_cap": 2690822024270.6,
+     "total_volume_24h": 73703407608.21,
+     "btc_dominance": 59.0344
+    },
+    {
+     "ts": 1788912000000,
+     "total_market_cap": 2680380621424.72,
+     "total_volume_24h": 88181030953.19,
+     "btc_dominance": 58.7704
+    },
+    {
+     "ts": 1788998400000,
+     "total_market_cap": 2662448580841.18,
+     "total_volume_24h": 87035355000.25,
+     "btc_dominance": 59.0414
+    },
+    {
+     "ts": 1789084800000,
+     "total_market_cap": 2607500479503.08,
+     "total_volume_24h": 85251113236.4,
+     "btc_dominance": 58.9556
+    },
+    {
+     "ts": 1789171200000,
+     "total_market_cap": 2639633952246.94,
+     "total_volume_24h": 109837250806.52,
+     "btc_dominance": 58.727
+    },
+    {
+     "ts": 1789257600000,
+     "total_market_cap": 2642899974481.19,
+     "total_volume_24h": 41733122532.78,
+     "btc_dominance": 58.718
+    },
+    {
+     "ts": 1789344000000,
+     "total_market_cap": 2619116411023.31,
+     "total_volume_24h": 48148108597.56,
+     "btc_dominance": 58.906
+    },
+    {
+     "ts": 1789430400000,
+     "total_market_cap": 2663136461882.13,
+     "total_volume_24h": 84586658291.18,
+     "btc_dominance": 58.9546
+    },
+    {
+     "ts": 1789516800000,
+     "total_market_cap": 2574912528011.32,
+     "total_volume_24h": 102372942864.36,
+     "btc_dominance": 58.9692
+    },
+    {
+     "ts": 1789603200000,
+     "total_market_cap": 2599743602397.51,
+     "total_volume_24h": 87124516247.74,
+     "btc_dominance": 58.8313
+    },
+    {
+     "ts": 1789689600000,
+     "total_market_cap": 2620653325625.07,
+     "total_volume_24h": 72705238958.32,
+     "btc_dominance": 58.5394
+    },
+    {
+     "ts": 1789776000000,
+     "total_market_cap": 2765338474194.78,
+     "total_volume_24h": 117503403033.89,
+     "btc_dominance": 58.7544
+    },
+    {
+     "ts": 1789862400000,
+     "total_market_cap": 2776633020352.49,
+     "total_volume_24h": 71724184365.17,
+     "btc_dominance": 58.7637
+    },
+    {
+     "ts": 1789948800000,
+     "total_market_cap": 2781989675851.02,
+     "total_volume_24h": 71361592724.92,
+     "btc_dominance": 58.596
+    },
+    {
+     "ts": 1790035200000,
+     "total_market_cap": 2935248974870.06,
+     "total_volume_24h": 148632164497.52,
+     "btc_dominance": 59.2663
+    },
+    {
+     "ts": 1790121600000,
+     "total_market_cap": 2935071902114.96,
+     "total_volume_24h": 114260697106.23,
+     "btc_dominance": 58.9871
+    },
+    {
+     "ts": 1790208000000,
+     "total_market_cap": 2864511750857.13,
+     "total_volume_24h": 125358866589.07,
+     "btc_dominance": 59.172
+    },
+    {
+     "ts": 1790294400000,
+     "total_market_cap": 2879361743577.49,
+     "total_volume_24h": 100865307372.66,
+     "btc_dominance": 58.87
+    },
+    {
+     "ts": 1790380800000,
+     "total_market_cap": 2885776385722.52,
+     "total_volume_24h": 101261756566.13,
+     "btc_dominance": 58.5176
+    },
+    {
+     "ts": 1790467200000,
+     "total_market_cap": 2894051174767.06,
+     "total_volume_24h": 51527368257.91,
+     "btc_dominance": 58.603
+    },
+    {
+     "ts": 1790553600000,
+     "total_market_cap": 2898215440592.96,
+     "total_volume_24h": 62910065623.19,
+     "btc_dominance": 58.5443
+    },
+    {
+     "ts": 1790640000000,
+     "total_market_cap": 2864390978151.81,
+     "total_volume_24h": 113633625222.72,
+     "btc_dominance": 58.5627
+    },
+    {
+     "ts": 1790726400000,
+     "total_market_cap": 2861178489804.26,
+     "total_volume_24h": 91372385067.83,
+     "btc_dominance": 58.7193
+    },
+    {
+     "ts": 1790812800000,
+     "total_market_cap": 2863596223601.9,
+     "total_volume_24h": 98905498776.04,
+     "btc_dominance": 58.6257
+    },
+    {
+     "ts": 1790899200000,
+     "total_market_cap": 2890523936573.14,
+     "total_volume_24h": 92236188647.09,
+     "btc_dominance": 58.9816
+    },
+    {
+     "ts": 1790985600000,
+     "total_market_cap": 2874882410458.82,
+     "total_volume_24h": 118685794420.3,
+     "btc_dominance": 59.0606
+    },
+    {
+     "ts": 1791072000000,
+     "total_market_cap": 2891044095137.66,
+     "total_volume_24h": 43220001218.1,
+     "btc_dominance": 58.9048
+    },
+    {
+     "ts": 1791158400000,
+     "total_market_cap": 2938096262310.51,
+     "total_volume_24h": 46110507814.14,
+     "btc_dominance": 59.1546
+    },
+    {
+     "ts": 1791244800000,
+     "total_market_cap": 2923309526303.64,
+     "total_volume_24h": 84551892906.63,
+     "btc_dominance": 58.9546
+    },
+    {
+     "ts": 1791331200000,
+     "total_market_cap": 2912995426544.6,
+     "total_volume_24h": 72369785804.85,
+     "btc_dominance": 59.0147
+    },
+    {
+     "ts": 1791417600000,
+     "total_market_cap": 2831676126235.16,
+     "total_volume_24h": 105198813506.24,
+     "btc_dominance": 59.0986
+    },
+    {
+     "ts": 1791504000000,
+     "total_market_cap": 2760161196901.17,
+     "total_volume_24h": 120784386778.98,
+     "btc_dominance": 59.4709
+    },
+    {
+     "ts": 1791590400000,
+     "total_market_cap": 2786481237380.52,
+     "total_volume_24h": 70444692134.97,
+     "btc_dominance": 59.5382
+    },
+    {
+     "ts": 1791676800000,
+     "total_market_cap": 2802884340193.77,
+     "total_volume_24h": 43636254618.28,
+     "btc_dominance": 59.4468
+    },
+    {
+     "ts": 1791763200000,
+     "total_market_cap": 2830332759965.19,
+     "total_volume_24h": 48247310684.97,
+     "btc_dominance": 59.4147
+    },
+    {
+     "ts": 1791849600000,
+     "total_market_cap": 2751215876462.17,
+     "total_volume_24h": 80678065029.96,
+     "btc_dominance": 59.7264
+    },
+    {
+     "ts": 1791936000000,
+     "total_market_cap": 2791869663637.54,
+     "total_volume_24h": 84897992281.39,
+     "btc_dominance": 59.817
+    },
+    {
+     "ts": 1792022400000,
+     "total_market_cap": 2739010252659.25,
+     "total_volume_24h": 84725463801.86,
+     "btc_dominance": 59.8558
+    },
+    {
+     "ts": 1792108800000,
+     "total_market_cap": 2756676818555.36,
+     "total_volume_24h": 107498233749.75,
+     "btc_dominance": 59.8856
+    },
+    {
+     "ts": 1792195200000,
+     "total_market_cap": 2734978984321.67,
+     "total_volume_24h": 75696697438.69,
+     "btc_dominance": 59.8935
+    },
+    {
+     "ts": 1792281600000,
+     "total_market_cap": 2722541349724.47,
+     "total_volume_24h": 42245350139.1,
+     "btc_dominance": 60.08
+    },
+    {
+     "ts": 1792368000000,
+     "total_market_cap": 2738270965250.77,
+     "total_volume_24h": 53670782058.21,
+     "btc_dominance": 60.1977
+    },
+    {
+     "ts": 1792454400000,
+     "total_market_cap": 2736327490614.46,
+     "total_volume_24h": 66438750632.16,
+     "btc_dominance": 60.1165
+    },
+    {
+     "ts": 1792540800000,
+     "total_market_cap": 2773841996604.55,
+     "total_volume_24h": 74206720700.57,
+     "btc_dominance": 60.0977
+    },
+    {
+     "ts": 1792627200000,
+     "total_market_cap": 2805500601924.95,
+     "total_volume_24h": 79878364187.73,
+     "btc_dominance": 60.1978
+    },
+    {
+     "ts": 1792713600000,
+     "total_market_cap": 2720460114814.21,
+     "total_volume_24h": 79452737323.06,
+     "btc_dominance": 60.0843
+    },
+    {
+     "ts": 1792800000000,
+     "total_market_cap": 2712269080223.04,
+     "total_volume_24h": 64897139030.8,
+     "btc_dominance": 60.0922
+    },
+    {
+     "ts": 1792886400000,
+     "total_market_cap": 2701641303856.54,
+     "total_volume_24h": 56942826891.37,
+     "btc_dominance": 60.1089
+    },
+    {
+     "ts": 1792972800000,
+     "total_market_cap": 2679932799103.39,
+     "total_volume_24h": 39185669545.92,
+     "btc_dominance": 60.0359
+    },
+    {
+     "ts": 1793059200000,
+     "total_market_cap": 2679522849435.56,
+     "total_volume_24h": 68220432840.28,
+     "btc_dominance": 60.0301
+    },
+    {
+     "ts": 1793145600000,
+     "total_market_cap": 2705348676015.38,
+     "total_volume_24h": 60400402168.51,
+     "btc_dominance": 60.0469
+    },
+    {
+     "ts": 1793232000000,
+     "total_market_cap": 2718204851783.97,
+     "total_volume_24h": 66608097871.4,
+     "btc_dominance": 60.1008
+    },
+    {
+     "ts": 1793318400000,
+     "total_market_cap": 2606188218340.45,
+     "total_volume_24h": 113263006811.18,
+     "btc_dominance": 60.0041
+    },
+    {
+     "ts": 1793404800000,
+     "total_market_cap": 2599837052178.77,
+     "total_volume_24h": 113016046472.92,
+     "btc_dominance": 59.7013
+    },
+    {
+     "ts": 1793491200000,
+     "total_market_cap": 2601767181307.9,
+     "total_volume_24h": 39424906304.78,
+     "btc_dominance": 59.8406
+    },
+    {
+     "ts": 1793577600000,
+     "total_market_cap": 2621001053763.35,
+     "total_volume_24h": 39081007169.77,
+     "btc_dominance": 60.019
+    },
+    {
+     "ts": 1793664000000,
+     "total_market_cap": 2574116776163.85,
+     "total_volume_24h": 65802906246.07,
+     "btc_dominance": 59.8911
+    },
+    {
+     "ts": 1793750400000,
+     "total_market_cap": 2595183918553.32,
+     "total_volume_24h": 57668832609.98,
+     "btc_dominance": 59.917
+    },
+    {
+     "ts": 1793836800000,
+     "total_market_cap": 2687292056464.72,
+     "total_volume_24h": 96474168976.73,
+     "btc_dominance": 60.1639
+    },
+    {
+     "ts": 1793923200000,
+     "total_market_cap": 2545868527186.62,
+     "total_volume_24h": 107610063988.36,
+     "btc_dominance": 59.9948
+    },
+    {
+     "ts": 1794009600000,
+     "total_market_cap": 2543715155439.15,
+     "total_volume_24h": 71438847703.01,
+     "btc_dominance": 59.8744
+    },
+    {
+     "ts": 1794096000000,
+     "total_market_cap": 2540556505498.8,
+     "total_volume_24h": 30290699837.39,
+     "btc_dominance": 59.9587
+    },
+    {
+     "ts": 1794182400000,
+     "total_market_cap": 2490172641941.35,
+     "total_volume_24h": 45972548179.89,
+     "btc_dominance": 60.2959
+    },
+    {
+     "ts": 1794268800000,
+     "total_market_cap": 2505096296854.6,
+     "total_volume_24h": 73473724614,
+     "btc_dominance": 60.401
+    },
+    {
+     "ts": 1794355200000,
+     "total_market_cap": 2451288830658.88,
+     "total_volume_24h": 73734023028.58,
+     "btc_dominance": 60.4749
+    },
+    {
+     "ts": 1794441600000,
+     "total_market_cap": 2453438516399.36,
+     "total_volume_24h": 61318983324.29,
+     "btc_dominance": 60.6109
+    },
+    {
+     "ts": 1794528000000,
+     "total_market_cap": 2388807914208.27,
+     "total_volume_24h": 67301172993.3,
+     "btc_dominance": 60.0775
+    },
+    {
+     "ts": 1794614400000,
+     "total_market_cap": 2302329994290.13,
+     "total_volume_24h": 94499053808.8,
+     "btc_dominance": 59.6146
+    },
+    {
+     "ts": 1794700800000,
+     "total_market_cap": 2163959134002.64,
+     "total_volume_24h": 100484024531.33,
+     "btc_dominance": 59.5988
+    },
+    {
+     "ts": 1794787200000,
+     "total_market_cap": 2210795993407.18,
+     "total_volume_24h": 86896782185.29,
+     "btc_dominance": 59.4138
+    },
+    {
+     "ts": 1794873600000,
+     "total_market_cap": 2194694609887.67,
+     "total_volume_24h": 73795325048.19,
+     "btc_dominance": 59.4248
+    },
+    {
+     "ts": 1794960000000,
+     "total_market_cap": 2204619898579.38,
+     "total_volume_24h": 78510388820.56,
+     "btc_dominance": 59.1974
+    },
+    {
+     "ts": 1795046400000,
+     "total_market_cap": 2152268942450.06,
+     "total_volume_24h": 69583206171.61,
+     "btc_dominance": 58.8857
+    },
+    {
+     "ts": 1795132800000,
+     "total_market_cap": 2123700799644.96,
+     "total_volume_24h": 75169675095.69,
+     "btc_dominance": 58.6386
+    },
+    {
+     "ts": 1795219200000,
+     "total_market_cap": 2019198524743.26,
+     "total_volume_24h": 123357009437.65,
+     "btc_dominance": 58.5625
+    },
+    {
+     "ts": 1795305600000,
+     "total_market_cap": 2058552453052.72,
+     "total_volume_24h": 111551593276.62,
+     "btc_dominance": 58.7187
+    },
+    {
+     "ts": 1795392000000,
+     "total_market_cap": 2087617105148.86,
+     "total_volume_24h": 56188818589.45,
+     "btc_dominance": 58.8948
+    },
+    {
+     "ts": 1795478400000,
+     "total_market_cap": 2092365020090.91,
+     "total_volume_24h": 98716771505.77,
+     "btc_dominance": 58.8459
+    },
+    {
+     "ts": 1795564800000,
+     "total_market_cap": 2050514386555.06,
+     "total_volume_24h": 73649771910.73,
+     "btc_dominance": 58.6146
+    },
+    {
+     "ts": 1795651200000,
+     "total_market_cap": 2070895277649.73,
+     "total_volume_24h": 85268529794.33,
+     "btc_dominance": 58.665
+    },
+    {
+     "ts": 1795737600000,
+     "total_market_cap": 2071613260338.43,
+     "total_volume_24h": 51876882465.38,
+     "btc_dominance": 58.7462
+    }
+   ],
+   "btc_price": [
+    {
+     "ts": 1788048000000,
+     "price": 78234.75069985888
+    },
+    {
+     "ts": 1788134400000,
+     "price": 77695.48649606032
+    },
+    {
+     "ts": 1788220800000,
+     "price": 78559.1131265811
+    },
+    {
+     "ts": 1788307200000,
+     "price": 77395.89379011032
+    },
+    {
+     "ts": 1788393600000,
+     "price": 77310.17539180777
+    },
+    {
+     "ts": 1788480000000,
+     "price": 81271.91955747824
+    },
+    {
+     "ts": 1788566400000,
+     "price": 79676.32955081994
+    },
+    {
+     "ts": 1788652800000,
+     "price": 79830.37914036369
+    },
+    {
+     "ts": 1788739200000,
+     "price": 80351.39939617299
+    },
+    {
+     "ts": 1788825600000,
+     "price": 79093.84885954992
+    },
+    {
+     "ts": 1788912000000,
+     "price": 78446.18263185975
+    },
+    {
+     "ts": 1788998400000,
+     "price": 78291.64093936591
+    },
+    {
+     "ts": 1789084800000,
+     "price": 76535.94971885708
+    },
+    {
+     "ts": 1789171200000,
+     "price": 77201.88653496058
+    },
+    {
+     "ts": 1789257600000,
+     "price": 77270.22027068096
+    },
+    {
+     "ts": 1789344000000,
+     "price": 76806.19010295287
+    },
+    {
+     "ts": 1789430400000,
+     "price": 78181.32896954102
+    },
+    {
+     "ts": 1789516800000,
+     "price": 75586.50985340969
+    },
+    {
+     "ts": 1789603200000,
+     "price": 76143.81170821296
+    },
+    {
+     "ts": 1789689600000,
+     "price": 76350.67910220809
+    },
+    {
+     "ts": 1789776000000,
+     "price": 80877.2762385559
+    },
+    {
+     "ts": 1789862400000,
+     "price": 81226.6153111936
+    },
+    {
+     "ts": 1789948800000,
+     "price": 81162.17854325683
+    },
+    {
+     "ts": 1790035200000,
+     "price": 86597.81964254499
+    },
+    {
+     "ts": 1790121600000,
+     "price": 86195.28259044712
+    },
+    {
+     "ts": 1790208000000,
+     "price": 84370.40571453152
+    },
+    {
+     "ts": 1790294400000,
+     "price": 84378.12585812969
+    },
+    {
+     "ts": 1790380800000,
+     "price": 84081.91071542569
+    },
+    {
+     "ts": 1790467200000,
+     "price": 84429.01582866097
+    },
+    {
+     "ts": 1790553600000,
+     "price": 84457.30013349325
+    },
+    {
+     "ts": 1790640000000,
+     "price": 83488.00302088606
+    },
+    {
+     "ts": 1790726400000,
+     "price": 83624.78926916048
+    },
+    {
+     "ts": 1790812800000,
+     "price": 83566.33731960272
+    },
+    {
+     "ts": 1790899200000,
+     "price": 84849.93029997461
+    },
+    {
+     "ts": 1790985600000,
+     "price": 84506.33306374255
+    },
+    {
+     "ts": 1791072000000,
+     "price": 84742.46661259001
+    },
+    {
+     "ts": 1791158400000,
+     "price": 86513.3812996717
+    },
+    {
+     "ts": 1791244800000,
+     "price": 85750.58195262784
+    },
+    {
+     "ts": 1791331200000,
+     "price": 85546.22545236239
+    },
+    {
+     "ts": 1791417600000,
+     "price": 83275.52118744708
+    },
+    {
+     "ts": 1791504000000,
+     "price": 81690.48912625313
+    },
+    {
+     "ts": 1791590400000,
+     "price": 82554.98582273092
+    },
+    {
+     "ts": 1791676800000,
+     "price": 82911.77656494567
+    },
+    {
+     "ts": 1791763200000,
+     "price": 83673.00543283684
+    },
+    {
+     "ts": 1791849600000,
+     "price": 81754.48223574246
+    },
+    {
+     "ts": 1791936000000,
+     "price": 83092.64692882511
+    },
+    {
+     "ts": 1792022400000,
+     "price": 81573.10117701146
+    },
+    {
+     "ts": 1792108800000,
+     "price": 82132.22732566888
+    },
+    {
+     "ts": 1792195200000,
+     "price": 81501.61214800969
+    },
+    {
+     "ts": 1792281600000,
+     "price": 81383.29040221732
+    },
+    {
+     "ts": 1792368000000,
+     "price": 82012.33447762461
+    },
+    {
+     "ts": 1792454400000,
+     "price": 81844.42976933302
+    },
+    {
+     "ts": 1792540800000,
+     "price": 82940.14196764314
+    },
+    {
+     "ts": 1792627200000,
+     "price": 84024.43550486398
+    },
+    {
+     "ts": 1792713600000,
+     "price": 81316.20033909303
+    },
+    {
+     "ts": 1792800000000,
+     "price": 81079.97303101265
+    },
+    {
+     "ts": 1792886400000,
+     "price": 80770.70774530551
+    },
+    {
+     "ts": 1792972800000,
+     "price": 80039.68479312038
+    },
+    {
+     "ts": 1793059200000,
+     "price": 80009.49674082236
+    },
+    {
+     "ts": 1793145600000,
+     "price": 80800.42208347515
+    },
+    {
+     "ts": 1793232000000,
+     "price": 81262.03733526212
+    },
+    {
+     "ts": 1793318400000,
+     "price": 77791.37558622801
+    },
+    {
+     "ts": 1793404800000,
+     "price": 77202.400791406
+    },
+    {
+     "ts": 1793491200000,
+     "price": 77440.93098277833
+    },
+    {
+     "ts": 1793577600000,
+     "price": 78235.56168800117
+    },
+    {
+     "ts": 1793664000000,
+     "price": 76683.88713172695
+    },
+    {
+     "ts": 1793750400000,
+     "price": 77338.22737666267
+    },
+    {
+     "ts": 1793836800000,
+     "price": 80428.30615693111
+    },
+    {
+     "ts": 1793923200000,
+     "price": 75982.80970380618
+    },
+    {
+     "ts": 1794009600000,
+     "price": 75741.01708408314
+    },
+    {
+     "ts": 1794096000000,
+     "price": 75753.70926425606
+    },
+    {
+     "ts": 1794182400000,
+     "price": 74719.81786117723
+    },
+    {
+     "ts": 1794268800000,
+     "price": 75253.85574931325
+    },
+    {
+     "ts": 1794355200000,
+     "price": 73708.87417179791
+    },
+    {
+     "ts": 1794441600000,
+     "price": 73925.19075641056
+    },
+    {
+     "ts": 1794528000000,
+     "price": 71371.76445414266
+    },
+    {
+     "ts": 1794614400000,
+     "price": 68238.20766899576
+    },
+    {
+     "ts": 1794700800000,
+     "price": 64119.781993623576
+    },
+    {
+     "ts": 1794787200000,
+     "price": 65314.55168850151
+    },
+    {
+     "ts": 1794873600000,
+     "price": 64828.374172831434
+    },
+    {
+     "ts": 1794960000000,
+     "price": 64875.80389533663
+    },
+    {
+     "ts": 1795046400000,
+     "price": 62987.2864372742
+    },
+    {
+     "ts": 1795132800000,
+     "price": 61904.761885308966
+    },
+    {
+     "ts": 1795219200000,
+     "price": 58802.60300308212
+    },
+    {
+     "ts": 1795305600000,
+     "price": 60093.007510483265
+    },
+    {
+     "ts": 1795392000000,
+     "price": 61162.19475015659
+    },
+    {
+     "ts": 1795478400000,
+     "price": 61211.147242473715
+    },
+    {
+     "ts": 1795564800000,
+     "price": 59745.65135808512
+    },
+    {
+     "ts": 1795651200000,
+     "price": 60378.57076364032
+    },
+    {
+     "ts": 1795737600000,
+     "price": 60495.948402243324
+    }
+   ],
+   "provenance": [
+    {
+     "dataset": "global_history:3M",
+     "endpoint": "/v1/global-metrics/quotes/historical",
+     "provider": "CoinMarketCap",
+     "state": "historical",
+     "cache": "miss",
+     "fetched_ts": 1795801097646,
+     "observed_ts": 1795737600000,
+     "age_ms": -192,
+     "ttl_ms": 43200000,
+     "credits": 1,
+     "payload_hash": "353005407608cb8eecab017544eca477b44bd7e0352c5e4e303cbc4cc2623371",
+     "issues_count": 0,
+     "error": null,
+     "message": null
+    },
+    {
+     "dataset": "quotes_history:BTC:3M",
+     "endpoint": "/v2/cryptocurrency/quotes/historical",
+     "provider": "CoinMarketCap",
+     "state": "historical",
+     "cache": "miss",
+     "fetched_ts": 1795801097607,
+     "observed_ts": 1795737600000,
+     "age_ms": -153,
+     "ttl_ms": 43200000,
+     "credits": 1,
+     "payload_hash": "12ca832356a4d195d12975b1b29e00fa11f2d1a4f1a481299034050269608f46",
+     "issues_count": 0,
+     "error": null,
+     "message": null
+    }
+   ],
+   "attribution": "Data provided by CoinMarketCap.com (https://coinmarketcap.com). Shown inside CryptoPulse only, as derived research indicators; not a standalone data feed and not for redistribution. CryptoPulse is not affiliated with, sponsored by or endorsed by CoinMarketCap."
+  }
+ },
+ "staging /api/cmc/assets": {
+  "status": 200,
+  "ms": 1161,
+  "edge": null,
+  "body": {
+   "ok": true,
+   "generated_ts": 1795801097786,
+   "versions": {
+    "api": "cmc-api-1",
+    "client": "cmc-client-1",
+    "norm": "cmc-norm-1",
+    "intel": "cmc-intel-0.1"
+   },
+   "market": {
+    "total_market_cap_change_24h_pct": -0.87010067,
+    "breadth_median_pct_24h": 0.25,
+    "observed_ts": 1795801019999
+   },
+   "venue": {
+    "source": "Hyperliquid",
+    "ok": true,
+    "error": null,
+    "observed_ts": 1795801097786
+   },
+   "chronos_ledger": {
+    "ok": true,
+    "error": null
+   },
+   "assets": [
+    {
+     "id": 1,
+     "symbol": "BTC",
+     "name": "Bitcoin",
+     "rank": 1,
+     "price": 59638.256542083116,
+     "market_cap": 1199797972244.3875,
+     "volume_24h": 31466725241.121548,
+     "pct_1h": -1.22,
+     "pct_24h": -1.28,
+     "pct_7d": 1.04,
+     "observed_ts": 1795801083023,
+     "relative_to_market_pp": -0.41,
+     "relative_to_breadth_median_pp": -1.53,
+     "relative_state": "in_line",
+     "divergence": false,
+     "venue": {
+      "source": "Hyperliquid allMids (existing CryptoPulse price source)",
+      "price": 59668.5,
+      "observed_ts": 1795801097786,
+      "spread_bps": 5.1,
+      "state": "consistent"
+     },
+     "formula": "relative_to_market_pp = asset 24 h % - total market cap 24 h %; divergence = asset and market moved in opposite directions (both beyond the flat band); spread_bps = (venue price / CMC aggregate price - 1) x 10,000",
+     "prediction_context": {
+      "knn": {
+       "available": true,
+       "model": "k-NN baseline (production predictions table)",
+       "table": "predictions",
+       "note": "Baseline row as stored. The forecast served to users may differ (variant selection, and for BTC 24 h the bounded GLM adjustment).",
+       "latest": {
+        "id": 1925,
+        "ts": 1795791660237,
+        "target_ts": 1795878060237,
+        "p_up": 0.6,
+        "calibrated_p_up": 0.6697247706422018,
+        "direction": "UP",
+        "price_at_prediction": 58898,
+        "realized_up": null,
+        "realized_return_pct": null,
+        "resolved_ts": null
+       },
+       "latest_resolved": {
+        "id": 1907,
+        "ts": 1795694457118,
+        "target_ts": 1795780857118,
+        "p_up": 0.13333333333333333,
+        "calibrated_p_up": 0.5092592592592593,
+        "direction": "DOWN",
+        "price_at_prediction": 60682,
+        "realized_up": 1,
+        "realized_return_pct": 1.525987937114795,
+        "resolved_ts": 1795791655086
+       }
+      },
+      "timesfm": {
+       "available": true,
+       "model": "TimesFM 2.5 (exp004, GitHub Actions)",
+       "latest": {
+        "id": 174,
+        "ts": 1795800972939,
+        "target_ts": 1795878059868,
+        "predicted_return_pct": 1.7511471102584129,
+        "direction": "UP",
+        "model_version": "timesfm-2.5-200m"
+       },
+       "latest_resolved": {
+        "id": 172,
+        "ts": 1795715467068,
+        "direction": "DOWN",
+        "actual_direction": "DOWN",
+        "correct": 1
+       }
+      },
+      "chronos": {
+       "available": true,
+       "model": "Chronos-2 (exp008, GitHub Actions)",
+       "latest": {
+        "id": "BTC_24h_2026-11-27T150059Z",
+        "ts": 1795801057268,
+        "target_ts": 1795878059868,
+        "predicted_return_pct": 2.2050037777174096,
+        "direction": "UP",
+        "model_revision": "29ec3766d36d6f73f0696f85560a422f50e8498c"
+       }
+      }
+     },
+     "window_check": {
+      "available": true,
+      "window": {
+       "start_ts": 1795694457118,
+       "end_ts": 1795780857118
+      },
+      "cmc_start": {
+       "ts": 1795694400000,
+       "price": 60639.27628720573
+      },
+      "cmc_end": {
+       "ts": 1795780800000,
+       "price": 61576.13393238525
+      },
+      "cmc_return_pct": 1.54,
+      "cryptopulse_return_pct": 1.53,
+      "source_gap_pp": -0.02,
+      "predicted_direction": "DOWN",
+      "outcome_cryptopulse": "miss",
+      "cmc_direction": "UP",
+      "sources_agree_on_direction": true
+     }
+    },
+    {
+     "id": 1027,
+     "symbol": "ETH",
+     "name": "Ethereum",
+     "rank": 2,
+     "price": 1664.9417067643114,
+     "market_cap": 203550191285.63956,
+     "volume_24h": 11479242928.388903,
+     "pct_1h": -0.98,
+     "pct_24h": -1.5,
+     "pct_7d": 2.3,
+     "observed_ts": 1795801083235,
+     "relative_to_market_pp": -0.63,
+     "relative_to_breadth_median_pp": -1.75,
+     "relative_state": "in_line",
+     "divergence": false,
+     "venue": {
+      "source": "Hyperliquid allMids (existing CryptoPulse price source)",
+      "price": 1665.35,
+      "observed_ts": 1795801097786,
+      "spread_bps": 2.5,
+      "state": "consistent"
+     },
+     "formula": "relative_to_market_pp = asset 24 h % - total market cap 24 h %; divergence = asset and market moved in opposite directions (both beyond the flat band); spread_bps = (venue price / CMC aggregate price - 1) x 10,000",
+     "prediction_context": {
+      "knn": {
+       "available": true,
+       "model": "k-NN baseline (production predictions table)",
+       "table": "eth_predictions",
+       "note": "Baseline row as stored. The forecast served to users may differ (variant selection, and for BTC 24 h the bounded GLM adjustment).",
+       "latest": {
+        "id": 1023,
+        "ts": 1795791666996,
+        "target_ts": 1795878066996,
+        "p_up": 0.26666666666666666,
+        "calibrated_p_up": 0.46153846153846156,
+        "direction": "DOWN",
+        "price_at_prediction": 1642.9,
+        "realized_up": null,
+        "realized_return_pct": null,
+        "resolved_ts": null
+       },
+       "latest_resolved": {
+        "id": 1006,
+        "ts": 1795705262411,
+        "target_ts": 1795791662411,
+        "p_up": 0.5384615384615384,
+        "calibrated_p_up": 0.5961538461538461,
+        "direction": "UP",
+        "price_at_prediction": 1696,
+        "realized_up": 1,
+        "realized_return_pct": 1.491745283018865,
+        "resolved_ts": 1795791664647
+       }
+      },
+      "timesfm": {
+       "available": false,
+       "model": "TimesFM 2.5 (exp004, GitHub Actions)",
+       "latest": null,
+       "latest_resolved": null
+      },
+      "chronos": {
+       "available": false,
+       "error": "Chronos-2 forecasts BTC only"
+      }
+     },
+     "window_check": {
+      "available": true,
+      "window": {
+       "start_ts": 1795705262411,
+       "end_ts": 1795791662411
+      },
+      "cmc_start": {
+       "ts": 1795705200000,
+       "price": 1695.7142496339372
+      },
+      "cmc_end": {
+       "ts": 1795791600000,
+       "price": 1652.0001114935512
+      },
+      "cmc_return_pct": -2.58,
+      "cryptopulse_return_pct": 1.49,
+      "source_gap_pp": 4.07,
+      "predicted_direction": "UP",
+      "outcome_cryptopulse": "hit",
+      "cmc_direction": "DOWN",
+      "sources_agree_on_direction": false
+     }
+    },
+    {
+     "id": 1975,
+     "symbol": "LINK",
+     "name": "Chainlink",
+     "rank": 14,
+     "price": 9.31543079219507,
+     "market_cap": 7143537827.489842,
+     "volume_24h": 322469701.5184676,
+     "pct_1h": -0.16,
+     "pct_24h": 1.34,
+     "pct_7d": 11.59,
+     "observed_ts": 1795801083056,
+     "relative_to_market_pp": 2.21,
+     "relative_to_breadth_median_pp": 1.09,
+     "relative_state": "outperforming",
+     "divergence": true,
+     "venue": {
+      "source": "Hyperliquid allMids (existing CryptoPulse price source)",
+      "price": 9.31155,
+      "observed_ts": 1795801097786,
+      "spread_bps": -4.2,
+      "state": "consistent"
+     },
+     "formula": "relative_to_market_pp = asset 24 h % - total market cap 24 h %; divergence = asset and market moved in opposite directions (both beyond the flat band); spread_bps = (venue price / CMC aggregate price - 1) x 10,000",
+     "prediction_context": {
+      "knn": {
+       "available": true,
+       "model": "k-NN baseline (production predictions table)",
+       "table": "link_predictions",
+       "note": "Baseline row as stored. The forecast served to users may differ (variant selection, and for BTC 24 h the bounded GLM adjustment).",
+       "latest": {
+        "id": 1720,
+        "ts": 1795791663871,
+        "target_ts": 1795878063871,
+        "p_up": 0.6666666666666666,
+        "calibrated_p_up": 0.5111111111111111,
+        "direction": "UP",
+        "price_at_prediction": 9.1289,
+        "realized_up": null,
+        "realized_return_pct": null,
+        "resolved_ts": null
+       },
+       "latest_resolved": {
+        "id": 1704,
+        "ts": 1795705260220,
+        "target_ts": 1795791660220,
+        "p_up": 0.08333333333333333,
+        "calibrated_p_up": 0.651685393258427,
+        "direction": "DOWN",
+        "price_at_prediction": 9.1812,
+        "realized_up": 1,
+        "realized_return_pct": 3.6291552302531227,
+        "resolved_ts": 1795791661449
+       }
+      },
+      "timesfm": {
+       "available": false,
+       "model": "TimesFM 2.5 (exp004, GitHub Actions)",
+       "latest": null,
+       "latest_resolved": null
+      },
+      "chronos": {
+       "available": false,
+       "error": "Chronos-2 forecasts BTC only"
+      }
+     },
+     "window_check": {
+      "available": true,
+      "window": {
+       "start_ts": 1795705260220,
+       "end_ts": 1795791660220
+      },
+      "cmc_start": {
+       "ts": 1795705200000,
+       "price": 9.180539893810433
+      },
+      "cmc_end": {
+       "ts": 1795791600000,
+       "price": 9.169645374368676
+      },
+      "cmc_return_pct": -0.12,
+      "cryptopulse_return_pct": 3.63,
+      "source_gap_pp": 3.75,
+      "predicted_direction": "DOWN",
+      "outcome_cryptopulse": "miss",
+      "cmc_direction": "DOWN",
+      "sources_agree_on_direction": false
+     }
+    }
+   ],
+   "governance": "Display only. CMC data is not an input to any CryptoPulse prediction, selection, calibration or GLM decision. Each model keeps its own reading; one resolved window per asset is not evidence of accuracy.",
+   "provenance": [
+    {
+     "dataset": "global_latest",
+     "endpoint": "/v1/global-metrics/quotes/latest",
+     "provider": "CoinMarketCap",
+     "state": "live",
+     "cache": "memo",
+     "fetched_ts": 1795801096224,
+     "observed_ts": 1795801019999,
+     "age_ms": 1562,
+     "ttl_ms": 900000,
+     "credits": 1,
+     "payload_hash": "038cf718bddd05b3ee024c642b40dc171ae75e9dac7e3b6c29377e09d0ac7378",
+     "issues_count": 0,
+     "error": null,
+     "message": null
+    },
+    {
+     "dataset": "listings_top100",
+     "endpoint": "/v1/cryptocurrency/listings/latest",
+     "provider": "CoinMarketCap",
+     "state": "live",
+     "cache": "memo",
+     "fetched_ts": 1795801096249,
+     "observed_ts": 1795801083249,
+     "age_ms": 1537,
+     "ttl_ms": 900000,
+     "credits": 1,
+     "payload_hash": "93efc48644a09a23a0ae7e85ba83999db07ed0c2d6859af25e660e829b56efed",
+     "issues_count": 0,
+     "error": null,
+     "message": null
+    },
+    {
+     "dataset": "quotes_window:BTC:1907",
+     "endpoint": "/v2/cryptocurrency/quotes/historical",
+     "provider": "CoinMarketCap",
+     "state": "historical",
+     "cache": "miss",
+     "fetched_ts": 1795801098341,
+     "observed_ts": 1795783500000,
+     "age_ms": -188,
+     "ttl_ms": 9007199254740991,
+     "credits": 2,
+     "payload_hash": "e403a165a27a7294a9000143a0bee5c2c43e423f8f6f6f880a8335f052be0b83",
+     "issues_count": 0,
+     "error": null,
+     "message": null
+    },
+    {
+     "dataset": "quotes_window:ETH:1006",
+     "endpoint": "/v2/cryptocurrency/quotes/historical",
+     "provider": "CoinMarketCap",
+     "state": "historical",
+     "cache": "miss",
+     "fetched_ts": 1795801098551,
+     "observed_ts": 1795794300000,
+     "age_ms": -168,
+     "ttl_ms": 9007199254740991,
+     "credits": 2,
+     "payload_hash": "dd8e6b1e6b8899811ab67d6cc240e7fedea8164641a1e8c359a8fe67b71c6f4a",
+     "issues_count": 0,
+     "error": null,
+     "message": null
+    },
+    {
+     "dataset": "quotes_window:LINK:1704",
+     "endpoint": "/v2/cryptocurrency/quotes/historical",
+     "provider": "CoinMarketCap",
+     "state": "historical",
+     "cache": "miss",
+     "fetched_ts": 1795801098789,
+     "observed_ts": 1795794300000,
+     "age_ms": -194,
+     "ttl_ms": 9007199254740991,
+     "credits": 2,
+     "payload_hash": "8394b027d1b3c116651b29e608d63791a466cdefe11ad4ec674918efe17100ca",
+     "issues_count": 0,
+     "error": null,
+     "message": null
+    }
+   ],
+   "attribution": "Data provided by CoinMarketCap.com (https://coinmarketcap.com). Shown inside CryptoPulse only, as derived research indicators; not a standalone data feed and not for redistribution. CryptoPulse is not affiliated with, sponsored by or endorsed by CoinMarketCap."
+  }
+ },
+ "staging /api/cmc/context?ts=1795801098894": {
+  "status": 200,
+  "ms": 161,
+  "edge": null,
+  "body": {
+   "ok": true,
+   "as_of_ts": 1795801098894,
+   "versions": {
+    "api": "cmc-api-1",
+    "client": "cmc-client-1",
+    "norm": "cmc-norm-1",
+    "intel": "cmc-intel-0.1"
+   },
+   "global": {
+    "snapshot_fetched_ts": 1795801096224,
+    "observed_ts": 1795801019999,
+    "payload_hash": "038cf718bddd05b3ee024c642b40dc171ae75e9dac7e3b6c29377e09d0ac7378",
+    "total_market_cap": 2052177207220.4412,
+    "total_market_cap_change_24h_pct": -0.87010067,
+    "btc_dominance": 58.459598782008,
+    "btc_dominance_change_pp": -0.2645
+   },
+   "pulse": {
+    "id": "global_pulse",
+    "label": "Global market pulse (24 h)",
+    "value": -0.87,
+    "state": "down",
+    "unit": "%",
+    "formula": "total_market_cap vs total_market_cap 24 h earlier, in percent (CMC field total_market_cap_yesterday_percentage_change)",
+    "inputs": {
+     "total_market_cap": 2052177207220.4412,
+     "total_market_cap_yesterday": 2070189943891.8357
+    },
+    "source": "CMC /v1/global-metrics/quotes/latest",
+    "observed_ts": 1795801019999,
+    "version": "cmc-intel-0.1"
+   },
+   "dominance": {
+    "id": "btc_dominance",
+    "label": "BTC dominance",
+    "value": 58.46,
+    "unit": "%",
+    "change_pp": -0.26,
+    "state": "falling",
+    "leadership": "alt_led",
+    "btc_pct_24h": -1.28,
+    "alt_median_pct_24h": 0.27,
+    "formula": "change_pp = btc_dominance - btc_dominance_yesterday; leadership = btc_led if change_pp > band AND BTC 24 h % > median 24 h % of the other top-100 non-stablecoins; alt_led if the reverse; else mixed",
+    "source": "CMC /v1/global-metrics/quotes/latest + /v1/cryptocurrency/listings/latest",
+    "observed_ts": 1795801019999,
+    "version": "cmc-intel-0.1"
+   },
+   "breadth": {
+    "id": "market_breadth",
+    "label": "Market breadth (top 100 ex-stablecoins, 24 h)",
+    "value": 0.563,
+    "unit": "share of advancers",
+    "state": "mixed",
+    "n": 87,
+    "advancers": 49,
+    "decliners": 38,
+    "unchanged": 0,
+    "median_pct_24h": 0.25,
+    "advancers_7d_share": 0.747,
+    "formula": "advancers = count(percent_change_24h > 0) / n over CMC top 100 by market cap excluding assets tagged stablecoin",
+    "source": "CMC /v1/cryptocurrency/listings/latest (limit 100)",
+    "observed_ts": 1795801083249,
+    "version": "cmc-intel-0.1",
+    "snapshot_fetched_ts": 1795801096249,
+    "payload_hash": "93efc48644a09a23a0ae7e85ba83999db07ed0c2d6859af25e660e829b56efed"
+   },
+   "fear_greed": {
+    "observed_ts": 1795800190023,
+    "value": 9,
+    "classification": "Extreme fear",
+    "snapshot_fetched_ts": 1795801096153
+   },
+   "note": "Only snapshots fetched at or before as_of_ts are used. Missing snapshots stay missing (never interpolated).",
+   "attribution": "Data provided by CoinMarketCap.com (https://coinmarketcap.com). Shown inside CryptoPulse only, as derived research indicators; not a standalone data feed and not for redistribution. CryptoPulse is not affiliated with, sponsored by or endorsed by CoinMarketCap."
+  }
+ },
+ "staging /api/cmc/context?ts=1795804699055": {
+  "status": 400,
+  "ms": 69,
+  "edge": null,
+  "body": {
+   "ok": false,
+   "error": "ts (UTC ms, not in the future) required"
+  }
+ }
+}

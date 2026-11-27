@@ -3,6 +3,7 @@
 // Read-only against staging; one read of the production Worker to prove CMC is absent there. Never handles the CMC key.
 //
 //   node scripts/cmc-staging-e2e.mjs [--out <dir>] [--base https://pulseworker-v2-staging.quiquandon.workers.dev]
+//   production smoke (after the release): --base https://pulseworker-v2.quiquandon.workers.dev
 //
 // Spends a few CMC credits on a cold staging cache (bounded by the Worker's own atomic ceilings). Every check is printed as
 // PASS/FAIL; exit code 1 if any fails. Results (bodies included, key-scanned) go to --out.
@@ -27,15 +28,18 @@ async function get(path, base = BASE) {
   return { status: r.status, j, headers: r.headers, ms: Date.now() - t0 };
 }
 
-// 0. production stays without CMC
-const pr = await get('/api/cmc/status', PROD);
-ok(pr.status === 404, 'production Worker has no /api/cmc routes (404)', { status: pr.status });
+// 0. staging run: production must not interfere (before the release it had no CMC routes; since the release it is enabled).
+// A production run (--base = the production Worker) skips this separate read: the checks below run against production itself.
+if (BASE !== PROD) {
+  const pr = await get('/api/cmc/status', PROD);
+  ok(pr.status === 404 || (pr.status === 200 && pr.j && pr.j.config && pr.j.config.enabled === true), 'production Worker: CMC routes absent (pre-release) or enabled (released)', { status: pr.status });
+}
 
 // 1. status before
 const s0 = await get('/api/cmc/status');
 const st = s0.j || {};
 ok(s0.status === 200 && st.ok, 'status answers');
-ok(st.config && st.config.enabled === true && st.config.key_configured === true, 'integration enabled on staging with the secret configured', st.config);
+ok(st.config && st.config.enabled === true && st.config.key_configured === true, `integration enabled on ${BASE === PROD ? 'production' : 'staging'} with the secret configured`, st.config);
 ok(st.abuse_protection && st.abuse_protection.per_ip.configured && st.abuse_protection.global.configured, 'both Cloudflare rate-limit bindings active', st.abuse_protection);
 ok(st.config && st.config.daily_credit_cap === 300 && st.config.monthly_credit_cap === 9000, 'ceilings 300/day, 9,000/month');
 const before = { ledger: st.usage, account: st.cmc_account };

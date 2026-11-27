@@ -475,3 +475,14 @@ change (`GLM_CONTRACT = "legacy"`, `GLM_TRIGGER_MODE = "covered"`) through the n
 budget and its atomic reservation, the cron, the output cap (3,500; a lower cap waits for the longest validated compact answer),
 qualification thresholds, the 0.03 influence cap, no-flip, persistence, V1 and V2. Response validity is not evidence that GLM
 improves prediction accuracy.
+
+### 17.1 Amendment, 2026-11-27 (owner request: a result today)
+
+After the first compact run was accepted (1 of 1, against 15.6 % first-attempt validity for the legacy contract over 45 live
+calls), the owner asked for more runs so the compact contract can be judged the same day. The ramp is replaced by
+`GLM_CONTRACT = "compact"` on every run, and three analysis hours (13, 16, 20 UTC; none is a prediction-tick hour) are added to
+the second cron trigger: `0 2,5,7,10,11,13,14,16,17,19,20,22,23 * * *` (still 2 triggers). That is 12 scheduled analyses plus
+the 07:00 run per day, an amendment of the "up to 10 a day" of OD-23. At about 45 to 70 Neurons per compact run the daily use stays
+far below the 5,000 budget. Persistence still compares with the previous day's signal, so more runs a day do not make a
+direction eligible faster. Rollback: `GLM_CONTRACT = "legacy"` and the previous cron string. `GLM_COMPACT_HOURS_UTC` is only read
+under `ramp`.

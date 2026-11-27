@@ -393,7 +393,7 @@ describe('migration 0031 and wiring', () => {
     expect(toml).toMatch(/^GLM_DAILY_NEURONS = "5000"$/m);   // OD-23
     expect(toml).toMatch(/^SENTIMENT_V2_AI_MODEL = ""$/m);
     expect(toml).toMatch(/^SV2_GLM_DAILY_NEURONS = "0"$/m);
-    expect(toml.match(/crons = \[[^\]]*\]/)[0]).toBe('crons = ["0 * * * *", "0 2,5,7,10,11,14,17,19,22,23 * * *"]');
+    expect(toml.match(/crons = \[[^\]]*\]/)[0]).toBe('crons = ["0 * * * *", "0 2,5,7,10,11,13,14,16,17,19,20,22,23 * * *"]');
     const deploy = readFileSync(join(ROOT, '.github/workflows/deploy.yml'), 'utf8');
     expect(deploy).toMatch(/- 'glm\/\*\*'/);
   });
@@ -766,9 +766,9 @@ describe('scheduled GLM runs (OD-23)', () => {
   const answer10 = () => validAnswer({ horizons: [{ horizon_hours: 24, direction: 'DOWN', strength: 'moderate', supporting_refs: ['tfm:1', 'ev:ev_c'], contradicting_refs: [], rationale: 'Model points down' }],
     findings: [{ type: 'model_forecast', claim: 'TimesFM forecasts DOWN', refs: ['tfm:1'] }] });
 
-  it('the schedule: 9 hourly-chain hours + the 07:00 run = 10 a day; never a tick hour or 07:00; overridable', () => {
+  it('the schedule: 12 scheduled hours + the 07:00 run = 13 a day (13, 16, 20 added 2026-11-27); never a tick hour or 07:00; overridable', () => {
     expect(glmRunHours({})).toEqual(GLM_RUN_HOURS_DEFAULT);
-    expect(GLM_RUN_HOURS_DEFAULT).toHaveLength(9);
+    expect(GLM_RUN_HOURS_DEFAULT).toHaveLength(12);
     for (const h of GLM_RUN_HOURS_DEFAULT) { expect(h % 3).not.toBe(0); expect(h).not.toBe(7); }
     expect(glmRunHours({ GLM_RUN_HOURS_UTC: '' })).toEqual([]);
     expect(glmRunHours({ GLM_RUN_HOURS_UTC: '7, 9, 10, x, 25, 10, 4' })).toEqual([4, 10]);

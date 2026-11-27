@@ -393,7 +393,7 @@ describe('migration 0031 and wiring', () => {
     expect(toml).toMatch(/^GLM_DAILY_NEURONS = "5000"$/m);   // OD-23
     expect(toml).toMatch(/^SENTIMENT_V2_AI_MODEL = ""$/m);
     expect(toml).toMatch(/^SV2_GLM_DAILY_NEURONS = "0"$/m);
-    expect(toml.match(/crons = \[[^\]]*\]/)[0]).toBe('crons = ["0 * * * *", "0 2,5,7,10,11,13,14,16,17,19,20,22,23 * * *"]');
+    expect(toml.match(/crons = \[[^\]]*\]/)[0]).toBe('crons = ["0 * * * *", "0 1,2,4,5,7,8,10,11,13,14,16,17,19,20,22,23 * * *"]');
     const deploy = readFileSync(join(ROOT, '.github/workflows/deploy.yml'), 'utf8');
     expect(deploy).toMatch(/- 'glm\/\*\*'/);
   });

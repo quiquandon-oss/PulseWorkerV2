@@ -69,6 +69,15 @@ GLM_STAGING_PROBES = "1"
 # Worker secret CMC_API_KEY on THIS Worker (wrangler secret put CMC_API_KEY -c wrangler.staging.toml) and migration 0034 is applied
 # to the staging D1; without either it fails closed (no CMC request). Hard credit ceilings below (plan: 15,000 credits/month).
 CMC_ENABLED = "1"
+# Sentiment V3 (CMC-augmented; owner decision OD-26, 2026-11-27; docs/SENTIMENT_V3_CMC.md). V2's model at every stored V2 decision
+# plus CoinMarketCap sources (point-in-time snapshots), written only to sentiment_v3_results (migration 0035). Runs in the
+# GLM_SCHEDULE_CRON invocation after the V2 GLM, on its leftover D1 budget; refreshes 6 CMC datasets per run through the audited
+# credit ledger (~5 credits/run, ~80/day, inside the 300/day and 9,000/month ceilings). Kill switch: SV3_ENABLED = "0".
+# SV3_GLM_*: one bounded GLM judgement per run for the research-stage enhanced V3 score only, inside the shared GLM_DAILY_NEURONS
+# and V3's own sub-cap (400 Neurons/day = 8 % of 5,000). "0" stops V3 GLM calls; the V3 baseline is unaffected.
+SV3_ENABLED = "1"
+SV3_GLM_ENABLED = "1"
+SV3_GLM_DAILY_NEURONS = "400"
 CMC_DAILY_CREDIT_CAP = "300"
 CMC_MONTHLY_CREDIT_CAP = "9000"
 

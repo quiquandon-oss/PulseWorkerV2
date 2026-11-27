@@ -1,7 +1,8 @@
 // CryptoPulse Global Market Intelligence: explainable indicators built from normalised CMC data (cmc-intel-0.1).
 //
 // DESCRIPTIVE ONLY. These indicators explain the current market environment. They are not predictions, they are not inputs to
-// any CryptoPulse model, selection, calibration or GLM decision, and none has been validated as predictive. Every label band
+// any CryptoPulse model, selection, calibration or V2 GLM decision (Sentiment V3 reads a few of them as proposed sources, OD-26:
+// sentiment-v3/engine.js), and none has been validated as predictive. Every label band
 // below is a PRESENTATION CONVENTION (CMC_INTEL_BANDS, versioned) chosen for readability, not a tested threshold; each indicator
 // returns its formula, inputs, source and observation timestamp so the reading can be audited and recomputed.
 

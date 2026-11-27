@@ -2,7 +2,7 @@
 // integration (real worker.js entry point over a local D1) and governance tests. No network: every CMC/Hyperliquid call is mocked
 // from trimmed, recorded real responses (tests/fixtures/cmc).
 import { describe, it, expect, beforeEach } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { makeD1 } from './replay/d1-sqlite.mjs';
@@ -496,10 +496,23 @@ describe('routes (handleCmcRoutes)', () => {
 
 describe('worker.js wiring and governance', () => {
   const SRC = readFileSync(join(ROOT, 'worker.js'), 'utf8');
-  it('routes are dispatched from the fetch handler only, never from scheduled()/tick paths', () => {
+  it('routes are dispatched from the fetch handler only; scheduled() reaches CMC only through Sentiment V3 (OD-26)', () => {
     expect(SRC.match(/handleCmcRoutes\(/g)).toHaveLength(1);
     const sched = SRC.slice(SRC.indexOf('async scheduled(event, env, ctx)'));
-    expect(sched).not.toMatch(/cmc/i);
+    // OD-26 (2026-11-27): the only scheduled path to cmc/ is runSentimentV3Cycle, in the GLM_SCHEDULE_CRON invocation only.
+    expect(sched).not.toMatch(/handleCmcRoutes|getDataset|cmcRequest|cmcMarket|cmcAssets|cmc\/api|cmc\/client/);
+    const glmBranch = sched.slice(sched.indexOf('if (event.cron === GLM_SCHEDULE_CRON)'), sched.indexOf("if (event.cron === '0 7 * * *')"));
+    expect(glmBranch.match(/runSentimentV3Cycle\(/g)).toHaveLength(1);
+    expect(sched.match(/runSentimentV3Cycle\(/g)).toHaveLength(1);   // not in the hourly V2 chain, not in the prediction tick, not at 07:00
+  });
+  it('OD-26: only sentiment-v3/ imports cmc/; V1/V2, prediction, GLM, learning and research modules never do', () => {
+    const dirs = ['glm', 'sentiment-v2', 'learning', 'technical', 'comparison', 'events', 'observability', 'ops', 'research', 'dispatcher'];
+    for (const d of dirs) {
+      let files = [];
+      try { files = readdirSync(join(ROOT, d)).filter((f) => f.endsWith('.js') || f.endsWith('.mjs')); } catch { files = []; }
+      for (const f of files) expect(readFileSync(join(ROOT, d, f), 'utf8'), `${d}/${f}`).not.toMatch(/from ['"][./]*cmc\//);
+    }
+    expect(readFileSync(join(ROOT, 'sentiment-v3', 'cycle.js'), 'utf8')).toMatch(/from '\.\.\/cmc\/api\.js'/);
   });
   it('no prediction, selection, calibration, GLM or Sentiment V2 module imports the CMC module', () => {
     for (const f of ['glm/runner.js', 'glm/adapters.js', 'glm/package.js', 'glm/signal.js', 'glm/learning.js', 'sentiment-v2/collector.js', 'sentiment-v2/evidence-score.js', 'sentiment-v2/forecast-family.js', 'technical/snapshot.js']) {

@@ -690,7 +690,7 @@ describe('wiring', () => {
   it('the run route is owner-only, and no new Cron Trigger was added', () => {
     expect(WORKER).toMatch(/'POST:\/api\/sentiment-v2\/run',/);
     const toml = readFileSync(join(ROOT, 'wrangler.toml'), 'utf8');
-    expect(toml).toMatch(/crons = \["0 \* \* \* \*", "0 2,5,7,10,11,13,14,16,17,19,20,22,23 \* \* \*"\]/);
+    expect(toml).toMatch(/crons = \["0 \* \* \* \*", "0 1,2,4,5,7,8,10,11,13,14,16,17,19,20,22,23 \* \* \*"\]/);
     // Collector enabled 2026-11-15 behind the daily D1 stop; it still runs only inside the existing hourly cron.
     expect(toml).toMatch(/^SV2_COLLECTOR_ENABLED = "1"$/m);
   });

@@ -126,7 +126,7 @@ describe('wrangler.toml cron configuration', () => {
     expect(match).not.toBeNull();
     const crons = JSON.parse('[' + match[1] + ']');
     // still 2 triggers: the second carries 07:00 (daily jobs) and the scheduled GLM hours (OD-23, 2026-11-22)
-    expect(crons).toEqual(['0 * * * *', '0 2,5,7,10,11,13,14,16,17,19,20,22,23 * * *']);
+    expect(crons).toEqual(['0 * * * *', '0 1,2,4,5,7,8,10,11,13,14,16,17,19,20,22,23 * * *']);
   });
 });
 

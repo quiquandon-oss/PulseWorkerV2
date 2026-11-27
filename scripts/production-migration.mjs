@@ -10,6 +10,8 @@ export const PRODUCTION_ALLOWED = Object.freeze({
   // CMC integration (owner licensing green light 2026-11-22): three cmc_* tables + two indexes, nothing else touched. Required only
   // before CMC_ENABLED is set to "1" in production; harmless while the integration is off.
   '0034_cmc_market_intelligence.sql': Object.freeze({ objects: ['cmc_credit_budget', 'cmc_snapshots', 'cmc_usage_daily', 'idx_cmc_credit_budget_month', 'idx_cmc_snapshots_dataset_fetched'], preserved: ['predictions', 'glm_runs'] }),
+  // Sentiment V3 (owner decision OD-26, 2026-11-27): one table + one index, nothing else touched. Required before SV3_ENABLED = "1".
+  '0035_sentiment_v3_results.sql': Object.freeze({ objects: ['sentiment_v3_results', 'idx_sv3_asset_version_ts'], preserved: ['sentiment_v2_results', 'predictions', 'cmc_snapshots'] }),
 });
 const objectsOf = (spec) => (spec.objects ? [...spec.objects] : [spec.table, spec.index]);
 

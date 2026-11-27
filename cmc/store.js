@@ -14,8 +14,8 @@ export async function sha256Hex(text) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-const SNAP_COLS = 'id, dataset, endpoint, fetched_ts, observed_ts, cmc_timestamp, credits, status, issues_json, payload_json, payload_hash, norm_version, client_version, git_sha, correlation_id';
-function parseSnap(r) {
+export const SNAP_COLS = 'id, dataset, endpoint, fetched_ts, observed_ts, cmc_timestamp, credits, status, issues_json, payload_json, payload_hash, norm_version, client_version, git_sha, correlation_id';
+export function parseSnap(r) {
   if (!r) return null;
   let value = null, issues = [];
   try { value = JSON.parse(r.payload_json); } catch { value = null; }

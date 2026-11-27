@@ -17,6 +17,8 @@ import { fetchChronosLedger } from './glm/adapters.js';
 import { getOpsHealth } from './observability/ops-health.js';
 import { handleCmcRoutes } from './cmc/api.js';
 import { sv2fModelSource, sv2fForecastSource, sv2fGlm, sv2ForecastResearch, SV2F_EVAL_WINDOW_MS, SV2F_VERSION } from './sentiment-v2/forecast-family.js';
+// Sentiment V3 (CMC-augmented, OD-26): its own module; the only path from the cron to cmc/ (docs/SENTIMENT_V3_CMC.md).
+import { runSentimentV3Cycle, handleSv3Routes } from './sentiment-v3/cycle.js';
 // ---- BTC k-NN historical analog model ----
 // Feature vector: the 4 headline gauges already computed and logged by the
 // original CryptoPulse pipeline every cycle (sentiment composite, technical
@@ -10653,6 +10655,11 @@ const pulseWorkerHandlers = {
     });
     if (cmcRoute) return cmcRoute;
 
+    // ---- Sentiment V3 (CMC-augmented, OD-26), read-only (/api/sentiment-v3/comparison|latest): D1 only, never a CMC request; same
+    // exposure rules as /api/cmc/* (GET, rate limits, edge cache, attribution). V1/V2/BTC come from the V2 comparison. ----
+    const sv3Route = await handleSv3Routes(request, env, url, corsHeaders, { v2Comparison: (period, now) => getSentimentV2ComparisonCached(env, period, now) });
+    if (sv3Route) return sv3Route;
+
     // ---- Deterministic technical indicators (/api/technical?asset=&tf=); GET only, one bounded candle read, cached 5 min ----
     const techRoute = await handleTechnicalRoute(request, env, url, corsHeaders);
     if (techRoute) return techRoute;
@@ -11055,7 +11062,7 @@ const pulseWorkerHandlers = {
     // Neuron ledger to verify model availability and real Neuron use; it writes no V2 result.
     if (url.pathname === '/api/sentiment-v2/run' && request.method === 'POST') {
       let steps = ['sync', 'v2', 'collect'];
-      try { const b = await request.json(); if (b && Array.isArray(b.steps)) steps = b.steps.filter(x => ['sync', 'collect', 'v2', 'glm_probe', 'glm_daily', 'glm_tick_probe'].includes(x)); } catch (_e) { /* defaults */ }
+      try { const b = await request.json(); if (b && Array.isArray(b.steps)) steps = b.steps.filter(x => ['sync', 'collect', 'v2', 'glm_probe', 'glm_daily', 'glm_tick_probe', 'v3'].includes(x)); } catch (_e) { /* defaults */ }
       const now = Date.now(), out = { ok: true, ran_at: now, steps };
       // Same order and D1 query budget as the cron chain.
       const q = { n: 0 };
@@ -11073,6 +11080,8 @@ const pulseWorkerHandlers = {
           ? await glmDailySignalRun(env, glmDeps(env), { scheduledTs: now })
           : { ok: false, skipped: true, reason: 'GLM_STAGING_PROBES is not "1" (staging only)' };
         if (steps.includes('glm_tick_probe')) out.glm_tick_probe = await glmTickProbe(env, { now });
+        // Sentiment V3 (OD-26): the same function as the GLM_SCHEDULE_CRON run, on its own counted budget (staging has no cron).
+        if (steps.includes('v3')) out.v3 = await runSentimentV3Cycle(env, { nowTs: now, queryBudget: SV2_D1_QUERIES_PER_INVOCATION - SV2_D1_QUERY_RESERVE - q.n, log: (o) => logBounded('log', '[cmc]', o), pricing: SV2_AI_PRICING });
         out.d1_queries = q.n;
       } catch (err) {
         out.ok = false; out.error = String((err && err.message) || err).slice(0, 300);
@@ -11895,12 +11904,21 @@ const pulseWorkerHandlers = {
     if (event.cron === GLM_SCHEDULE_CRON) {
       const hour = new Date(event.scheduledTime).getUTCHours();
       if (hour !== 7) {
+        let glmRun = null;
         if (glmRunHours(env).includes(hour)) {
           const cutoff = Math.floor(event.scheduledTime / 3600000) * 3600000;
-          ctx.waitUntil(glmScheduledRun(env, glmDeps(env), { cutoff, hour, now: event.scheduledTime, queryBudget: SV2_D1_QUERIES_PER_INVOCATION - SV2_D1_QUERY_RESERVE })
+          glmRun = glmScheduledRun(env, glmDeps(env), { cutoff, hour, now: event.scheduledTime, queryBudget: SV2_D1_QUERIES_PER_INVOCATION - SV2_D1_QUERY_RESERVE })
             .then((r) => logBounded('log', '', ({ evt: 'glm_scheduled', slot: hour, status: r.status, ran: r.ran, run_id: r.run_id || null, signal: r.signal || null, covered: r.covered || [], reason: r.reason || null, usage: r.usage || null })))
-            .catch((err) => console.error('GLM scheduled run failed:', err)));
+            .catch((err) => console.error('GLM scheduled run failed:', err));
+          ctx.waitUntil(glmRun);
         }
+        // Sentiment V3 (OD-26) after the V2 GLM analysis, on the D1 queries GLM cannot use (its worst case is reserved), so V3
+        // never defers or delays it. Never in the hourly V2 chain, never in the prediction tick, never at 07:00.
+        ctx.waitUntil(Promise.resolve(glmRun).then(() => runSentimentV3Cycle(env, { nowTs: event.scheduledTime, ctx, pricing: SV2_AI_PRICING,
+          queryBudget: SV2_D1_QUERIES_PER_INVOCATION - SV2_D1_QUERY_RESERVE - (glmRun ? SV3_GLM_HOUR_RESERVED_QUERIES : 0), log: (o) => logBounded('log', '[cmc]', o) }))
+          .then((r) => logBounded('log', '', ({ evt: 'sv3_cycle', slot: hour, ok: r.ok, skipped: r.skipped || false, written: r.written || 0, reason: r.reason || r.error || null,
+            decisions: r.decisions || [], glm: r.glm || null, cmc_credits: r.cmc_refresh ? r.cmc_refresh.credits || 0 : 0, d1_queries: r.d1_queries ?? null })))
+          .catch((err) => console.error('Sentiment V3 cycle failed:', err)));
         return;
       }
       const orig = event;
@@ -13101,6 +13119,9 @@ const SV2_AI_RESERVE_SQL = "INSERT INTO sv2_ai_neurons (day, reserved_ts, model,
   "SELECT ?, ?, ?, ?, COALESCE((SELECT MAX(slot) FROM sv2_ai_neurons WHERE day = ?), 0) + 1, 'reserved' " +
   "WHERE (SELECT COALESCE(SUM(COALESCE(actual_neurons, reserved_neurons)), 0) FROM sv2_ai_neurons WHERE day = ?) + ? <= ?";
 
+// D1 queries kept for the V2 GLM analysis at its scheduled hours before Sentiment V3 runs in the same invocation: GLM's worst case
+// (glm/runner.js GLM_TRIGGER_RUN_QUERIES 17 + its 2 of slack). A test pins it to that bound.
+const SV3_GLM_HOUR_RESERVED_QUERIES = 19;
 const GLM_DAILY_NEURONS_MAX = 5000;   // OD-23 (2026-11-22): 50% of the account's free 10,000; was 1,000
 // Worker internals the GLM runner reuses instead of duplicating (one Neuron ledger, one pricing table, one grounding rule).
 function glmDeps(env) {

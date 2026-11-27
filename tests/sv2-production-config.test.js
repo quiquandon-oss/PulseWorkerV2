@@ -100,6 +100,9 @@ describe('production wrangler.toml: GLM is OFF; the collector is ON behind its s
         GLM_INFLUENCE_CAP: '0.03',              // PROVISIONAL bounded influence on ELIGIBLE signals (hard max 0.10)
         GLM_ALLOW_FLIP: '0',                    // GLM never reverses the baseline side of 0.5
         GLM_DAILY_NEURONS: '5000',              // OD-23: GLM's own Neuron cap (up to 10 analyses a day), shared atomic ledger
+        GLM_CONTRACT: 'ramp',                   // OD-25: compact contract on the hours below, legacy on the others
+        GLM_COMPACT_HOURS_UTC: '5,10,14,19,22',
+        GLM_TRIGGER_MODE: 'covered',            // OD-25: 'per_forecast' after the ramp is read
         GLM_TECHNICAL_INPUT_ENABLED: '1',       // 2026-11-22 mandate: technical snapshot as a GLM input (same runs, no extra call)
         GLM_LEARNING_ENABLED: '1',              // 2026-11-22 mandate: resolved decision history as GLM context (migration 0033)
         CMC_ENABLED: '1',                       // CMC integration ON (owner decision 2026-11-23); display only; kill switch "0"

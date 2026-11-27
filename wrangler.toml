@@ -79,6 +79,11 @@ GLM_INFLUENCE_CAP = "0.03"
 GLM_ALLOW_FLIP = "0"
 # OD-23 (2026-11-22): up to 10 GLM analyses a day (07:00 + 9 scheduled hours, ~95 Neurons actual / ~205 reserved each).
 GLM_DAILY_NEURONS = "5000"
+# OD-25 (2026-11-27): compact GLM contract, ramped on half of the scheduled hours (the other hours keep the legacy contract, so
+# both are measured on the same day at no extra inference). Trigger accounting stays 'covered' until the ramp is read.
+GLM_CONTRACT = "ramp"
+GLM_COMPACT_HOURS_UTC = "5,10,14,19,22"
+GLM_TRIGGER_MODE = "covered"
 # glm-input-4 (owner mandate 2026-11-22: technical indicators + GLM decision learning). Both are inputs to the SAME runs
 # (no new schedule, no extra model call); cap, thresholds, persistence and no-flip are unchanged. Kill switch, each one line:
 #   GLM_TECHNICAL_INPUT_ENABLED = "0" -> no candle read, no technical item (package as before)

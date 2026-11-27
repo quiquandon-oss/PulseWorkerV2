@@ -8,6 +8,17 @@ export const GLM_SCHEMA_VERSION = 'glm-signal-4'; // 4: findings optional (not r
 export const GLM_RULE_VERSION = 'glm-qual-0.5';            // PROVISIONAL; 0.5: decision-history items never corroborate, technical labels cross-checked against the deterministic snapshot (cap, thresholds, persistence unchanged); 0.4: production influence (bounded cap, no-flip safeguard); 0.3: insufficient package -> no model call, NO_SIGNAL (0.2: AI-only chains never corroborate)
 export const GLM_MODEL = '@cf/zai-org/glm-4.7-flash';
 
+// OD-25 (2026-11-27): compact contract, added NEXT TO the legacy constants above (a legacy package hashes exactly as before).
+// Selected per run by GLM_CONTRACT = legacy | compact | ramp (ramp: only the cutoff hours in GLM_COMPACT_HOURS_UTC).
+//   input 6:  prompt-visible refs are short aliases (R01..), assigned in package order and covered by the package hash;
+//   prompt 9: short instruction set, the Worker generates every copy-only field;
+//   schema 5: the model returns judgements only (status, horizon, technical relation, learning effect, <= 3 Gemini
+//             comparisons, uncertainty, limitations); the Worker normalises it to the same output shape as glm-signal-4.
+export const GLM_COMPACT = Object.freeze({
+  input: 'glm-input-6', prompt: 'glm-prompt-9', schema: 'glm-signal-5',
+  maxRationale: 240, maxNote: 160, maxReason: 120, maxLimitation: 140, maxLimitations: 4, maxGemini: 3, maxRefsPerList: 12,
+});
+
 // Provenance classes (§2). Every input item carries exactly one.
 export const GLM_CLASSES = Object.freeze([
   'original_source',        // publisher / original document metadata

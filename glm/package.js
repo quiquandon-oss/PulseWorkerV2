@@ -234,7 +234,7 @@ export function inputQuality({ raw, kept, trimmedItems, excluded, forecasts, v1S
 }
 
 // Builds the bounded package and prompt. Items are trimmed (lowest priority last) until the prompt fits.
-export async function buildPackage({ raw, cutoffTs, chronosLedger, baseline, technical = null, learning = null }) {
+export async function buildPackage({ raw, cutoffTs, chronosLedger, baseline, technical = null, learning = null, triggerRef = null }) {
   const built = buildItems(raw, cutoffTs, chronosLedger, { technical: technical ? technical.snapshots : [], learning: learning && learning.context });
   let items = built.items.slice(0, GLM_LIMITS.maxItems);
   const header = {
@@ -285,7 +285,9 @@ export async function buildPackage({ raw, cutoffTs, chronosLedger, baseline, tec
     trimmed_by_class: count(built.items.slice(items.length), (i) => i.provenance_class),
     excluded_by_reason: count(built.excluded, (e) => e.reason),
   };
-  const hash = await sha256Hex(canonicalJson({ v: [GLM_INPUT_VERSION, GLM_PROMPT_VERSION, GLM_SCHEMA_VERSION, GLM_MODEL], header, items: pitems }));
+  // OD-25: the triggering forecast ref is part of the hash only for a per-forecast trigger run (canonicalJson drops undefined), so
+  // every other package hashes exactly as before.
+  const hash = await sha256Hex(canonicalJson({ v: [GLM_INPUT_VERSION, GLM_PROMPT_VERSION, GLM_SCHEMA_VERSION, GLM_MODEL], header, items: pitems, trg: triggerRef || undefined }));
   return {
     package_hash: hash, cutoffTs, items, excluded: built.excluded, trimmed, coverage, quality, header, forecasts: built.forecasts,
     technical: technical || null, learning: learning || null,

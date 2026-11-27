@@ -418,3 +418,60 @@ from HTTP reads: `/chart-data` 1.04M (247 calls), `/api/comparison/v1-v2` 0.89M 
 30-day trend; 0–100). Read-only, one bounded read (5 newest rows by rowid), edge-cached 5 min. `stale` after 36 h; a
 missing score is `available: false`, never 0 or 50. Stages are V1's labels (≥ 70 Extreme Capitulation, ≥ 50 High
 Bottom Probability, ≥ 30 Early Bottom Setup, else No Bottom Signal Detected). A high score is not a confirmed low.
+
+## 17. GLM compact contract and per-forecast triggers (owner decision OD-25, 2026-11-27)
+
+**Why.** Of the 42 model answers in the 50 latest ledger rows, 35 (83 %) were `invalid_output`. Causes seen in production: the
+model echoing `learning_assessment.sample` wrongly (it confused the overall sample with the matching-condition sample),
+long canonical refs truncated or invented, numbers not found in DATA, and answers cut off at the completion cap. The fix is
+not another model or a longer prompt: the Worker generates every fact it already knows, and GLM returns only judgements.
+
+**What was added (nothing was removed).** The legacy contract (`glm-input-5` / `glm-prompt-8` / `glm-signal-4`, validator,
+fence stripping, trimming, "covered" markers) is untouched and selectable. New code is in `glm/compact.js` plus small hooks in
+`glm/runner.js` and an optional `triggerRef` in `glm/package.js` (it changes a hash only for a per-forecast trigger run).
+
+| Flag | Values | Meaning |
+|---|---|---|
+| `GLM_CONTRACT` | `legacy` (default) / `compact` / `ramp` | contract used per run; `ramp` = compact only at the cutoff hours in `GLM_COMPACT_HOURS_UTC` |
+| `GLM_COMPACT_HOURS_UTC` | e.g. `5,10,14,19,22` | cutoff hours that use the compact contract under `ramp` |
+| `GLM_TRIGGER_MODE` | `covered` (default) / `per_forecast` | how TimesFM / Chronos forecast triggers are accounted |
+
+**Compact contract (`glm-input-6` / `glm-prompt-9` / `glm-signal-5`).**
+- The prompt-visible refs are aliases `R01…`, assigned in package order. The alias list is part of the package hash. The model
+  sees and returns aliases only; the Worker resolves them through the exact map of that run (no fuzzy matching, unknown or
+  duplicate aliases are invalid) and stores canonical refs. If a canonical ref would stay visible in the DATA block, the compact
+  build is refused and that run uses the legacy contract.
+- The model returns: `status`, `horizons` (one 24 h horizon), `technical_relation` + `technical_note`, `learning_effect` +
+  `learning_note`, up to 3 `gemini_vs_original`, `uncertainty`, up to 4 `limitations`. No findings, no learning ref or sample,
+  no technical labels, no forecast directions, no figures.
+- The Worker generates and attaches: technical ref, trend, momentum, volatility, indicator agreement and ATR risk (from the
+  deterministic snapshot), the learning ref and the authoritative matching-condition sample, TimesFM / Chronos directions and
+  agreement (from the forecast records), deterministic limitations for degraded or missing input groups, `findings: []`. The
+  normalised output has the same shape as `glm-signal-4`, so qualification, the 0.03 cap, no-flip, persistence, the APIs and the
+  frontend are unchanged.
+- Strict validation, no repair: raw JSON only (a code fence is rejected, not stripped), exact keys and enums, length and array
+  limits, no duplicate aliases, truncation (output tokens reached the cap) is invalid even if the text parses, no figures in
+  sentences (model and timeframe names such as V2, TimesFM 2.5, 24h are allowed), `more_confidence` only with a `usable` sample,
+  the decision-history item can never be cited as support, and Gemini comparisons must follow the real derivation chain (a
+  metadata-only original can only be `unverifiable` / `no_original`).
+- No retry, no second model, no extra inference. An invalid answer stays accounted in the Neuron ledger and gives `NO_SIGNAL`.
+
+**Per-forecast triggers (`GLM_TRIGGER_MODE = per_forecast`).** Each TimesFM and Chronos forecast ref is its own opportunity and
+gets its own analysis. The trigger ref is part of that run's package hash, so two forecasts never collapse into one package; the
+same forecast with the same package is idempotent. One inference per invocation (D1 and CPU bounds): the existing scheduled
+invocation runs the oldest pending forecast, otherwise the plain scheduled analysis; the others stay unmarked until the next
+scheduled hour (no new cron). The 07:00 run and scheduled runs never mark a forecast as covered. At budget exhaustion each pending
+forecast gets its own `skipped_budget` record. `covered` mode is unchanged and still available.
+
+**Read-only telemetry.** `GET /api/glm/quality?limit=` (one bounded read of the run ledger, no migration): per contract, model
+calls, valid / no-conclusion / invalid answers, invalid answers by cause (schema, alias or ref, numeric figure, truncation,
+provenance, logical mismatch, JSON shape), tokens, Neurons, first-attempt validity, and per-trigger states for TimesFM and
+Chronos. `GET /api/glm/status` shows `contract` (mode, hours, versions, trigger mode).
+
+**Rollout and rollback.** Deploy 1 sets `GLM_CONTRACT = ramp` with `5,10,14,19,22` and `GLM_TRIGGER_MODE = covered`: the compact
+contract runs on 5 of the 10 daily analyses and the legacy contract on the others, so both are measured on the same day at no
+extra inference. Deploy 2 (after the ramp is read) sets `compact` on every hour and `per_forecast`. Rollback is a one-line value
+change (`GLM_CONTRACT = "legacy"`, `GLM_TRIGGER_MODE = "covered"`) through the normal deploy. Unchanged: the model, the 5,000-Neuron
+budget and its atomic reservation, the cron, the output cap (3,500; a lower cap waits for the longest validated compact answer),
+qualification thresholds, the 0.03 influence cap, no-flip, persistence, V1 and V2. Response validity is not evidence that GLM
+improves prediction accuracy.

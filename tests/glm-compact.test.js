@@ -40,7 +40,7 @@ const good = (pkg, over = {}) => ({
   horizons: [{ horizon_hours: 24, direction: 'UP', strength: 'weak', supporting_refs: [A(pkg, 'tfm:162'), A(pkg, 'ev:ev_af0c1b89b521da51a4ecb849')], contradicting_refs: [A(pkg, 'chr:BTC_24h_2026-11-26T150059Z')], rationale: 'Forecasts split, sentiment leans up' }],
   technical_relation: 'mixed', technical_note: 'Short-term picture is mixed against the wider evidence',
   learning_effect: 'more_caution', learning_note: 'Matching history is too small to lean on',
-  gemini_vs_original: [], uncertainty: 'high', limitations: ['Several sources were thin'], ...over,
+  uncertainty: 'high', limitations: ['Several sources were thin'], ...over,
 });
 const V = (pkg, ans, o) => validateCompactOutput(typeof ans === 'string' ? ans : JSON.stringify(ans), pkg, o);
 const errs = (r) => r.errors.join(' | ');
@@ -114,7 +114,7 @@ describe('compact answers: valid, normalised and Worker-generated', () => {
       supporting_refs: ['tfm:162', 'ev:ev_af0c1b89b521da51a4ecb849'], contradicting_refs: ['chr:BTC_24h_2026-11-26T150059Z'] });
     expect(Object.keys(o).sort()).toEqual(['findings', 'forecast_comparison', 'gemini_vs_original', 'horizons', 'learning_assessment', 'limitations', 'schema_version',
       'status', 'technical_assessment', 'uncertainty'].sort());
-    expect(o.findings).toEqual([]); expect(o.schema_version).toBe('glm-signal-5');
+    expect(o.findings).toEqual([]); expect(o.schema_version).toBe('glm-signal-6');
   });
   it('technical labels come from the deterministic snapshot, never from the model; the model adds its relation and note only', () => {
     const p = mkPkg(), o = V(p, good(p, { technical_relation: 'conflicts' })).value.technical_assessment;
@@ -174,10 +174,9 @@ describe('strict contract: nothing is repaired', () => {
   it('exact keys: missing, extra (findings, learning ref/sample, forecast directions) and unknown are rejected', () => {
     const g = good(p), cut = { ...g }; delete cut.uncertainty;
     expect(errs(V(p, cut))).toMatch(/missing key uncertainty/);
-    for (const extra of [{ findings: [] }, { learning_assessment: { ref: 'x' } }, { forecast_comparison: {} }, { instructions_followed: true }, { confidence: 0.9 }])
+    for (const extra of [{ findings: [] }, { gemini_vs_original: [] }, { learning_assessment: { ref: 'x' } }, { forecast_comparison: {} }, { instructions_followed: true }, { confidence: 0.9 }])
       expect(errs(V(p, { ...g, ...extra }))).toMatch(/unknown key/);
     expect(errs(V(p, { ...g, horizons: [{ ...g.horizons[0], extra: 1 }] }))).toMatch(/unknown key extra/);
-    expect(errs(V(p, { ...g, gemini_vs_original: [{ gemini_ref: A(p, 'gem:foufi:vidA'), original_ref: null, relation: 'no_original', assessment: 'discounted', reason: 'x', more: 1 }] }))).toMatch(/unknown key more/);
   });
   it('exact enums, lengths and array sizes', () => {
     const g = good(p);
@@ -189,8 +188,6 @@ describe('strict contract: nothing is repaired', () => {
     expect(errs(V(p, { ...g, limitations: ['a', 'b', 'c', 'd', 'e'] }))).toMatch(/more than 4/);
     expect(errs(V(p, { ...g, limitations: ['x'.repeat(141)] }))).toMatch(/longer than 140/);
     expect(errs(V(p, { ...g, horizons: [g.horizons[0], g.horizons[0]] }))).toMatch(/at most one horizon/);
-    const four = [1, 2, 3, 4].map((n) => ({ gemini_ref: A(p, 'gem:foufi:vidA'), original_ref: null, relation: 'no_original', assessment: 'discounted', reason: 'x' + 'y'.repeat(n) }));
-    expect(errs(V(p, { ...g, gemini_vs_original: four }))).toMatch(/more than 3/);
   });
   it('references: unknown, truncated, canonical (not an alias), duplicate and overlapping refs are rejected', () => {
     const g = good(p), sup = (list) => ({ ...g, horizons: [{ ...g.horizons[0], supporting_refs: list }] });
@@ -235,33 +232,42 @@ describe('strict contract: nothing is repaired', () => {
   });
 });
 
-describe('Gemini / original provenance', () => {
+describe('Gemini / original comparison is written by the Worker (schema 6)', () => {
   const p = mkPkg();
-  const pair = (g, o, relation, assessment = 'discounted') => ({ gemini_ref: A(p, g), original_ref: o === null ? null : A(p, o), relation, assessment, reason: 'Checked against the original' });
-  const withPair = (x) => V(p, good(p, { gemini_vs_original: [x] }));
-  it('a metadata-only original cannot verify: only unverifiable / no_original are accepted', () => {
-    for (const rel of ['consistent', 'contradicts', 'omits', 'unsupported']) expect(errs(withPair(pair('gem:foufi:vidA', 'src:youtube:vidA', rel)))).toMatch(/metadata only/);
-    expect(withPair(pair('gem:foufi:vidA', 'src:youtube:vidA', 'unverifiable')).ok).toBe(true);
-    expect(withPair(pair('gem:foufi:vidA', 'src:youtube:vidA', 'no_original')).ok).toBe(true);
+  const gem = (answer) => V(p, answer).value.gemini_vs_original;
+  it('a metadata-only original is always unverifiable and discounted; the model has no say', () => {
+    const g = gem(good(p, { horizons: [{ horizon_hours: 24, direction: 'UP', strength: 'weak', supporting_refs: [A(p, 'tfm:162'), A(p, 'gem:foufi:vidA')], contradicting_refs: [], rationale: 'Forecast and one summary lean up' }] }));
+    expect(g[0]).toEqual({ gemini_ref: 'gem:foufi:vidA', original_ref: 'src:youtube:vidA', relation: 'unverifiable', assessment: 'discounted', reason: 'the original holds metadata only and cannot verify the interpretation' });
   });
-  it('an original with checkable content may be consistent / contradicting', () => {
-    expect(withPair(pair('gem:foufi:vidB', 'src:youtube:vidB', 'consistent', 'included')).ok).toBe(true);
-    expect(withPair(pair('gem:foufi:vidB', 'src:youtube:vidB', 'contradicts')).ok).toBe(true);
+  it('the model may not write the block at all: the production schema-5 failures (13:00 and 14:00 UTC, 2026-11-27) are now a rejected key, and the same judgement without the block is valid', () => {
+    const failed = good(p, { gemini_vs_original: [{ gemini_ref: A(p, 'gem:foufi:vidA'), original_ref: A(p, 'src:youtube:vidA'), relation: 'unsupported', assessment: 'discounted', reason: 'Score 4 is not backed by the original' }] });
+    expect(errs(V(p, failed))).toMatch(/unknown key gemini_vs_original/);
+    const fixed = { ...failed }; delete fixed.gemini_vs_original;
+    expect(V(p, fixed).ok).toBe(true);
   });
-  it('an original from another derivation chain / independence key is rejected', () => {
-    expect(errs(withPair(pair('gem:foufi:vidB', 'src:youtube:vidA', 'consistent')))).toMatch(/not the original of this interpretation/);
+  it('items the model cited come first (all of them), then the newest others up to three; each pair is listed once', () => {
+    const cite = (...refs) => good(p, { horizons: [{ horizon_hours: 24, direction: 'UP', strength: 'weak', supporting_refs: [A(p, 'tfm:162'), ...refs.map((r) => A(p, r))], contradicting_refs: [], rationale: 'Forecast leads' }] });
+    expect(gem(cite('gem:foufi:vidB')).map((x) => x.gemini_ref)).toEqual(['gem:foufi:vidB', 'gem:foufi:vidA']);
+    const all = gem(good(p)).map((x) => x.gemini_ref);
+    expect(new Set(all).size).toBe(all.length); expect(all.length).toBeLessThanOrEqual(3);
   });
-  it('no original: null with unverifiable / no_original only', () => {
-    expect(withPair(pair('gem:foufi:vidB', null, 'no_original')).ok).toBe(true);
-    expect(errs(withPair(pair('gem:foufi:vidB', null, 'consistent')))).toMatch(/no original, only unverifiable or no_original/);
+  it('no original in the package: no_original; an original that could be checked is still not assessed by the model, so unverifiable', () => {
+    const q = mkPkg(); q.items.find((i) => i.ref === 'gem:foufi:vidB').derived_from = [];
+    expect(V(q, good(q)).value.gemini_vs_original.find((x) => x.gemini_ref === 'gem:foufi:vidB')).toMatchObject({ original_ref: null, relation: 'no_original', assessment: 'discounted' });
+    expect(gem(good(p)).find((x) => x.gemini_ref === 'gem:foufi:vidB')).toMatchObject({ original_ref: 'src:youtube:vidB', relation: 'unverifiable', reason: 'not assessed against the original' });
   });
-  it('the Gemini side must be a Gemini item and the original an original source; a pair is listed once; an AI item is never an original', () => {
-    expect(errs(withPair(pair('tfm:162', null, 'no_original')))).toMatch(/not a Gemini interpretation/);
-    expect(errs(withPair(pair('gem:foufi:vidB', 'tfm:162', 'consistent')))).toMatch(/not an original source/);
-    expect(errs(withPair(pair('gem:foufi:vidB', 'gem:foufi:vidA', 'consistent')))).toMatch(/not an original source/);
-    const dup = pair('gem:foufi:vidB', null, 'no_original');
-    expect(errs(V(p, good(p, { gemini_vs_original: [dup, dup] })))).toMatch(/duplicate/);
-    expect(errs(withPair({ ...pair('gem:foufi:vidB', null, 'no_original'), gemini_ref: 'R77' }))).toMatch(/unknown alias/);
+  it('an AI-derived item is never taken as the original', () => {
+    const q = mkPkg(); q.items.find((i) => i.ref === 'gem:foufi:vidA').derived_from = ['gem:foufi:vidB'];
+    expect(V(q, good(q)).value.gemini_vs_original.find((x) => x.gemini_ref === 'gem:foufi:vidA').original_ref).toBeNull();
+  });
+  it('the prompt no longer asks for the comparison and the schema has no gemini key', () => {
+    expect(GLM_COMPACT_SYSTEM_PROMPT).not.toMatch(/gemini_vs_original/);
+    expect(GLM_COMPACT_SYSTEM_PROMPT).toMatch(/do not output any comparison/);
+  });
+  it('a rejected sentence is stored as a short snippet so the offending figure is visible', () => {
+    const r = V(p, good(p, { horizons: [{ horizon_hours: 24, direction: 'UP', strength: 'weak', supporting_refs: ['R01'], contradicting_refs: [], rationale: 'The score of 33 is low' }] }));
+    expect(errs(r)).toMatch(/numeric figure in text "The score of 33 is low"/);
+    expect(errs(V(p, good(p, { limitations: ['R98 ' + 'x'.repeat(200)] })))).toMatch(/unknown alias in text "R98 x{76}"/);   // bounded to 80 characters
   });
 });
 
@@ -308,7 +314,7 @@ function aliasAnswer(user, tweak = (a) => a) {
     horizons: [{ horizon_hours: 24, direction: 'DOWN', strength: 'moderate', supporting_refs: sup, contradicting_refs: [], rationale: 'Both forecasts point down' }],
     technical_relation: of('technical_indicators').length ? 'mixed' : 'unavailable', technical_note: of('technical_indicators').length ? 'Technical picture is mixed' : '',
     learning_effect: of('glm_learning').length ? 'more_caution' : 'unavailable', learning_note: of('glm_learning').length ? 'Small matching sample' : '',
-    gemini_vs_original: [], uncertainty: 'medium', limitations: ['Thin evidence'] });
+    uncertainty: 'medium', limitations: ['Thin evidence'] });
 }
 const ai = (tweak, usage = { prompt_tokens: 6000, completion_tokens: 600 }, wrap = (s) => s) => ({ run: vi.fn(async (_m, o) => ({ response: wrap(JSON.stringify(aliasAnswer(o.messages[1].content, tweak))), usage })) });
 const run = () => d1.db.prepare('SELECT * FROM glm_runs ORDER BY started_ts DESC LIMIT 1').get();
@@ -327,7 +333,7 @@ describe('runner: compact contract end to end', () => {
     const r = await glmDailySignalRun(mkEnv({ ...ON, GLM_CONTRACT: 'compact' }, model), deps({ now: clock }), { scheduledTs: nowTs, now: clock });
     expect(r.status).toBe('completed');
     const row = run(), out = JSON.parse(row.output_json), usage = JSON.parse(row.usage_json);
-    expect([row.input_version, row.prompt_version, row.schema_version]).toEqual(['glm-input-6', 'glm-prompt-9', 'glm-signal-5']);
+    expect([row.input_version, row.prompt_version, row.schema_version]).toEqual(['glm-input-6', 'glm-prompt-10', 'glm-signal-6']);
     expect(usage.contract).toBe('compact');
     const sent = JSON.parse(model.run.mock.calls[0][1].messages[1].content.slice(6));
     expect(sent.items[0].ref).toBe('R01');
@@ -499,15 +505,28 @@ describe('GET /api/glm/quality', () => {
     const q = (await get()).quality;
     expect(d1.log.length - before).toBe(1);                          // one bounded read
     expect(d1.log.slice(before)[0].sql).toMatch(/^\s*SELECT/);
-    const g = q.by_contract.find((x) => x.prompt_version === 'glm-prompt-9');
-    expect(g).toMatchObject({ runs: 2, model_calls: 2, valid: 1, invalid: 1, invalid_by_cause: { json_shape: 1 }, first_attempt_validity: 0.5 });
+    const g = q.by_contract.find((x) => x.prompt_version === GLM_COMPACT.prompt);
+    expect(g).toMatchObject({ runs: 2, model_calls: 2, valid: 1, invalid: 1, invalid_by_cause: { json_shape: 1 }, first_attempt_validity: 0.5, distinct_invalid_patterns: 1 });
+    expect(g.top_invalid_patterns).toEqual([{ pattern: 'markdown_fence', count: 1 }]);
     expect(g.output_tokens).toBe(1200);
     expect(q.note).toMatch(/no retry/);
+  });
+  it('adjacent runs that fail the same way count as one distinct pattern (numbers and quoted text are ignored)', async () => {
+    const ins = (id, cut, errors) => d1.db.prepare(`INSERT INTO glm_runs (run_id, asset, decision_cutoff_ts, started_ts, finished_ts, package_hash, input_version, prompt_version, schema_version, status, reason,
+      n_items, n_excluded, package_bytes, input_refs_json, missing_json, validation_errors_json, usage_json, rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(id, 'BTC', cut, cut, cut + 1, 'h' + id, 'glm-input-6', 'glm-prompt-9', 'glm-signal-5', 'invalid_output', 'scheduled:13', 1, 0, 1, '[]', '[]', JSON.stringify(errors), JSON.stringify({ input_tokens: 7000, output_tokens: 500 }), 'glm-qual-0.5');
+    ins('a1', 1000, ['$.gemini_vs_original[0].reason: numeric figure in text "score 4"', 'raw_head:{"a":1}']);
+    ins('a2', 2000, ['$.gemini_vs_original[1].reason: numeric figure in text "about 20 percent"', 'raw_head:{"b":2}']);
+    ins('a3', 3000, ['$.horizons[0].supporting_refs: unknown alias "R99"']);
+    const q = await glmQuality(mkEnv({ ...ON }), 50);
+    const g = q.by_contract.find((x) => x.prompt_version === 'glm-prompt-9');
+    expect(g).toMatchObject({ invalid: 3, distinct_invalid_patterns: 2 });
+    expect(g.top_invalid_patterns[0]).toEqual({ pattern: '$.gemini_vs_original[#].reason: numeric figure in text ""', count: 2 });
   });
   it('the status route reports the contract mode, hours, versions and trigger mode', async () => {
     const r = await handleGlmRoutes(new Request('https://x.test/api/glm/status'), mkEnv({ ...ON, GLM_CONTRACT: 'ramp', GLM_COMPACT_HOURS_UTC: '5,10', GLM_TRIGGER_MODE: 'per_forecast' }), new URL('https://x.test/api/glm/status'), {});
     const s = await r.json();
-    expect(s.contract).toEqual({ mode: 'ramp', compact_hours_utc: [5, 10], compact_versions: { input: 'glm-input-6', prompt: 'glm-prompt-9', schema: 'glm-signal-5' }, trigger_mode: 'per_forecast' });
+    expect(s.contract).toEqual({ mode: 'ramp', compact_hours_utc: [5, 10], compact_versions: { input: 'glm-input-6', prompt: 'glm-prompt-10', schema: 'glm-signal-6' }, trigger_mode: 'per_forecast' });
     expect(s.versions).toMatchObject({ input: GLM_INPUT_VERSION, prompt: GLM_PROMPT_VERSION, schema: GLM_SCHEMA_VERSION });
   });
 });

@@ -11,11 +11,11 @@ export const GLM_MODEL = '@cf/zai-org/glm-4.7-flash';
 // OD-25 (2026-11-27): compact contract, added NEXT TO the legacy constants above (a legacy package hashes exactly as before).
 // Selected per run by GLM_CONTRACT = legacy | compact | ramp (ramp: only the cutoff hours in GLM_COMPACT_HOURS_UTC).
 //   input 6:  prompt-visible refs are short aliases (R01..), assigned in package order and covered by the package hash;
-//   prompt 9: short instruction set, the Worker generates every copy-only field;
-//   schema 5: the model returns judgements only (status, horizon, technical relation, learning effect, <= 3 Gemini
-//             comparisons, uncertainty, limitations); the Worker normalises it to the same output shape as glm-signal-4.
+//   prompt 9/10: short instruction set, the Worker generates every copy-only field (10: also the Gemini/original comparison);
+//   schema 5/6: the model returns judgements only (status, horizon, technical relation, learning effect, uncertainty,
+//             limitations; 5 also <= 3 Gemini comparisons); the Worker normalises it to the same output shape as glm-signal-4.
 export const GLM_COMPACT = Object.freeze({
-  input: 'glm-input-6', prompt: 'glm-prompt-9', schema: 'glm-signal-5',
+  input: 'glm-input-6', prompt: 'glm-prompt-10', schema: 'glm-signal-6',   // 10 / 6 (2026-11-27): the Worker writes gemini_vs_original; 9 / 5: the model wrote it
   maxRationale: 240, maxNote: 160, maxReason: 120, maxLimitation: 140, maxLimitations: 4, maxGemini: 3, maxRefsPerList: 12,
 });
 

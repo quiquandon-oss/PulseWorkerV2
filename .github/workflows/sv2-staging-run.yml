@@ -18,6 +18,8 @@ on:
           - sync,v2,collect
           - glm_probe
           - glm_daily,glm_tick_probe
+          - v3
+          - sync,v2,v3
 
 permissions: {}
 

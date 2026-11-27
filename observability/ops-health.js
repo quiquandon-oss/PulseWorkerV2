@@ -271,7 +271,7 @@ export async function getOpsHealth(env, { now = Date.now(), freshness = null, ch
   // OD-23 (2026-11-22): the daily trigger became '0 2,5,7,10,11,14,17,19,22,23 * * *' (07:00 daily jobs + scheduled GLM
   // hours); the old key still counts for days recorded before the change.
   const newest = (...xs) => xs.filter((x) => x != null).reduce((m, x) => (m == null || x > m ? x : m), null);
-  const hourly = scheduledLast('0 * * * *'), dailyCron = newest(scheduledLast('0 7 * * *'), scheduledLast('0 2,5,7,10,11,14,17,19,22,23 * * *'));
+  const hourly = scheduledLast('0 * * * *'), dailyCron = newest(scheduledLast('0 7 * * *'), scheduledLast('0 2,5,7,10,11,14,17,19,22,23 * * *'), scheduledLast('0 2,5,7,10,11,13,14,16,17,19,20,22,23 * * *'));
   add({ id: 'cron_hourly', name: 'Scheduled cron: hourly (0 * * * *)', category: 'infra', source: 'D1 d1_usage_daily (scheduled invocations)', ev: { readable: usage.ok, lastSuccessTs: hourly, lastAttemptTs: hourly, expectedMs: H, graceMs: 30 * 60e3 } });
   add({ id: 'cron_daily', name: 'Scheduled cron: daily 07:00 + GLM hours', category: 'infra', source: 'D1 d1_usage_daily (scheduled invocations)', ev: { readable: usage.ok, lastSuccessTs: dailyCron, lastAttemptTs: dailyCron, expectedMs: D, graceMs: H } });
   const lastCall = ledger.rows[0];

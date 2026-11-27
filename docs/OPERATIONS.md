@@ -486,3 +486,22 @@ the 07:00 run per day, an amendment of the "up to 10 a day" of OD-23. At about 4
 far below the 5,000 budget. Persistence still compares with the previous day's signal, so more runs a day do not make a
 direction eligible faster. Rollback: `GLM_CONTRACT = "legacy"` and the previous cron string. `GLM_COMPACT_HOURS_UTC` is only read
 under `ramp`.
+
+### 17.2 Amendment, 2026-11-27 (schema 6: the Worker writes the Gemini comparison)
+
+First compact results (4 calls: 2 `no_conclusion`, 2 `invalid_output`): every validation error of both invalid runs (13:00 and
+14:00 UTC) was in `gemini_vs_original`: the model claimed a relation against a metadata-only original (not allowed) and wrote a
+figure in a reason. The rest of those answers (UP, moderate, four supporting refs, technical relation, learning effect) was
+complete. Both runs were also near-identical (same evidence, temperature 0), i.e. one failure mode seen twice.
+
+Change (`glm-prompt-10` / `glm-signal-6`, input unchanged): the model no longer returns `gemini_vs_original` (an extra key is
+rejected). The Worker builds it from the package: for every Gemini interpretation the model cited, then the newest others up to
+three, the relation is `no_original` without an original, otherwise `unverifiable` (an original holding metadata only cannot
+verify it, and the model does not assess checkable originals yet), the assessment is `discounted`, and the reason is a fixed
+sentence. This is what the schema-5 validator demanded of the model and what qualification already assumed (an AI-only chain never
+corroborates; discounted Gemini support is dropped), so signals are qualified exactly as before. When a checkable original exists,
+a model judgement can be added under a new schema version.
+
+Diagnostics: a rejected sentence is stored as a snippet of at most 80 characters in its validation error. `GET /api/glm/quality`
+adds `distinct_invalid_patterns` and `top_invalid_patterns` (digits and quoted text ignored), because adjacent hourly runs
+often see the same evidence. The no-figures rule is unchanged: no other field has failed it yet.

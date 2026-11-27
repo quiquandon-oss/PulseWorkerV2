@@ -771,7 +771,7 @@ export async function glmQuality(env, limit = 200) {
     if (m) bump(trig[m[1] === 'tfm' ? 'timesfm' : 'chronos'], x.status);
     const key = `${x.prompt_version || 'unknown'}|${x.schema_version || 'unknown'}`;
     const g = by[key] || (by[key] = { prompt_version: x.prompt_version, schema_version: x.schema_version, runs: 0, model_calls: 0, valid: 0, no_conclusion: 0,
-      invalid: 0, other_status: {}, invalid_by_cause: {}, input_tokens: 0, output_tokens: 0, actual_neurons: 0, reserved_neurons: 0 });
+      invalid: 0, other_status: {}, invalid_by_cause: {}, patterns: {}, input_tokens: 0, output_tokens: 0, actual_neurons: 0, reserved_neurons: 0 });
     g.runs += 1;
     const called = u.input_tokens != null || ['completed', 'no_conclusion', 'invalid_output'].includes(x.status);
     if (called) {
@@ -780,10 +780,18 @@ export async function glmQuality(env, limit = 200) {
     }
     if (x.status === 'completed') g.valid += 1;
     else if (x.status === 'no_conclusion' || x.status === 'insufficient_evidence' && called) g.no_conclusion += 1;
-    else if (x.status === 'invalid_output') { g.invalid += 1; bump(g.invalid_by_cause, classifyInvalid(jparse(x.validation_errors_json, []))); }
+    else if (x.status === 'invalid_output') {
+      const ve = jparse(x.validation_errors_json, []);
+      g.invalid += 1; bump(g.invalid_by_cause, classifyInvalid(ve));
+      // adjacent hourly runs often see the same evidence and fail the same way: count distinct failure patterns too
+      const sig = (Array.isArray(ve) ? ve : []).filter((e) => typeof e === 'string' && !/^raw_(chars|head|tail):/.test(e))
+        .map((e) => e.replace(/"[^"]*"/g, '""').replace(/\d+/g, '#')).sort().slice(0, 4).join(' | ') || 'unspecified';
+      bump(g.patterns, sig);
+    }
     else bump(g.other_status, x.status);
   }
-  const groups = Object.values(by).map((g) => ({ ...g, actual_neurons: Math.round(g.actual_neurons * 100) / 100, reserved_neurons: Math.round(g.reserved_neurons * 100) / 100,
+  const groups = Object.values(by).map(({ patterns, ...g }) => ({ ...g, distinct_invalid_patterns: Object.keys(patterns).length,
+    top_invalid_patterns: Object.entries(patterns).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([pattern, count]) => ({ pattern: pattern.slice(0, 300), count })), actual_neurons: Math.round(g.actual_neurons * 100) / 100, reserved_neurons: Math.round(g.reserved_neurons * 100) / 100,
     first_attempt_validity: g.model_calls ? Math.round((g.valid + g.no_conclusion) / g.model_calls * 1e4) / 1e4 : null }));
   return { rows_read: rows.length, limit, note: 'validity = completed or no_conclusion answers / model calls; there is no retry, repair or second model', by_contract: groups, triggers: trig };
 }

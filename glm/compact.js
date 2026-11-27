@@ -52,17 +52,16 @@ export const GLM_COMPACT_SYSTEM_PROMPT = [
   '5. TimesFM and Chronos are separate forecasts; their directions are supplied by the Worker. Do not restate them; disagreement stays visible.',
   '6. Technical items are deterministic context: ATR and volatility measure risk, never direction; EMA, MACD and momentum are ONE correlated group. Say only whether the technical picture corroborates or conflicts with the other evidence (technical_relation). Do not restate indicator values or labels.',
   '7. The glm_learning item is context only: never cite it in supporting_refs or contradicting_refs. Its "sample" label is authoritative and is attached by the Worker; do not output it. Choose learning_effect more_confidence only when that sample is "usable".',
-  '8. Gemini items are AI interpretations, never verified facts. Compare at most 3 material Gemini/original pairs. An original that has metadata only cannot verify the interpretation: use unverifiable or no_original. AI-only evidence never corroborates on its own.',
+  '8. Gemini items are AI interpretations, never verified facts, and AI-only evidence never corroborates on its own. The Worker compares each Gemini item with its original; do not output any comparison. Mention a Gemini item in the rationale or in limitations only if it matters.',
   '9. If the evidence is thin, stale, contradictory, incomplete or one-sided, answer no_conclusion or insufficient_evidence. That is a valid answer. Do not force a direction.',
   '10. Write no numbers in sentences (no scores, prices, percentages, dates); the Worker supplies all figures. Keep sentences short.',
-  'Return ONLY a raw JSON object (no markdown, no code fence, no comment) with exactly these keys, in this order: status, horizons, technical_relation, technical_note, learning_effect, learning_note, gemini_vs_original, uncertainty, limitations.',
+  'Return ONLY a raw JSON object (no markdown, no code fence, no comment) with exactly these keys, in this order: status, horizons, technical_relation, technical_note, learning_effect, learning_note, uncertainty, limitations.',
   'status: "completed" | "no_conclusion" | "insufficient_evidence".',
   `horizons: [{"horizon_hours":24,"direction":"UP"|"DOWN"|"NEUTRAL","strength":"weak"|"moderate"|"strong","supporting_refs":["R01"],"contradicting_refs":[],"rationale":"<=${GLM_COMPACT.maxRationale} chars"}] (exactly one entry when status is completed; when it is not completed, [] or one NEUTRAL entry; UP/DOWN needs at least one supporting alias).`,
   'technical_relation: "corroborates"|"conflicts"|"mixed"|"no_other_evidence"|"unavailable" ("unavailable" when DATA has no technical item).',
   `technical_note: "<=${GLM_COMPACT.maxNote} chars" ("" when there is no technical item).`,
   'learning_effect: "more_caution"|"more_confidence"|"no_change"|"unavailable" ("unavailable" when DATA has no glm_learning item).',
   `learning_note: "<=${GLM_COMPACT.maxNote} chars" ("" when there is no glm_learning item).`,
-  `gemini_vs_original: [{"gemini_ref":"R..","original_ref":"R.."|null,"relation":"consistent"|"contradicts"|"omits"|"unsupported"|"unverifiable"|"no_original","assessment":"included"|"discounted"|"excluded","reason":"<=${GLM_COMPACT.maxReason} chars"}] (at most ${GLM_COMPACT.maxGemini}; [] when none is material; original_ref null only with unverifiable or no_original).`,
   `uncertainty: "low"|"medium"|"high". limitations: [strings <=${GLM_COMPACT.maxLimitation} chars] (at most ${GLM_COMPACT.maxLimitations}).`,
 ].join('\n');
 
@@ -93,25 +92,23 @@ const DIR = ['UP', 'DOWN', 'NEUTRAL'];
 const STRENGTH = ['weak', 'moderate', 'strong'];
 const TREL = ['corroborates', 'conflicts', 'mixed', 'no_other_evidence', 'unavailable'];
 const LEFF = ['more_caution', 'more_confidence', 'no_change', 'unavailable'];
-const REL = ['consistent', 'contradicts', 'omits', 'unsupported', 'unverifiable', 'no_original'];
-const ASSESS = ['included', 'discounted', 'excluded'];
 const UNC = ['low', 'medium', 'high'];
-const TOP = ['status', 'horizons', 'technical_relation', 'technical_note', 'learning_effect', 'learning_note', 'gemini_vs_original', 'uncertainty', 'limitations'];
+const TOP = ['status', 'horizons', 'technical_relation', 'technical_note', 'learning_effect', 'learning_note', 'uncertainty', 'limitations'];
 const H_KEYS = ['horizon_hours', 'direction', 'strength', 'supporting_refs', 'contradicting_refs', 'rationale'];
-const G_KEYS = ['gemini_ref', 'original_ref', 'relation', 'assessment', 'reason'];
 const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
 // Tokens that legitimately contain digits in prose (model and timeframe names); every other figure is rejected.
 const DIGIT_OK = /\b(?:V[12]|TimesFM(?:\s?2\.5)?|Chronos(?:-?2)?|(?:24|12|4)\s?-?\s?h(?:ours?)?|1\s?-?\s?d(?:ay)?|EMA(?:12|26)|ATR14|RSI14|momentum10)\b/gi;
 
 // Free text: a string within its length, no figures, only known aliases (replaced by their canonical refs after validation).
+const snip = (x) => JSON.stringify(String(x).replace(/[\u0000-\u001f\u007f]+/g, ' ').slice(0, 80));   // bounded, so a rejected sentence is diagnosable
 function text(x, max, path, errs, alias) {
   if (typeof x !== 'string') { errs.push(`${path}: not a string`); return ''; }
   if (x.length > max) errs.push(`${path}: longer than ${max}`);
   let bad = false;
   const out = x.replace(/\bR\d{2,3}\b/g, (a) => { if (alias.toRef.has(a)) return alias.toRef.get(a); bad = true; return a; });
-  if (bad) errs.push(`${path}: unknown alias in text`);
+  if (bad) errs.push(`${path}: unknown alias in text ${snip(x)}`);
   const stripped = x.replace(/\bR\d{2,3}\b/g, '').replace(DIGIT_OK, '');
-  if (/\d/.test(stripped)) errs.push(`${path}: numeric figure in text`);
+  if (/\d/.test(stripped)) errs.push(`${path}: numeric figure in text ${snip(x)}`);
   return out;
 }
 function enumOf(x, vals, path, errs) { if (!vals.includes(x)) errs.push(`${path}: invalid value ${JSON.stringify(x)?.slice(0, 40)}`); }
@@ -183,37 +180,6 @@ export function validateCompactOutput(raw, pkg, { outputTokens = null } = {}) {
   if (!li && !['unavailable', 'no_change'].includes(v.learning_effect)) errs.push('$.learning_effect: no decision history is in the package');
   if (li && v.learning_effect === 'more_confidence' && li.content?.sample !== 'usable') errs.push(`$.learning_effect: more_confidence needs a usable sample (${li.content?.sample})`);
 
-  const gemini = [];
-  if (!Array.isArray(v.gemini_vs_original)) errs.push('$.gemini_vs_original: not an array');
-  else {
-    if (v.gemini_vs_original.length > GLM_COMPACT.maxGemini) errs.push(`$.gemini_vs_original: more than ${GLM_COMPACT.maxGemini}`);
-    const seenG = new Set();
-    v.gemini_vs_original.forEach((g, i) => {
-      const p = `$.gemini_vs_original[${i}]`;
-      if (!isObj(g)) { errs.push(`${p}: not an object`); return; }
-      for (const k of Object.keys(g)) if (!G_KEYS.includes(k)) errs.push(`${p}: unknown key ${k}`);
-      for (const k of G_KEYS) if (!(k in g)) errs.push(`${p}: missing key ${k}`);
-      enumOf(g.relation, REL, `${p}.relation`, errs); enumOf(g.assessment, ASSESS, `${p}.assessment`, errs);
-      const reason = text(g.reason, GLM_COMPACT.maxReason, `${p}.reason`, errs, alias);
-      let gItem = null, oItem = null, gRef = null, oRef = null;
-      if (typeof g.gemini_ref !== 'string' || !alias.toRef.has(g.gemini_ref)) errs.push(`${p}.gemini_ref: unknown alias`);
-      else {
-        gRef = alias.toRef.get(g.gemini_ref); gItem = items.get(gRef);
-        if (seenG.has(gRef)) errs.push(`${p}.gemini_ref: duplicate`); seenG.add(gRef);
-        if (!gItem || gItem.provenance_class !== 'gemini_interpretation') errs.push(`${p}.gemini_ref: not a Gemini interpretation`);
-      }
-      if (g.original_ref === null) {
-        if (!['unverifiable', 'no_original'].includes(g.relation)) errs.push(`${p}.relation: no original, only unverifiable or no_original`);
-      } else if (typeof g.original_ref !== 'string' || !alias.toRef.has(g.original_ref)) errs.push(`${p}.original_ref: unknown alias`);
-      else {
-        oRef = alias.toRef.get(g.original_ref); oItem = items.get(oRef);
-        if (!oItem || oItem.provenance_class !== 'original_source' || isAiDerived(oItem)) errs.push(`${p}.original_ref: not an original source`);
-        else if (gItem && !((gItem.derived_from || []).includes(oRef) || gItem.independence_key === oItem.independence_key)) errs.push(`${p}.original_ref: not the original of this interpretation`);
-        else if (gItem && isMetadataOnly(gItem, oItem) && !['unverifiable', 'no_original'].includes(g.relation)) errs.push(`${p}.relation: the original holds metadata only and cannot verify the interpretation`);
-      }
-      gemini.push({ gemini_ref: gRef, original_ref: oRef, relation: g.relation, assessment: g.assessment, reason });
-    });
-  }
   enumOf(v.uncertainty, UNC, '$.uncertainty', errs);
   const limitations = [];
   if (!Array.isArray(v.limitations)) errs.push('$.limitations: not an array');
@@ -223,7 +189,7 @@ export function validateCompactOutput(raw, pkg, { outputTokens = null } = {}) {
   }
   if (errs.length) return { ok: false, value: null, errors: errs.slice(0, 20) };
   const model = { status: v.status, horizons, technical_relation: v.technical_relation, technical_note: technicalNote,
-    learning_effect: v.learning_effect, learning_note: learningNote, gemini_vs_original: gemini, uncertainty: v.uncertainty, limitations };
+    learning_effect: v.learning_effect, learning_note: learningNote, uncertainty: v.uncertainty, limitations };
   return { ok: true, value: normalizeCompact(model, pkg), errors: [], model };
 }
 
@@ -268,13 +234,33 @@ export function deterministicLimitations(pkg) {
   if (!items.some((i) => i.provenance_class === 'glm_learning')) out.push('no decision history in the package');
   return out.slice(0, 6);
 }
+// schema 6: the Worker writes the Gemini / original comparison. The package knows each interpretation's derivation chain: an
+// original with metadata only (today every Foufi video: no transcript is stored) cannot verify it, so the relation is
+// unverifiable, an interpretation without an original is no_original, and the item is discounted either way. This is exactly
+// what the validator of schema 5 demanded of the model and what qualification already assumed (AI-only chains never corroborate).
+// Items the model cited come first (all of them, so their support is discounted), then the newest others up to 3.
+export function geminiComparisonsFromItems(pkg, citedRefs = []) {
+  const items = (pkg && pkg.items) || [];
+  const byRef = new Map(items.map((i) => [i.ref, i]));
+  const gem = items.filter((i) => i.provenance_class === 'gemini_interpretation');
+  const cited = new Set(citedRefs);
+  const chosen = [...gem.filter((g) => cited.has(g.ref)).slice(0, 6), ...gem.filter((g) => !cited.has(g.ref))];
+  const list = chosen.slice(0, Math.max(3, gem.filter((g) => cited.has(g.ref)).slice(0, 6).length));
+  return list.map((g) => {
+    const orig = (g.derived_from || []).map((r) => byRef.get(r)).find((o) => o && o.provenance_class === 'original_source' && !isAiDerived(o)) || null;
+    if (!orig) return { gemini_ref: g.ref, original_ref: null, relation: 'no_original', assessment: 'discounted', reason: 'no original source in the package' };
+    return { gemini_ref: g.ref, original_ref: orig.ref, relation: 'unverifiable', assessment: 'discounted',
+      reason: isMetadataOnly(g, orig) ? 'the original holds metadata only and cannot verify the interpretation' : 'not assessed against the original' };
+  });
+}
 export function normalizeCompact(m, pkg) {
   const li = ((pkg && pkg.items) || []).find((i) => i.provenance_class === 'glm_learning') || null;
   return { status: m.status, horizons: m.horizons, findings: [],
     technical_assessment: technicalFromSnapshot(pkg, m.technical_relation, m.technical_note),
     learning_assessment: li ? { ref: li.ref, sample: li.content?.sample ?? 'none', effect: m.learning_effect, note: m.learning_note }
       : { ref: null, sample: 'none', effect: 'unavailable', note: '' },
-    forecast_comparison: forecastComparisonFromItems(pkg), gemini_vs_original: m.gemini_vs_original, uncertainty: m.uncertainty,
+    forecast_comparison: forecastComparisonFromItems(pkg),
+    gemini_vs_original: geminiComparisonsFromItems(pkg, [...m.horizons.flatMap((h) => [...h.supporting_refs, ...h.contradicting_refs])]), uncertainty: m.uncertainty,
     limitations: [...m.limitations, ...deterministicLimitations(pkg)], schema_version: GLM_COMPACT.schema };
 }
 

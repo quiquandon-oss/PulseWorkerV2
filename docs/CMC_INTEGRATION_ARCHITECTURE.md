@@ -24,7 +24,8 @@ cmc/intelligence.js     8 descriptive indicators with formula/source/timestamp �
 GET /api/cmc/{status,market,history,assets,context}  →  CryptoPulseV2 › Market Intelligence
 ```
 
-The prediction engine, selection, calibration, GLM, Sentiment V1/V2, TimesFM and Chronos are **untouched**: no module of theirs imports
+**OD-26 (2026-11-27):** CMC is now a model input for **Sentiment V3 only** (`docs/SENTIMENT_V3_CMC.md`), which also refreshes the
+latest datasets from the cron. The prediction engine, selection, calibration, the V2 GLM, Sentiment V1/V2, TimesFM and Chronos are **untouched**: no module of theirs imports
 `cmc/`, `scheduled()` never reaches it (both enforced by tests), and CMC values are never written to any prediction table.
 
 ## Endpoints, cache TTL and credit cost

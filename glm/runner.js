@@ -73,7 +73,9 @@ export const GLM_DAILY_HOUR_UTC = 7;   // the '0 7 * * *' cron
 export const GLM_RUN_HOURS_DEFAULT = [2, 5, 10, 11, 13, 14, 16, 17, 19, 20, 22, 23];
 // One cron trigger (the account allows 5) fires at 07:00 and every scheduled hour: 07:00 keeps the daily jobs, the other
 // hours run glmScheduledRun in an invocation of their own (the hourly chain has ~5 of its 50 D1 queries left for GLM).
-export const GLM_SCHEDULE_CRON = '0 2,5,7,10,11,13,14,16,17,19,20,22,23 * * *';
+// OD-26 (2026-11-27): 01, 04 and 08 UTC added so Sentiment V3 runs in this invocation every non-tick hour. GLM hours are
+// unchanged: glmRunHours() decides them, and the added hours run no GLM analysis.
+export const GLM_SCHEDULE_CRON = '0 1,2,4,5,7,8,10,11,13,14,16,17,19,20,22,23 * * *';
 export function glmRunHours(env = {}) {
   const raw = env.GLM_RUN_HOURS_UTC;
   const list = raw === undefined || raw === null ? GLM_RUN_HOURS_DEFAULT

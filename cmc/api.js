@@ -7,8 +7,9 @@
 //   GET /api/cmc/context?ts=       as-of CMC context for a research record (D1 only, never an upstream call, no look-ahead)
 //
 // Every dataset goes through getDataset(): isolate memo -> D1 snapshot within its TTL -> ONE allowlisted CMC request (credit
-// ceilings checked first) -> on failure the last stored snapshot, labelled stale. Nothing here is called from the cron/tick
-// paths and nothing here is read by a prediction, selection, calibration or GLM path. Responses carry only normalised,
+// ceilings checked first) -> on failure the last stored snapshot, labelled stale. The only scheduled caller is Sentiment V3
+// (sentiment-v3/cycle.js, OD-26 2026-11-27: CMC is a V3-only model input); nothing here is read by a prediction, selection,
+// calibration, V1/V2 sentiment or V2 GLM path. Responses carry only normalised,
 // derived fields (CMC licence: integrated use, no redistribution of raw responses).
 
 import { cmcConfig, cmcRequest, cmcClientState, redact, CMC_ENDPOINTS, CMC_ATTRIBUTION, CMC_PROVIDER, CMC_CLIENT_VERSION, CMC_DEFAULTS } from './client.js';
@@ -189,7 +190,7 @@ export async function cmcAssets(env, deps) {
   return { ok: true, generated_ts: now, versions: versions(), market: g.value ? { total_market_cap_change_24h_pct: g.value.total_market_cap_change_24h_pct, breadth_median_pct_24h: breadth?.median_pct_24h ?? null, observed_ts: g.value.observed_ts } : null,
     venue: { source: 'Hyperliquid', ok: venue.ok, error: venue.error, observed_ts: venue.observed_ts },
     chronos_ledger: ledger ? { ok: !!(ledger && ledger.ledger), error: ledger.error || null } : { ok: false, error: 'not requested' },
-    assets, governance: 'Display only. CMC data is not an input to any CryptoPulse prediction, selection, calibration or GLM decision. Each model keeps its own reading; one resolved window per asset is not evidence of accuracy.',
+    assets, governance: 'Display only. CMC data is not an input to any CryptoPulse prediction shown here (k-NN, TimesFM, Chronos), selection, calibration or V2 GLM decision; only the separate Sentiment V3 research score uses it (OD-26). Each model keeps its own reading; one resolved window per asset is not evidence of accuracy.',
     provenance: [g, l, ...windowDatasets].map(prov), attribution: CMC_ATTRIBUTION };
 }
 

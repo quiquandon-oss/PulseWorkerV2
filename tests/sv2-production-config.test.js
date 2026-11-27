@@ -67,7 +67,7 @@ describe('production wrangler.toml: GLM is OFF; the collector is ON behind its s
     expect(text('worker.js')).toContain("if (!model || budget === 0) return { status: 'disabled'");
   });
   it('V1 schedules and the production targets are unchanged', () => {
-    expect(noComments(PROD)).toMatch(/^crons = \["0 \* \* \* \*", "0 2,5,7,10,11,13,14,16,17,19,20,22,23 \* \* \*"\]/m);
+    expect(noComments(PROD)).toMatch(/^crons = \["0 \* \* \* \*", "0 1,2,4,5,7,8,10,11,13,14,16,17,19,20,22,23 \* \* \*"\]/m);
     expect(kv(PROD, 'V1_ARCHIVE_SYNC_ENABLED')).toBe('1');
     expect(kv(PROD, 'SENTIMENT_V2_ENABLED')).toBe('1');
   });
@@ -105,10 +105,13 @@ describe('production wrangler.toml: GLM is OFF; the collector is ON behind its s
         GLM_TRIGGER_MODE: 'covered',            // OD-25: 'per_forecast' after the ramp is read
         GLM_TECHNICAL_INPUT_ENABLED: '1',       // 2026-11-22 mandate: technical snapshot as a GLM input (same runs, no extra call)
         GLM_LEARNING_ENABLED: '1',              // 2026-11-22 mandate: resolved decision history as GLM context (migration 0033)
-        CMC_ENABLED: '1',                       // CMC integration ON (owner decision 2026-11-23); display only; kill switch "0"
+        CMC_ENABLED: '1',                       // CMC integration ON (owner decision 2026-11-23); kill switch "0"
+        SV3_ENABLED: '1',                       // OD-26 (2026-11-27): Sentiment V3 (CMC-augmented), sentiment_v3_results only
+        SV3_GLM_ENABLED: '1',                   // OD-26: one bounded V3 GLM judgement per run (enhanced V3 score only)
+        SV3_GLM_DAILY_NEURONS: '400',           // OD-26: V3 sub-cap inside the shared GLM_DAILY_NEURONS (8 % of 5,000)
       },
       d1_databases: [{ binding: 'DB', database_name: 'sentiment-history', database_id: 'f91ca980-b886-423a-bd6f-f3baea46d181' }],
-      triggers: { crons: ['0 * * * *', '0 2,5,7,10,11,13,14,16,17,19,20,22,23 * * *'] },   // OD-23: 07:00 + scheduled GLM hours, one trigger
+      triggers: { crons: ['0 * * * *', '0 1,2,4,5,7,8,10,11,13,14,16,17,19,20,22,23 * * *'] },   // OD-23: 07:00 + scheduled GLM hours, one trigger
       observability: { logs: { enabled: true, head_sampling_rate: 0.1, invocation_logs: false, persist: true }, traces: { enabled: false, head_sampling_rate: 1, persist: true } },
       // CMC integration abuse protection; production-only namespaces 7311/7312. [[unsafe.bindings]] form because wrangler 3.90.0
       // (deploy.yml, wrangler-action@v3) drops a top-level [[ratelimits]] table. No other unsafe binding is allowed.

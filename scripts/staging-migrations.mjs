@@ -113,7 +113,10 @@ export function normalizeSql(sql) {
   const toks = tokenize(sql).filter((x) => x.t !== 'space' && x.t !== 'comment');
   const end = toks.findIndex((x) => x.t === 'punct' && x.v === ';');
   const one = end < 0 ? toks : toks.slice(0, end);
-  const words = one.map((x) => (x.t === 'word' ? { ...x, v: x.v.toLowerCase() } : x));
+  // A quoted identifier made only of plain name characters compares equal to the same unquoted lowercase name, e.g. "cmc_usage_daily" as SQLite rewrites a table name after ALTER TABLE ... RENAME
+  // (staging drift report 2026-11-27). Case stays significant for quoted names; anything else quoted is compared exactly.
+  const plainId = (x) => x.t === 'quoted' && /^["`[][A-Za-z_][A-Za-z0-9_]*["`\]]$/.test(x.v);
+  const words = one.map((x) => (x.t === 'word' ? { ...x, v: x.v.toLowerCase() } : plainId(x) ? { t: 'word', v: x.v.slice(1, -1) } : x));
   // SQLite drops IF NOT EXISTS only where the grammar allows it: right after CREATE [UNIQUE] TABLE|INDEX. The same words
   // anywhere later in a definition are part of it and stay significant.
   const w = (k) => (words[k] && words[k].t === 'word' ? words[k].v : null);

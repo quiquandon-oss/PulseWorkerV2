@@ -207,6 +207,9 @@ describe('SQL must be additive', () => {
     it('is case-sensitive for string literals and quoted identifiers', () => {
       expect(normalizeSql(`CREATE TABLE a (v TEXT DEFAULT 'A')`)).not.toBe(normalizeSql(`CREATE TABLE a (v TEXT DEFAULT 'a')`));
       expect(normalizeSql('CREATE TABLE a ("V" TEXT)')).not.toBe(normalizeSql('CREATE TABLE a ("v" TEXT)'));
+      // SQLite rewrites a renamed table as CREATE TABLE "name" (...): the same definition (staging drift 2026-11-27)
+      expect(normalizeSql('CREATE TABLE "cmc_usage_daily" (day TEXT NOT NULL)')).toBe(normalizeSql('CREATE TABLE IF NOT EXISTS cmc_usage_daily (day TEXT NOT NULL)'));
+      expect(normalizeSql('CREATE TABLE "cmc usage" (day TEXT)')).not.toBe(normalizeSql('CREATE TABLE cmc_usage (day TEXT)'));
       expect(normalizeSql(`CREATE TABLE a (v TEXT CHECK (v IN ('OK','FAILED')))`)).not.toBe(normalizeSql(`CREATE TABLE a (v TEXT CHECK (v IN ('ok','failed')))`));
     });
     it('ignores keyword case, whitespace, comments and IF NOT EXISTS', () => {

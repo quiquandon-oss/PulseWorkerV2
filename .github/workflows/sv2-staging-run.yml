@@ -87,12 +87,17 @@ jobs:
           import json, os, sys
           r = json.load(open('run.json'))
           bad = [] if r.get('ok') is True else ['run: ok=%s error=%s' % (r.get('ok'), r.get('error'))]
-          key = {'sync': 'sync', 'v2': 'v2', 'collect': 'collect', 'glm_probe': 'glm_probe', 'glm_daily': 'glm_daily', 'glm_tick_probe': 'glm_tick_probe'}
+          key = {'sync': 'sync', 'v2': 'v2', 'collect': 'collect', 'glm_probe': 'glm_probe', 'glm_daily': 'glm_daily', 'glm_tick_probe': 'glm_tick_probe', 'v3': 'v3'}
           for step in os.environ['STEPS'].split(','):
               res = r.get(key[step])
               if not isinstance(res, dict): bad.append('%s: no result' % step)
               # The GLM probe reports an AI status, not ok/skipped: only a validated 'ok' answer passes. Its token counts
               # and actual Neurons are in run.json above; one call, never retried, inside the staging Neuron budget.
+              # Sentiment V3 (OD-26): ok is required; "no new V2 decision" is a valid outcome (staging may have no V2 rows).
+              elif step == 'v3':
+                  if res.get('ok') is not True: bad.append('v3: ok=%s error=%s' % (res.get('ok'), res.get('error') or res.get('reason')))
+                  else: print('Sentiment V3: written=%s reason=%s glm=%s cmc_credits=%s d1_queries=%s' % (res.get('written'), res.get('reason'),
+                      (res.get('glm') or {}).get('status'), (res.get('cmc_refresh') or {}).get('credits'), res.get('d1_queries')))
               elif step == 'glm_probe':
                   if res.get('status') != 'ok': bad.append('glm_probe: status=%s reason=%s' % (res.get('status'), res.get('reason')))
                   # A pass needs MEASURED usage: numeric token counts and actual Neurons from the response (Codex P2).

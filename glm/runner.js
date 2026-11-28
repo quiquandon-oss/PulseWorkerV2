@@ -795,7 +795,25 @@ export async function glmQuality(env, limit = 200) {
   const groups = Object.values(by).map(({ patterns, ...g }) => ({ ...g, distinct_invalid_patterns: Object.keys(patterns).length,
     top_invalid_patterns: Object.entries(patterns).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([pattern, count]) => ({ pattern: pattern.slice(0, 300), count })), actual_neurons: Math.round(g.actual_neurons * 100) / 100, reserved_neurons: Math.round(g.reserved_neurons * 100) / 100,
     first_attempt_validity: g.model_calls ? Math.round((g.valid + g.no_conclusion) / g.model_calls * 1e4) / 1e4 : null }));
-  return { rows_read: rows.length, limit, note: 'validity = completed or no_conclusion answers / model calls; there is no retry, repair or second model', by_contract: groups, triggers: trig };
+  // Impact funnel (read-only, two more bounded reads): where GLM's influence is lost between a run and a served prediction.
+  let funnel = null;
+  try {
+    const sg = await env.DB.prepare(`SELECT direction, eligibility, reasons_json FROM glm_signals WHERE asset = 'BTC' AND horizon_hours = 24
+      ORDER BY decision_cutoff_ts DESC, rowid DESC LIMIT ?`).bind(limit).all();
+    const ad = await env.DB.prepare(`SELECT applied, reason FROM glm_adjustments WHERE coin = 'BTC' AND horizon_hours = 24 ORDER BY prediction_ts DESC LIMIT ?`).bind(limit).all();
+    const S = (sg && sg.results) || [], A = (ad && ad.results) || [];
+    const dir = {}, elig = {}, why = {}, adjWhy = {};
+    for (const x of S) {
+      bump(dir, x.direction || 'unknown'); bump(elig, x.eligibility || 'unknown');
+      if (x.direction === 'NO_SIGNAL' || (x.eligibility === 'CANDIDATE')) { const r = (jparse(x.reasons_json, []) || [])[0] || 'unspecified'; bump(why, r); }
+    }
+    for (const x of A) bump(adjWhy, x.reason || 'unspecified');
+    const top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([reason, count]) => ({ reason, count }));
+    funnel = { signals: S.length, by_direction: dir, by_eligibility: elig, top_signal_reasons: top(why),
+      served_ticks: A.length, applied_ticks: A.filter((x) => Number(x.applied) !== 0).length, tick_reasons: top(adjWhy),
+      note: 'run -> valid answer -> directional signal -> CANDIDATE -> ELIGIBLE (same direction a day earlier) -> applied tick; the cap and persistence are unchanged' };
+  } catch (_e) { funnel = null; }
+  return { rows_read: rows.length, limit, note: 'validity = completed or no_conclusion answers / model calls; there is no retry, repair or second model', by_contract: groups, triggers: trig, impact_funnel: funnel };
 }
 
 export async function handleGlmRoutes(request, env, url, corsHeaders = {}) {

@@ -505,3 +505,21 @@ a model judgement can be added under a new schema version.
 Diagnostics: a rejected sentence is stored as a snippet of at most 80 characters in its validation error. `GET /api/glm/quality`
 adds `distinct_invalid_patterns` and `top_invalid_patterns` (digits and quoted text ignored), because adjacent hourly runs
 often see the same evidence. The no-figures rule is unchanged: no other field has failed it yet.
+
+### 17.3 Amendment, 2026-11-28 (schema 7: the Worker writes both notes; impact funnel)
+
+Schema 6 results (2026-11-27, 17:00 to 23:00 UTC): 5 calls, 0 accepted, 5 `invalid_output`. The Gemini block no longer failed;
+every run failed on `learning_note`, where the model restated the learning counts and percentages ("2 resolved decisions, 0
+correct", "0 % correct"), which the no-figures rule rejects; one run also wrote 5 limitations against a maximum of 4. The 20:00
+answer was directional (UP, moderate, five supporting refs) and only that note blocked it.
+
+Change (`glm-prompt-11` / `glm-signal-7`, input unchanged): the model returns only `status`, `horizons`, `technical_relation`,
+`learning_effect`, `uncertainty` and `limitations` (an extra key, including a note, is rejected). The Worker writes
+`technical_assessment.note` (trend, momentum, volatility and indicator agreement of the 4 h snapshot) and
+`learning_assessment.note` (resolved decisions in similar conditions and how many were correct, else the overall counts, else
+"no resolved decisions yet", always with the sample label). The prompt asks for at most 3 limitations; the validator still allows 4
+and rejects 5 (nothing loosened, nothing trimmed). The no-figures rule is unchanged for the sentences the model still writes.
+
+`GET /api/glm/quality` adds `impact_funnel` (two more bounded reads): signals by direction and eligibility, the top reasons a signal
+did not become a candidate, served BTC 24 h ticks, applied ticks and the tick reasons. It shows where GLM's influence is lost
+between a run and a served prediction. The cap, persistence, no-flip and thresholds are unchanged.

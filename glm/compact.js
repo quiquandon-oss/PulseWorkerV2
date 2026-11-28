@@ -50,19 +50,17 @@ export const GLM_COMPACT_SYSTEM_PROMPT = [
   '3. Facts, source claims, model forecasts, AI interpretations, hypotheses and unknowns are different things; do not present an interpretation as a fact.',
   '4. Items with the same "key" are ONE evidence chain: count them once. The Worker, not you, counts independent families.',
   '5. TimesFM and Chronos are separate forecasts; their directions are supplied by the Worker. Do not restate them; disagreement stays visible.',
-  '6. Technical items are deterministic context: ATR and volatility measure risk, never direction; EMA, MACD and momentum are ONE correlated group. Say only whether the technical picture corroborates or conflicts with the other evidence (technical_relation). Do not restate indicator values or labels.',
-  '7. The glm_learning item is context only: never cite it in supporting_refs or contradicting_refs. Its "sample" label is authoritative and is attached by the Worker; do not output it. Choose learning_effect more_confidence only when that sample is "usable".',
+  '6. Technical items are deterministic context: ATR and volatility measure risk, never direction; EMA, MACD and momentum are ONE correlated group. Say only whether the technical picture corroborates or conflicts with the other evidence (technical_relation). The Worker writes the technical note; do not restate indicator values or labels anywhere.',
+  '7. The glm_learning item is context only: never cite it in supporting_refs or contradicting_refs. Its "sample" label is authoritative and is attached by the Worker; do not output it. Choose learning_effect more_confidence only when that sample is "usable". The Worker writes the learning note; never restate the decision counts or percentages.',
   '8. Gemini items are AI interpretations, never verified facts, and AI-only evidence never corroborates on its own. The Worker compares each Gemini item with its original; do not output any comparison. Mention a Gemini item in the rationale or in limitations only if it matters.',
   '9. If the evidence is thin, stale, contradictory, incomplete or one-sided, answer no_conclusion or insufficient_evidence. That is a valid answer. Do not force a direction.',
   '10. Write no numbers in sentences (no scores, prices, percentages, dates); the Worker supplies all figures. Keep sentences short.',
-  'Return ONLY a raw JSON object (no markdown, no code fence, no comment) with exactly these keys, in this order: status, horizons, technical_relation, technical_note, learning_effect, learning_note, uncertainty, limitations.',
+  'Return ONLY a raw JSON object (no markdown, no code fence, no comment) with exactly these keys, in this order: status, horizons, technical_relation, learning_effect, uncertainty, limitations.',
   'status: "completed" | "no_conclusion" | "insufficient_evidence".',
   `horizons: [{"horizon_hours":24,"direction":"UP"|"DOWN"|"NEUTRAL","strength":"weak"|"moderate"|"strong","supporting_refs":["R01"],"contradicting_refs":[],"rationale":"<=${GLM_COMPACT.maxRationale} chars"}] (exactly one entry when status is completed; when it is not completed, [] or one NEUTRAL entry; UP/DOWN needs at least one supporting alias).`,
   'technical_relation: "corroborates"|"conflicts"|"mixed"|"no_other_evidence"|"unavailable" ("unavailable" when DATA has no technical item).',
-  `technical_note: "<=${GLM_COMPACT.maxNote} chars" ("" when there is no technical item).`,
   'learning_effect: "more_caution"|"more_confidence"|"no_change"|"unavailable" ("unavailable" when DATA has no glm_learning item).',
-  `learning_note: "<=${GLM_COMPACT.maxNote} chars" ("" when there is no glm_learning item).`,
-  `uncertainty: "low"|"medium"|"high". limitations: [strings <=${GLM_COMPACT.maxLimitation} chars] (at most ${GLM_COMPACT.maxLimitations}).`,
+  `uncertainty: "low"|"medium"|"high". limitations: [strings <=${GLM_COMPACT.maxLimitation} chars] (at most ${GLM_COMPACT.promptLimitations}, only what matters).`,
 ].join('\n');
 
 // Builds the compact view of a legacy package: aliased prompt, new hash. Returns null when the compact view cannot be built
@@ -93,7 +91,7 @@ const STRENGTH = ['weak', 'moderate', 'strong'];
 const TREL = ['corroborates', 'conflicts', 'mixed', 'no_other_evidence', 'unavailable'];
 const LEFF = ['more_caution', 'more_confidence', 'no_change', 'unavailable'];
 const UNC = ['low', 'medium', 'high'];
-const TOP = ['status', 'horizons', 'technical_relation', 'technical_note', 'learning_effect', 'learning_note', 'uncertainty', 'limitations'];
+const TOP = ['status', 'horizons', 'technical_relation', 'learning_effect', 'uncertainty', 'limitations'];
 const H_KEYS = ['horizon_hours', 'direction', 'strength', 'supporting_refs', 'contradicting_refs', 'rationale'];
 const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
 // Tokens that legitimately contain digits in prose (model and timeframe names); every other figure is rejected.
@@ -173,10 +171,8 @@ export function validateCompactOutput(raw, pkg, { outputTokens = null } = {}) {
   const techItems = (pkg.items || []).filter((i) => i.provenance_class === 'technical_indicators');
   const li = (pkg.items || []).find((i) => i.provenance_class === 'glm_learning') || null;
   enumOf(v.technical_relation, TREL, '$.technical_relation', errs);
-  const technicalNote = text(v.technical_note, GLM_COMPACT.maxNote, '$.technical_note', errs, alias);
   if (!techItems.length && v.technical_relation !== 'unavailable') errs.push('$.technical_relation: no technical data is in the package');
   enumOf(v.learning_effect, LEFF, '$.learning_effect', errs);
-  const learningNote = text(v.learning_note, GLM_COMPACT.maxNote, '$.learning_note', errs, alias);
   if (!li && !['unavailable', 'no_change'].includes(v.learning_effect)) errs.push('$.learning_effect: no decision history is in the package');
   if (li && v.learning_effect === 'more_confidence' && li.content?.sample !== 'usable') errs.push(`$.learning_effect: more_confidence needs a usable sample (${li.content?.sample})`);
 
@@ -188,8 +184,7 @@ export function validateCompactOutput(raw, pkg, { outputTokens = null } = {}) {
     v.limitations.forEach((l, i) => limitations.push(text(l, GLM_COMPACT.maxLimitation, `$.limitations[${i}]`, errs, alias)));
   }
   if (errs.length) return { ok: false, value: null, errors: errs.slice(0, 20) };
-  const model = { status: v.status, horizons, technical_relation: v.technical_relation, technical_note: technicalNote,
-    learning_effect: v.learning_effect, learning_note: learningNote, uncertainty: v.uncertainty, limitations };
+  const model = { status: v.status, horizons, technical_relation: v.technical_relation, learning_effect: v.learning_effect, uncertainty: v.uncertainty, limitations };
   return { ok: true, value: normalizeCompact(model, pkg), errors: [], model };
 }
 
@@ -197,6 +192,21 @@ export function validateCompactOutput(raw, pkg, { outputTokens = null } = {}) {
 const TREND = ['bullish', 'bearish', 'mixed', 'neutral', 'unavailable'];
 const MOM = ['positive_strengthening', 'positive_weakening', 'negative_strengthening', 'negative_weakening', 'flat', 'unavailable'];
 const VOL = ['low', 'moderate', 'elevated'];
+// schema 7: the Worker writes both notes from the records it already holds (no figures from the model, nothing restated by it).
+export function technicalNoteFromSnapshot(pkg) {
+  const prim = primaryTechnicalItem(pkg);
+  if (!prim) return '';
+  const c = prim.content || {}, w = (x) => String(x || 'unavailable').replace(/_/g, ' ');
+  return `trend ${w(c.trend?.direction)}; momentum ${w(c.momentum?.state)}; volatility ${w(c.volatility?.regime)}; indicators ${w(c.agreement?.state)}`.slice(0, 160);
+}
+export function learningNoteFromItem(li) {
+  if (!li) return '';
+  const c = li.content || {}, m = c.same_trend_and_volatility, o = c.overall || {};
+  const sample = c.sample ?? 'none';
+  if (m && Number(m.n) > 0) return `${m.n} resolved decisions in similar conditions, ${m.correct ?? 0} correct; sample ${sample}`;
+  const n = Number(o.resolved ?? o.n) || 0;
+  return n > 0 ? `${n} resolved decisions overall, ${o.correct ?? 0} correct, none in the same conditions; sample ${sample}` : `no resolved decisions yet; sample ${sample}`;
+}
 export function technicalFromSnapshot(pkg, relation, note) {
   const techItems = ((pkg && pkg.items) || []).filter((i) => i.provenance_class === 'technical_indicators');
   const prim = primaryTechnicalItem(pkg);
@@ -256,8 +266,8 @@ export function geminiComparisonsFromItems(pkg, citedRefs = []) {
 export function normalizeCompact(m, pkg) {
   const li = ((pkg && pkg.items) || []).find((i) => i.provenance_class === 'glm_learning') || null;
   return { status: m.status, horizons: m.horizons, findings: [],
-    technical_assessment: technicalFromSnapshot(pkg, m.technical_relation, m.technical_note),
-    learning_assessment: li ? { ref: li.ref, sample: li.content?.sample ?? 'none', effect: m.learning_effect, note: m.learning_note }
+    technical_assessment: technicalFromSnapshot(pkg, m.technical_relation, technicalNoteFromSnapshot(pkg)),
+    learning_assessment: li ? { ref: li.ref, sample: li.content?.sample ?? 'none', effect: m.learning_effect, note: learningNoteFromItem(li) }
       : { ref: null, sample: 'none', effect: 'unavailable', note: '' },
     forecast_comparison: forecastComparisonFromItems(pkg),
     gemini_vs_original: geminiComparisonsFromItems(pkg, [...m.horizons.flatMap((h) => [...h.supporting_refs, ...h.contradicting_refs])]), uncertainty: m.uncertainty,

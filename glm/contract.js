@@ -15,8 +15,8 @@ export const GLM_MODEL = '@cf/zai-org/glm-4.7-flash';
 //   schema 5/6: the model returns judgements only (status, horizon, technical relation, learning effect, uncertainty,
 //             limitations; 5 also <= 3 Gemini comparisons); the Worker normalises it to the same output shape as glm-signal-4.
 export const GLM_COMPACT = Object.freeze({
-  input: 'glm-input-6', prompt: 'glm-prompt-10', schema: 'glm-signal-6',   // 10 / 6 (2026-11-27): the Worker writes gemini_vs_original; 9 / 5: the model wrote it
-  maxRationale: 240, maxNote: 160, maxReason: 120, maxLimitation: 140, maxLimitations: 4, maxGemini: 3, maxRefsPerList: 12,
+  input: 'glm-input-6', prompt: 'glm-prompt-11', schema: 'glm-signal-7',   // 11 / 7 (2026-11-28): the Worker also writes technical_note and learning_note; 10 / 6: gemini_vs_original too; 9 / 5: the model wrote all three
+  maxRationale: 240, maxNote: 160, maxReason: 120, maxLimitation: 140, maxLimitations: 4, maxGemini: 3, maxRefsPerList: 12, promptLimitations: 3,   // the prompt asks for 3, the validator allows 4 (production 2026-11-27 23:00: the model wrote 5 when told 4)
 });
 
 // Provenance classes (§2). Every input item carries exactly one.

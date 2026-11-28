@@ -38,8 +38,7 @@ const A = (pkg, ref) => pkg.alias.toAlias.get(ref);
 const good = (pkg, over = {}) => ({
   status: 'completed',
   horizons: [{ horizon_hours: 24, direction: 'UP', strength: 'weak', supporting_refs: [A(pkg, 'tfm:162'), A(pkg, 'ev:ev_af0c1b89b521da51a4ecb849')], contradicting_refs: [A(pkg, 'chr:BTC_24h_2026-11-26T150059Z')], rationale: 'Forecasts split, sentiment leans up' }],
-  technical_relation: 'mixed', technical_note: 'Short-term picture is mixed against the wider evidence',
-  learning_effect: 'more_caution', learning_note: 'Matching history is too small to lean on',
+  technical_relation: 'mixed', learning_effect: 'more_caution',
   uncertainty: 'high', limitations: ['Several sources were thin'], ...over,
 });
 const V = (pkg, ans, o) => validateCompactOutput(typeof ans === 'string' ? ans : JSON.stringify(ans), pkg, o);
@@ -114,18 +113,18 @@ describe('compact answers: valid, normalised and Worker-generated', () => {
       supporting_refs: ['tfm:162', 'ev:ev_af0c1b89b521da51a4ecb849'], contradicting_refs: ['chr:BTC_24h_2026-11-26T150059Z'] });
     expect(Object.keys(o).sort()).toEqual(['findings', 'forecast_comparison', 'gemini_vs_original', 'horizons', 'learning_assessment', 'limitations', 'schema_version',
       'status', 'technical_assessment', 'uncertainty'].sort());
-    expect(o.findings).toEqual([]); expect(o.schema_version).toBe('glm-signal-6');
+    expect(o.findings).toEqual([]); expect(o.schema_version).toBe('glm-signal-7');
   });
   it('technical labels come from the deterministic snapshot, never from the model; the model adds its relation and note only', () => {
     const p = mkPkg(), o = V(p, good(p, { technical_relation: 'conflicts' })).value.technical_assessment;
     expect(o).toMatchObject({ refs: ['tech:BTC:4h:1795406400000'], trend: 'bullish', momentum: 'positive_strengthening', volatility: 'moderate',
       indicator_agreement: 'aligned', direction_effect: 'supports_up', evidence_relation: 'conflicts', risk_note: 'ATR movement risk: normal' });
-    expect(o.note).toMatch(/mixed/);
+    expect(o.note).toBe('trend bullish; momentum positive strengthening; volatility moderate; indicators aligned bullish');   // written by the Worker
   });
   it('the learning ref and the authoritative sample are Worker-generated: the none vs insufficient mix-up (production 2026-11-27 04:00) cannot occur', () => {
     const p = mkPkg(), r = V(p, good(p));
     expect(r.ok).toBe(true);
-    expect(r.value.learning_assessment).toEqual({ ref: 'learn:BTC:24:1795406400000', sample: 'none', effect: 'more_caution', note: 'Matching history is too small to lean on' });
+    expect(r.value.learning_assessment).toEqual({ ref: 'learn:BTC:24:1795406400000', sample: 'none', effect: 'more_caution', note: 'no resolved decisions yet; sample none' });
     const withSample = mkPkg(); withSample.items.find((i) => i.provenance_class === 'glm_learning').content.sample = 'limited';
     expect(V(withSample, good(withSample)).value.learning_assessment.sample).toBe('limited');
   });
@@ -153,7 +152,7 @@ describe('compact answers: valid, normalised and Worker-generated', () => {
   it('no technical data: the relation must be unavailable and the normalised block says so', () => {
     const p = mkPkg(); p.items = p.items.filter((i) => i.provenance_class !== 'technical_indicators'); p.alias = buildAliasMap(p.items);
     expect(V(p, good(p)).ok).toBe(false);
-    const r = V(p, good(p, { technical_relation: 'unavailable', technical_note: '' }));
+    const r = V(p, good(p, { technical_relation: 'unavailable' }));
     expect(r.ok).toBe(true); expect(r.value.technical_assessment).toMatchObject({ refs: [], trend: 'unavailable', evidence_relation: 'unavailable' });
   });
 });
@@ -174,7 +173,7 @@ describe('strict contract: nothing is repaired', () => {
   it('exact keys: missing, extra (findings, learning ref/sample, forecast directions) and unknown are rejected', () => {
     const g = good(p), cut = { ...g }; delete cut.uncertainty;
     expect(errs(V(p, cut))).toMatch(/missing key uncertainty/);
-    for (const extra of [{ findings: [] }, { gemini_vs_original: [] }, { learning_assessment: { ref: 'x' } }, { forecast_comparison: {} }, { instructions_followed: true }, { confidence: 0.9 }])
+    for (const extra of [{ findings: [] }, { gemini_vs_original: [] }, { technical_note: 'x' }, { learning_note: 'x' }, { learning_assessment: { ref: 'x' } }, { forecast_comparison: {} }, { instructions_followed: true }, { confidence: 0.9 }])
       expect(errs(V(p, { ...g, ...extra }))).toMatch(/unknown key/);
     expect(errs(V(p, { ...g, horizons: [{ ...g.horizons[0], extra: 1 }] }))).toMatch(/unknown key extra/);
   });
@@ -183,7 +182,6 @@ describe('strict contract: nothing is repaired', () => {
     for (const bad of [{ status: 'done' }, { uncertainty: 'tiny' }, { technical_relation: 'maybe' }, { learning_effect: 'much_more_confidence' }])
       expect(errs(V(p, { ...g, ...bad }))).toMatch(/invalid value/);
     expect(errs(V(p, { ...g, horizons: [{ ...g.horizons[0], direction: 'SIDEWAYS' }] }))).toMatch(/invalid value/);
-    expect(errs(V(p, { ...g, technical_note: 'x'.repeat(161) }))).toMatch(/longer than 160/);
     expect(errs(V(p, { ...g, horizons: [{ ...g.horizons[0], rationale: 'x'.repeat(241) }] }))).toMatch(/longer than 240/);
     expect(errs(V(p, { ...g, limitations: ['a', 'b', 'c', 'd', 'e'] }))).toMatch(/more than 4/);
     expect(errs(V(p, { ...g, limitations: ['x'.repeat(141)] }))).toMatch(/longer than 140/);
@@ -212,7 +210,6 @@ describe('strict contract: nothing is repaired', () => {
     for (const bad of ['Score is 29', 'BTC near 63,000', 'About 2.35 percent', 'Change of -0.44', 'Up 3%']) expect(errs(rat(bad))).toMatch(/numeric figure/);
     for (const ok of ['V2 sentiment is bearish', 'TimesFM 2.5 and Chronos-2 disagree', 'The 4h and 1d views differ', 'A 24h move is unlikely', 'EMA12 and EMA26 agree']) expect(rat(ok).ok).toBe(true);
     expect(errs(V(p, { ...g, limitations: ['RSI at 15'] }))).toMatch(/numeric figure/);
-    expect(errs(V(p, { ...g, learning_note: 'only 3 decisions' }))).toMatch(/numeric figure/);
   });
   it('an alias inside a sentence is replaced by its canonical ref; an unknown one is rejected', () => {
     const g = good(p), r = V(p, { ...g, limitations: [`${A(p, 'tfm:162')} is the only forecast`] });
@@ -228,7 +225,7 @@ describe('strict contract: nothing is repaired', () => {
     expect(V(u, good(u, { learning_effect: 'more_confidence' })).value.learning_assessment).toMatchObject({ sample: 'usable', effect: 'more_confidence' });
     const none = mkPkg(); none.items = none.items.filter((i) => i.provenance_class !== 'glm_learning'); none.alias = buildAliasMap(none.items);
     expect(errs(V(none, good(none)))).toMatch(/no decision history/);
-    expect(V(none, good(none, { learning_effect: 'unavailable', learning_note: '' })).value.learning_assessment).toEqual({ ref: null, sample: 'none', effect: 'unavailable', note: '' });
+    expect(V(none, good(none, { learning_effect: 'unavailable' })).value.learning_assessment).toEqual({ ref: null, sample: 'none', effect: 'unavailable', note: '' });
   });
 });
 
@@ -268,6 +265,45 @@ describe('Gemini / original comparison is written by the Worker (schema 6)', () 
     const r = V(p, good(p, { horizons: [{ horizon_hours: 24, direction: 'UP', strength: 'weak', supporting_refs: ['R01'], contradicting_refs: [], rationale: 'The score of 33 is low' }] }));
     expect(errs(r)).toMatch(/numeric figure in text "The score of 33 is low"/);
     expect(errs(V(p, good(p, { limitations: ['R98 ' + 'x'.repeat(200)] })))).toMatch(/unknown alias in text "R98 x{76}"/);   // bounded to 80 characters
+  });
+});
+
+describe('technical and learning notes are written by the Worker (schema 7)', () => {
+  const learnItem = (p) => p.items.find((i) => i.provenance_class === 'glm_learning');
+  it('the production schema-6 failures (2026-11-27 17:00 to 23:00 UTC: counts and percentages in learning_note) are now a rejected key; the same judgement without the notes is valid', () => {
+    const p = mkPkg();
+    for (const note of ['2/2 decisions incorrect in similar conditions', '2 resolved decisions, 0 correct, sample insufficient', 'Track record shows 0% correct on similar conditions.']) {
+      expect(errs(V(p, { ...good(p), learning_note: note }))).toMatch(/unknown key learning_note/);
+    }
+    expect(V(p, good(p)).ok).toBe(true);
+  });
+  it('the learning note comes from the learning item: matching-condition counts, then the overall counts, then none', () => {
+    const p = mkPkg(), li = learnItem(p);
+    li.content = { sample: 'insufficient', same_trend_and_volatility: { n: 2, correct: 0, incorrect: 2, sample: 'insufficient' }, overall: { n: 2, resolved: 2, correct: 0 } };
+    expect(V(p, good(p)).value.learning_assessment.note).toBe('2 resolved decisions in similar conditions, 0 correct; sample insufficient');
+    li.content = { sample: 'limited', same_trend_and_volatility: { n: 0, correct: 0, sample: 'none' }, overall: { n: 7, resolved: 7, correct: 3 } };
+    expect(V(p, good(p)).value.learning_assessment.note).toBe('7 resolved decisions overall, 3 correct, none in the same conditions; sample limited');
+    li.content = { sample: 'none' };
+    expect(V(p, good(p)).value.learning_assessment.note).toBe('no resolved decisions yet; sample none');
+  });
+  it('the technical note is built from the snapshot labels; no technical item gives an empty note', () => {
+    const p = mkPkg(), prim = p.items.find((i) => i.provenance_class === 'technical_indicators');
+    prim.content = { trend: { direction: 'neutral' }, momentum: { state: 'positive_weakening' }, volatility: { regime: 'low' }, agreement: { state: 'conflicting' } };
+    expect(V(p, good(p)).value.technical_assessment.note).toBe('trend neutral; momentum positive weakening; volatility low; indicators conflicting');
+    const q = mkPkg(); q.items = q.items.filter((i) => i.provenance_class !== 'technical_indicators'); q.alias = buildAliasMap(q.items);
+    expect(V(q, good(q, { technical_relation: 'unavailable' })).value.technical_assessment.note).toBe('');
+  });
+  it('limitations: the prompt asks for at most 3, the validator still allows 4 and rejects 5 (nothing loosened, nothing trimmed)', () => {
+    const p = mkPkg();
+    expect(GLM_COMPACT_SYSTEM_PROMPT).toMatch(/at most 3, only what matters/);
+    expect(GLM_COMPACT.promptLimitations).toBe(3); expect(GLM_COMPACT.maxLimitations).toBe(4);
+    expect(V(p, good(p, { limitations: ['a', 'b', 'c', 'd'] })).ok).toBe(true);
+    expect(errs(V(p, good(p, { limitations: ['a', 'b', 'c', 'd', 'e'] })))).toMatch(/more than 4/);
+  });
+  it('the prompt no longer asks for either note and tells the model the Worker writes them', () => {
+    expect(GLM_COMPACT_SYSTEM_PROMPT).not.toMatch(/technical_note|learning_note/);
+    expect(GLM_COMPACT_SYSTEM_PROMPT).toMatch(/The Worker writes the technical note/);
+    expect(GLM_COMPACT_SYSTEM_PROMPT).toMatch(/The Worker writes the learning note/);
   });
 });
 
@@ -312,8 +348,8 @@ function aliasAnswer(user, tweak = (a) => a) {
   const sup = [...of('forecast_timesfm'), ...of('forecast_chronos')].slice(0, 2);
   return tweak({ status: 'completed',
     horizons: [{ horizon_hours: 24, direction: 'DOWN', strength: 'moderate', supporting_refs: sup, contradicting_refs: [], rationale: 'Both forecasts point down' }],
-    technical_relation: of('technical_indicators').length ? 'mixed' : 'unavailable', technical_note: of('technical_indicators').length ? 'Technical picture is mixed' : '',
-    learning_effect: of('glm_learning').length ? 'more_caution' : 'unavailable', learning_note: of('glm_learning').length ? 'Small matching sample' : '',
+    technical_relation: of('technical_indicators').length ? 'mixed' : 'unavailable',
+    learning_effect: of('glm_learning').length ? 'more_caution' : 'unavailable',
     uncertainty: 'medium', limitations: ['Thin evidence'] });
 }
 const ai = (tweak, usage = { prompt_tokens: 6000, completion_tokens: 600 }, wrap = (s) => s) => ({ run: vi.fn(async (_m, o) => ({ response: wrap(JSON.stringify(aliasAnswer(o.messages[1].content, tweak))), usage })) });
@@ -333,7 +369,7 @@ describe('runner: compact contract end to end', () => {
     const r = await glmDailySignalRun(mkEnv({ ...ON, GLM_CONTRACT: 'compact' }, model), deps({ now: clock }), { scheduledTs: nowTs, now: clock });
     expect(r.status).toBe('completed');
     const row = run(), out = JSON.parse(row.output_json), usage = JSON.parse(row.usage_json);
-    expect([row.input_version, row.prompt_version, row.schema_version]).toEqual(['glm-input-6', 'glm-prompt-10', 'glm-signal-6']);
+    expect([row.input_version, row.prompt_version, row.schema_version]).toEqual(['glm-input-6', 'glm-prompt-11', 'glm-signal-7']);
     expect(usage.contract).toBe('compact');
     const sent = JSON.parse(model.run.mock.calls[0][1].messages[1].content.slice(6));
     expect(sent.items[0].ref).toBe('R01');
@@ -503,8 +539,10 @@ describe('GET /api/glm/quality', () => {
     await glmDailySignalRun(mkEnv(env, ai(undefined, undefined, (s) => '```' + s + '```')), deps({ now: clock }), { cutoffTs: CUT + 3 * H, now: clock, slot: 10 });
     const before = d1.log.length;
     const q = (await get()).quality;
-    expect(d1.log.length - before).toBe(1);                          // one bounded read
-    expect(d1.log.slice(before)[0].sql).toMatch(/^\s*SELECT/);
+    expect(d1.log.length - before).toBe(3);                          // three bounded reads: the run ledger, the signals, the adjustments
+    for (const l of d1.log.slice(before)) expect(l.sql).toMatch(/^\s*SELECT/);
+    expect(q.impact_funnel).toMatchObject({ signals: expect.any(Number), served_ticks: 0, applied_ticks: 0 });
+    expect(q.impact_funnel.by_direction).toBeTypeOf('object');
     const g = q.by_contract.find((x) => x.prompt_version === GLM_COMPACT.prompt);
     expect(g).toMatchObject({ runs: 2, model_calls: 2, valid: 1, invalid: 1, invalid_by_cause: { json_shape: 1 }, first_attempt_validity: 0.5, distinct_invalid_patterns: 1 });
     expect(g.top_invalid_patterns).toEqual([{ pattern: 'markdown_fence', count: 1 }]);
@@ -526,7 +564,7 @@ describe('GET /api/glm/quality', () => {
   it('the status route reports the contract mode, hours, versions and trigger mode', async () => {
     const r = await handleGlmRoutes(new Request('https://x.test/api/glm/status'), mkEnv({ ...ON, GLM_CONTRACT: 'ramp', GLM_COMPACT_HOURS_UTC: '5,10', GLM_TRIGGER_MODE: 'per_forecast' }), new URL('https://x.test/api/glm/status'), {});
     const s = await r.json();
-    expect(s.contract).toEqual({ mode: 'ramp', compact_hours_utc: [5, 10], compact_versions: { input: 'glm-input-6', prompt: 'glm-prompt-10', schema: 'glm-signal-6' }, trigger_mode: 'per_forecast' });
+    expect(s.contract).toEqual({ mode: 'ramp', compact_hours_utc: [5, 10], compact_versions: { input: 'glm-input-6', prompt: 'glm-prompt-11', schema: 'glm-signal-7' }, trigger_mode: 'per_forecast' });
     expect(s.versions).toMatchObject({ input: GLM_INPUT_VERSION, prompt: GLM_PROMPT_VERSION, schema: GLM_SCHEMA_VERSION });
   });
 });

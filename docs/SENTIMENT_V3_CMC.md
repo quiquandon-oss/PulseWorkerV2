@@ -3,7 +3,7 @@
 Status: implemented on branch `ccr-38adf4d2-sl3frr` (both repos). Owner decision **OD-26** (2026-11-27): CMC data may be a model
 input **for V3 only**; the hourly CMC fetch (~80-120 credits/day, inside the existing ceilings), a share of the GLM budget, all
 proposed families, Market Intelligence sub-tab placement, and personal-use licensing are approved.
-Versions: `sv3-cmc-0.1` (calculation), `sv3-glm-0.1` (GLM judgement), migration `0035`.
+Versions: `sv3-cmc-0.1` (calculation), `sv3-glm-0.2` (GLM judgement; 0.1 until 2026-11-29), migration `0035`.
 
 ## 1. What V3 is
 
@@ -58,10 +58,12 @@ Intelligence indicators at the decision time, in `cmc_json.context`).
   V3 writes only `sentiment_v3_results` (plus the CMC module's own tables); `worker.js` never reads `sentiment_v3_results`;
   V2 rows are byte-identical before and after a V3 run.
 
-## 3. V3 GLM (`sv3-glm-0.1`)
+## 3. V3 GLM (`sv3-glm-0.2`)
 
 The package holds the V3 families, fresh CMC readings, forecast-family readings and events, each with a citable id. The model returns
-**only** `{direction: UP|DOWN|NONE, strength, cited_ids, contradictions}`: no text, no number. The output is validated strictly
+**only** `{direction: UP|DOWN|NONE, strength, cited_ids, contradictions, rationale}`: no number. `rationale` (0.2, prompt
+`sv3-glm-prompt-2`) is one or two plain sentences (≤ 300 characters, sanitised) saying why the cited items lead to the direction and
+what argues against it. It is optional and display only: it never changes the direction, strength, corroboration or adjustment. The output is validated strictly
 (unknown ids or extra keys are rejected). It applies ±5 × (1/3, 2/3, 1) points to `enhanced_score` only when **corroborated**
 (it cites ≥ 1 CMC item and ≥ 1 non-CMC item), for 6 h after its decision, and **never across 50** (no-flip). The baseline V3
 score never includes GLM.

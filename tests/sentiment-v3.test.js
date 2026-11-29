@@ -166,7 +166,7 @@ describe('engine: V3 = V2 + CMC sources with V2 rules', () => {
   });
 });
 
-describe('V3 GLM contract (sv3-glm-0.1)', () => {
+describe('V3 GLM contract (sv3-glm-0.2)', () => {
   const r = sv3Compute(sv3ParseV2Row(v2Row(T0)), { snapshots: allSnaps(T0 - 60e3) });
   const pre = sv3ForecastResearch(r, JSON.parse(v2Row(T0).family_json).forecast_research, null);
   const { pkg, allowedIds } = sv3GlmPackage(r, pre);
@@ -185,6 +185,16 @@ describe('V3 GLM contract (sv3-glm-0.1)', () => {
     expect(sv3ValidateGlm({ direction: 'NONE', strength: 'strong', cited_ids: [famId], contradictions: [] }, allowedIds).ok).toBe(false);
     expect(sv3ValidateGlm({ direction: 'DOWN', strength: null, cited_ids: [famId], contradictions: [] }, allowedIds).ok).toBe(false);
     expect(sv3ValidateGlm({ direction: 'DOWN', strength: 'strong', cited_ids: [famId], contradictions: [{ ids: [famId] }] }, allowedIds).ok).toBe(false);
+  });
+  it('rationale: optional plain text, trimmed and sanitised; never affects direction or corroboration', () => {
+    const base = { direction: 'DOWN', strength: 'weak', cited_ids: [cmcId, famId], contradictions: [] };
+    expect(sv3ValidateGlm(base, allowedIds).value.rationale).toBeNull();
+    const v = sv3ValidateGlm({ ...base, rationale: '  Breadth <b>weak</b>\nand fear high. ' + 'x'.repeat(400) }, allowedIds);
+    expect(v.ok).toBe(true);
+    expect(v.value.rationale.startsWith('Breadth b weak /b and fear high.')).toBe(true);
+    expect(v.value.rationale.length).toBe(300);
+    expect(v.value).toMatchObject({ direction: 'DOWN', strength: 'weak', corroborated: true });
+    expect(sv3ValidateGlm({ ...base, rationale: 42 }, allowedIds).ok).toBe(false);
   });
   it('applied only when corroborated and valid; bounded to 5 points; never across 50 (no-flip)', () => {
     const sig = { decision_ts: T0, valid_until_ts: T0 + 6 * H, direction: 'UP', strength: 'strong', corroborated: true };

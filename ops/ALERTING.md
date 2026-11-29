@@ -9,6 +9,7 @@ and reports what it finds once.
 |---|---|---|
 | `predictions` | `GET /prediction-freshness` | a series is not FRESH, fewer than 6 of the 8 scheduled runs in 24 h, price data older than 4 h |
 | `workflows` | GitHub run history | a scheduled workflow has not succeeded recently, or keeps failing (`ops/workflow_health.py`) |
+| `workflows` (scheduler) | newest scheduled run in the repository | no scheduled run of any workflow for 12 h: one common-cause finding (GitHub stopped starting schedules) |
 | `usage` | `GET /d1-usage` | D1 rows read today, against the daily limit the route reports (5,000,000) |
 
 A check that cannot read its source is a finding, never a pass.
@@ -35,6 +36,14 @@ Partial-day recording (first deployment, recording switched off for a while): `m
 were not recorded are unknown. The share actually used always alerts.
 
 The totals are a lower bound: requests reading fewer than 50 rows are not recorded.
+
+### Paused workflows
+
+A workflow whose file has no active `schedule:` trigger is **paused**: the owner removed the schedule on purpose and
+kept manual dispatch (for example the EXP-023 pause of 2026-11-17: `research-funding-intraday-schedule.yml` and
+`exp23-forward-evaluation.yml`). The check reads the workflow file, lists paused workflows on every run as a note
+and does not report them as failing. Restoring the `schedule:` lines restores the check, with no other change.
+A file that cannot be read is still a finding.
 
 ## How an alert reaches you
 

@@ -4,13 +4,21 @@ For each workflow: the newest successful run must be recent enough, the newest c
 failed, and (where a minimum is set) enough runs must have succeeded in the last 24 hours. Read-only: it lists
 workflow runs through the GitHub API. Used by .github/workflows/prediction-staleness-alert.yml.
 
+Paused workflows: a workflow whose file has no active `schedule:` trigger (the owner removed it, for example the
+EXP-023 pause of 2026-11-17) is reported as paused, not as failing. Restoring the schedule restores the check.
+
+Scheduler stall: when no scheduled run of any workflow in the repository has started for SCHEDULER_STALL_H hours,
+one common-cause finding is added. The per-workflow findings stay; nothing is hidden.
+
   GITHUB_TOKEN=... python3 ops/workflow_health.py quiquandon-oss/PulseWorkerV2
 """
 import datetime as dt
 import json
 import os
+import re
 import sys
 import urllib.request
+from pathlib import Path
 
 # workflow file -> (max hours since the last success, minimum successful runs in the last 24 h or None)
 EXPECTED = {
@@ -27,6 +35,22 @@ EXPECTED = {
     "pev1p-counts.yml": (9 * 24, None),                    # weekly
 }
 REPEATED_FAILURES = 3
+# Longest gap between two scheduled runs of any workflow in this repository, 2026-10-30 to 2026-11-28: 9.1 h
+# (473 runs). 12 h is above every gap seen in that period.
+SCHEDULER_STALL_H = 12
+WORKFLOW_DIR = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+_SCHEDULE = re.compile(r"^\s*schedule\s*:", re.M)
+
+
+def is_scheduled(text):
+    """True if the workflow file has an active `schedule:` trigger. A commented-out one (`#   schedule:`) does not
+    match, because only white space may come before the key."""
+    return bool(_SCHEDULE.search(text))
+
+
+def is_paused(workflow, root=WORKFLOW_DIR):
+    """Paused = the file has no active schedule. An unreadable file raises, so it is reported, never skipped."""
+    return not is_scheduled((Path(root) / workflow).read_text(encoding="utf-8"))
 
 
 def _ts(s):
@@ -53,26 +77,62 @@ def assess(name, runs, now, max_age_h, min_24h):
     return out
 
 
-def fetch_runs(repo, workflow, token):
-    req = urllib.request.Request(f"https://api.github.com/repos/{repo}/actions/workflows/{workflow}/runs?per_page=40",
-                                 headers={"Accept": "application/vnd.github+json", "User-Agent": "pulseworker-v2-workflow-health",
-                                          **({"Authorization": f"Bearer {token}"} if token else {})})
+def scheduler_stall(latest_scheduled, now, limit_h=SCHEDULER_STALL_H):
+    """latest_scheduled: created_at of the newest scheduled run in the repository, or None."""
+    if latest_scheduled is None:
+        return [f"GitHub scheduler: no scheduled run found in this repository"]
+    age = (now - _ts(latest_scheduled)).total_seconds() / 3600
+    if age > limit_h:
+        return [f"GitHub scheduler: no scheduled run of any workflow for {age:.1f} h (limit {limit_h} h); "
+                "the late workflows below probably share this cause"]
+    return []
+
+
+def _get(url, token):
+    req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "pulseworker-v2-workflow-health",
+                                               **({"Authorization": f"Bearer {token}"} if token else {})})
     with urllib.request.urlopen(req, timeout=30) as res:
-        return json.load(res).get("workflow_runs", [])
+        return json.load(res)
+
+
+def fetch_latest_scheduled(repo, token):
+    runs = _get(f"https://api.github.com/repos/{repo}/actions/runs?event=schedule&per_page=1", token).get("workflow_runs", [])
+    return runs[0]["created_at"] if runs else None
+
+
+def check(repo, token, now, fetch_runs=None, fetch_latest=None, root=WORKFLOW_DIR):
+    """Returns (problems, notes). Paused workflows go to notes; everything else that is wrong is a problem."""
+    fetch_runs, fetch_latest = fetch_runs or globals()["fetch_runs"], fetch_latest or fetch_latest_scheduled
+    found, paused = [], []
+    try:
+        found += scheduler_stall(fetch_latest(repo, token), now)
+    except Exception as e:
+        found.append(f"GitHub scheduler: could not read scheduled runs ({type(e).__name__})")
+    for wf, (max_age_h, min_24h) in EXPECTED.items():
+        try:
+            if is_paused(wf, root):
+                paused.append(wf)
+                continue
+            found += assess(wf, fetch_runs(repo, wf, token), now, max_age_h, min_24h)
+        except Exception as e:  # an unreadable workflow is itself a problem to show, not to hide
+            found.append(f"{wf}: could not read runs or file ({type(e).__name__})")
+    notes = [f"paused (no schedule, manual only): {', '.join(paused)}"] if paused else []
+    return found, notes
+
+
+def fetch_runs(repo, workflow, token):
+    return _get(f"https://api.github.com/repos/{repo}/actions/workflows/{workflow}/runs?per_page=40", token).get("workflow_runs", [])
 
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     repo, token, now = argv[0], os.environ.get("GITHUB_TOKEN"), dt.datetime.now(dt.timezone.utc)
-    found = []
-    for wf, (max_age_h, min_24h) in EXPECTED.items():
-        try:
-            found += assess(wf, fetch_runs(repo, wf, token), now, max_age_h, min_24h)
-        except Exception as e:  # an unreadable workflow is itself a problem to show, not to hide
-            found.append(f"{wf}: could not read runs ({type(e).__name__})")
+    found, notes = check(repo, token, now)
+    for n in notes:
+        print(n)
     for p in found:
         print(f"- {p}")
-    print("scheduled workflows: " + ("PROBLEMS FOUND" if found else f"all {len(EXPECTED)} healthy"))
+    print("scheduled workflows: " + ("PROBLEMS FOUND" if found else "all active workflows healthy"))
     return 1 if found else 0
 
 

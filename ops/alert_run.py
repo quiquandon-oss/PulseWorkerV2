@@ -186,7 +186,8 @@ def main(argv=None, now=None):
         print(f"{name}: " + ("no problem" if not checks[name] else f"{len(checks[name])} problem(s)"))
         for text in checks[name]:
             print(f"- {text}")
-    code, lines = alert_state.report(checks, alert_state.github_api(repo, token), now, run_url=os.environ.get("ALERT_RUN_URL"), label=label)
+    code, lines = alert_state.report(checks, alert_state.github_api(repo, token), now, run_url=os.environ.get("ALERT_RUN_URL"), label=label,
+                                     notes=[] if scenario else wnotes)
     print()
     for line in lines:
         print(line)

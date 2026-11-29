@@ -153,9 +153,11 @@ def test_end_to_end_local_drive_adopt_increment_interrupt_restore(repo, tmp_path
     out1 = tmp_path / "f1"
     increment.write_out(out1, feed1, blobs1)
     r = mirror(drive, out1, clone, extra=["--budget-ms", "25", "--tick-ms", "20"])               # stops part-way
-    assert r["status"] == "PARTIAL" and not (drive / "90_manifests/archive_state/manifest-000001.json").exists()
+    k = len(r["uploaded"])                                                                    # checkpointed, not redone
+    assert r["status"] == "PARTIAL" and 0 < k < len(new1) and r["manifest"]["seq"] == 1 and r["manifest"]["added"] == k
+    assert (drive / "90_manifests/archive_state/manifest-000001.json").exists()
     r = mirror(drive, out1, clone)
-    assert r["status"] == "OK" and r["manifest"]["seq"] == 1 and len(r["uploaded"]) + len(r["adopted_existing"]) == len(new1)
+    assert r["status"] == "OK" and r["manifest"]["seq"] == 2 and r["adopted_existing"] == [] and len(r["uploaded"]) == len(new1) - k
     assert mirror(drive, out1, clone)["status"] == "NOOP"
 
     r0 = restore.restore(drive, tmp_path / "r0", upto=0)                                        # known-good older state

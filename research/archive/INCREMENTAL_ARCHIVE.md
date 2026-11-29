@@ -110,7 +110,9 @@ Each entry has:
    - A file already at that path from an interrupted run is kept only if identical; otherwise CONFLICT, and it is
      left untouched.
 6. **Publish** `manifest-(N+1)` only after every file of the batch passed.
-   - Out of time: status **PARTIAL**, no manifest; the next run resumes.
+   - Out of time: status **PARTIAL**. The files already uploaded and verified in this run are recorded in a checkpoint
+     manifest (the same verified chain as a completed run); the next run resumes after them. Until 2026-11-29 a PARTIAL run
+     wrote no manifest, so each daily run re-fetched and re-checked the same files and never caught up with the feed.
    - Any error: **FAIL**, no manifest.
 7. **Deep verification:** re-hash about 1/28 of the archive with **SHA-256** each run (everything about every 4
    weeks). This catches corruption that Drive's MD5 metadata would not show.

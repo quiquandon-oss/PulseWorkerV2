@@ -17,7 +17,7 @@ const PASS = {
   'GET /recalibrate-refresh': [200, 'db'], 'GET /recalibrate-refresh-challenger': [200, 'db'],
   'GET /run-link-analysis': [429, 'db'], 'GET /run-analysis': [429, 'db'],
   'GET /backtest-feature': [200, 'db'], 'GET /backtest-combined': [200, 'db'], 'GET /backtest-regime-split': [200, 'db'],
-  'POST /analyst-relay/submit': [400, /./], 'POST /api/sentiment-v2/run': [200, 'db'],
+  'POST /analyst-relay/submit': [400, /^rawResponseText is required$/], 'POST /api/sentiment-v2/run': [200, 'db'],
 };
 const T = 'ops-token-0123456789abcdef';
 function trapDb() {

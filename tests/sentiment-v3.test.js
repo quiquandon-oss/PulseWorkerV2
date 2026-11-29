@@ -373,11 +373,13 @@ describe('wiring, schedule and migration 0035', () => {
     const { GLM_TRIGGER_RUN_QUERIES, GLM_SCHEDULE_CRON, glmRunHours } = await import('../glm/runner.js');
     expect(Number(W.match(/const SV3_GLM_HOUR_RESERVED_QUERIES = (\d+);/)[1])).toBeGreaterThanOrEqual(GLM_TRIGGER_RUN_QUERIES + 2);
     expect(W).toMatch(/ctx\.waitUntil\(Promise\.resolve\(glmRun\)\.then\(\(\) => runSentimentV3Cycle\(env/);
-    // every non-tick hour, GLM hours unchanged (the added 01/04/08 run no GLM analysis)
+    // every non-tick hour; 01 and 04 run no GLM analysis. 08 is a GLM hour since OD-28 (first run after the day's forecasts
+    // arrive): V3 then runs on the budget left after GLM's reserved worst case, as at every other GLM hour.
     const hours = GLM_SCHEDULE_CRON.split(' ')[1].split(',').map(Number);
     expect(hours).toEqual([1, 2, 4, 5, 7, 8, 10, 11, 13, 14, 16, 17, 19, 20, 22, 23]);
     expect(hours.every((h) => h % 3 !== 0 || h === 7)).toBe(true);
-    for (const h of [1, 4, 8]) expect(glmRunHours({})).not.toContain(h);
+    for (const h of [1, 4]) expect(glmRunHours({})).not.toContain(h);
+    expect(glmRunHours({})).toContain(8);
   });
   it('V2 never reads V3; V3 reads V2 results only through SELECT', () => {
     expect(W).not.toMatch(/sentiment_v3_results/);

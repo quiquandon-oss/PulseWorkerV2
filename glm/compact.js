@@ -49,12 +49,12 @@ export const GLM_COMPACT_SYSTEM_PROMPT = [
   '2. Cite items only by their alias (R01, R02, ...), exactly as shown in DATA. Never invent, shorten, change or guess an alias. Do not write aliases inside sentences.',
   '3. Facts, source claims, model forecasts, AI interpretations, hypotheses and unknowns are different things; do not present an interpretation as a fact.',
   '4. Items with the same "key" are ONE evidence chain: count them once. The Worker, not you, counts independent families.',
-  '5. TimesFM and Chronos are separate forecasts; their directions are supplied by the Worker. Do not restate them; disagreement stays visible.',
+  '5. TimesFM and Chronos are separate forecasts; their directions are supplied by the Worker. Do not restate them; disagreement stays visible. Each forecast item has a forecast_status: only a "live" forecast is a current view. An "expired" (its target time has passed) or "stale" forecast is history: never cite it as support or contradiction and never describe it as the models\' current direction.',
   '6. Technical items are deterministic context: ATR and volatility measure risk, never direction; EMA, MACD and momentum are ONE correlated group. Say only whether the technical picture corroborates or conflicts with the other evidence (technical_relation). The Worker writes the technical note; do not restate indicator values or labels anywhere.',
-  '7. The glm_learning item is context only: never cite it in supporting_refs or contradicting_refs. Its "sample" label is authoritative and is attached by the Worker; do not output it. Choose learning_effect more_confidence only when that sample is "usable". The Worker writes the learning note; never restate the decision counts or percentages.',
+  '7. The glm_learning item is context only: never cite it in supporting_refs or contradicting_refs. Its "sample" label is authoritative and is attached by the Worker; do not output it. When the sample is "none" or "insufficient" there are too few resolved decisions to judge: learning_effect is no_change and it must not change your answer or appear in limitations. Choose learning_effect more_confidence only when that sample is "usable". The Worker writes the learning note; never restate the decision counts or percentages.',
   '8. Gemini items are AI interpretations, never verified facts, and AI-only evidence never corroborates on its own. The Worker compares each Gemini item with its original; do not output any comparison. Mention a Gemini item in the rationale or in limitations only if it matters.',
   '9. If the evidence is thin, stale, contradictory, incomplete or one-sided, answer no_conclusion or insufficient_evidence. That is a valid answer. Do not force a direction.',
-  '10. Write no numbers in sentences (no scores, prices, percentages, dates); the Worker supplies all figures. Keep sentences short.',
+  '10. Avoid numbers in sentences; the Worker supplies the figures. If a figure is essential, copy it exactly as it appears in DATA (never round, convert or compute one). Keep sentences short.',
   'Return ONLY a raw JSON object (no markdown, no code fence, no comment) with exactly these keys, in this order: status, horizons, technical_relation, learning_effect, uncertainty, limitations.',
   'status: "completed" | "no_conclusion" | "insufficient_evidence".',
   `horizons: [{"horizon_hours":24,"direction":"UP"|"DOWN"|"NEUTRAL","strength":"weak"|"moderate"|"strong","supporting_refs":["R01"],"contradicting_refs":[],"rationale":"<=${GLM_COMPACT.maxRationale} chars"}] (exactly one entry when status is completed; when it is not completed, [] or one NEUTRAL entry; UP/DOWN needs at least one supporting alias).`,
@@ -62,6 +62,37 @@ export const GLM_COMPACT_SYSTEM_PROMPT = [
   'learning_effect: "more_caution"|"more_confidence"|"no_change"|"unavailable" ("unavailable" when DATA has no glm_learning item).',
   `uncertainty: "low"|"medium"|"high". limitations: [strings <=${GLM_COMPACT.maxLimitation} chars] (at most ${GLM_COMPACT.promptLimitations}, only what matters).`,
 ].join('\n');
+
+// ---------- input freshness (input 7, OD-28) ----------
+// A forecast is a current view only while its target is still ahead and it is not older than staleForecastMs at the cutoff
+// (the same rule as qualification's models_live). Production 2026-11-29 07:00: the package held TimesFM / Chronos forecasts from
+// 2026-11-27 whose target had passed, and the model read them as the models' current (UP) view.
+export function forecastStatus(it, cutoffTs) {
+  if (!it || !Number.isFinite(Number(cutoffTs))) return 'unknown';
+  const t = it.times || {};
+  if (t.target_ts != null && Number(t.target_ts) <= cutoffTs) return 'expired';
+  if (t.first_available_ts != null && cutoffTs - Number(t.first_available_ts) > GLM_LIMITS.staleForecastMs) return 'stale';
+  return 'live';
+}
+const isForecast = (cls) => cls === 'forecast_timesfm' || cls === 'forecast_chronos';
+// The decision history is only worth reading once its sample can say something; below that, the counts (for example
+// "2 resolved, 0 correct") pushed the model to no_conclusion although the Worker labels them insufficient.
+export const LEARNING_SILENT_SAMPLES = Object.freeze(['none', 'insufficient']);
+function compactItemView(pi, it, cutoffTs) {
+  if (!pi || !it) return pi;
+  if (isForecast(it.provenance_class)) return { ...pi, content: { ...(pi.content || {}), forecast_status: forecastStatus(it, cutoffTs) } };
+  if (it.provenance_class === 'glm_learning') {
+    const sample = it.content?.sample ?? 'none';
+    if (LEARNING_SILENT_SAMPLES.includes(sample)) {
+      return { ...pi, content: { kind: 'glm_decision_history', sample, note: 'too few resolved decisions to judge: context only, no effect on the answer' } };
+    }
+  }
+  return pi;
+}
+// Figures that appear anywhere in the model-visible DATA block: text may quote them verbatim (prompt 12).
+export function packageNumbers(user) {
+  return new Set(String(user || '').match(/\d+(?:\.\d+)?/g) || []);
+}
 
 // Builds the compact view of a legacy package: aliased prompt, new hash. Returns null when the compact view cannot be built
 // safely (the caller then runs the legacy contract: a compact-build problem never blocks a run).
@@ -71,6 +102,8 @@ export async function compactPackage(pkg, { triggerRef = null } = {}) {
     if (!items.length || !pkg.prompt || typeof pkg.prompt.user !== 'string' || !pkg.prompt.user.startsWith('DATA:\n')) return null;
     const alias = buildAliasMap(items);
     const data = JSON.parse(pkg.prompt.user.slice(6));
+    const byRef = new Map(items.map((i) => [i.ref, i]));
+    if (Array.isArray(data.items)) data.items = data.items.map((pi) => compactItemView(pi, byRef.get(pi && pi.ref), pkg.cutoffTs));
     const aliased = aliasDeep(data, alias.toAlias);
     aliased.header = { ...aliased.header, input_version: GLM_COMPACT.input, contract: 'compact: cite aliases R01.. only' };
     const user = 'DATA:\n' + JSON.stringify(aliased);
@@ -99,13 +132,15 @@ const DIGIT_OK = /\b(?:V[12]|TimesFM(?:\s?2\.5)?|Chronos(?:-?2)?|(?:24|12|4)\s?-
 
 // Free text: a string within its length, no figures, only known aliases (replaced by their canonical refs after validation).
 const snip = (x) => JSON.stringify(String(x).replace(/[\u0000-\u001f\u007f]+/g, ' ').slice(0, 80));   // bounded, so a rejected sentence is diagnosable
-function text(x, max, path, errs, alias) {
+function text(x, max, path, errs, alias, nums = null) {
   if (typeof x !== 'string') { errs.push(`${path}: not a string`); return ''; }
   if (x.length > max) errs.push(`${path}: longer than ${max}`);
   let bad = false;
   const out = x.replace(/\bR\d{2,3}\b/g, (a) => { if (alias.toRef.has(a)) return alias.toRef.get(a); bad = true; return a; });
   if (bad) errs.push(`${path}: unknown alias in text ${snip(x)}`);
-  const stripped = x.replace(/\bR\d{2,3}\b/g, '').replace(DIGIT_OK, '');
+  // A figure copied verbatim from DATA is grounded (prompt 12); anything else (rounded, converted, invented) is rejected.
+  // Whole figures are matched first, so "29.4h" is checked as 29.4, not split by the "4h" timeframe token.
+  const stripped = x.replace(/\bR\d{2,3}\b/g, '').replace(/\d+(?:\.\d+)?/g, (f) => (nums && nums.has(f) ? '' : f)).replace(DIGIT_OK, '');
   if (/\d/.test(stripped)) errs.push(`${path}: numeric figure in text ${snip(x)}`);
   return out;
 }
@@ -142,6 +177,7 @@ export function validateCompactOutput(raw, pkg, { outputTokens = null } = {}) {
   }
   if (!isObj(v)) return { ok: false, value: null, errors: ['not_an_object'] };
   const alias = pkg.alias, errs = [], items = new Map((pkg.items || []).map((i) => [i.ref, i]));
+  const nums = pkg.prompt && typeof pkg.prompt.user === 'string' ? packageNumbers(pkg.prompt.user) : null;
   if (!alias) return { ok: false, value: null, errors: ['no_alias_map'] };
   for (const k of Object.keys(v)) if (!TOP.includes(k)) errs.push(`$: unknown key ${k}`);
   for (const k of TOP) if (!(k in v)) errs.push(`$: missing key ${k}`);
@@ -163,7 +199,7 @@ export function validateCompactOutput(raw, pkg, { outputTokens = null } = {}) {
       const sup = aliasList(h.supporting_refs, `${p}.supporting_refs`, errs, alias, items, { min: h.direction === 'NEUTRAL' ? 0 : 1 });
       const con = aliasList(h.contradicting_refs, `${p}.contradicting_refs`, errs, alias, items);
       for (const r of sup) if (con.includes(r)) errs.push(`${p}: ${alias.toAlias.get(r)} is both supporting and contradicting`);
-      const rationale = text(h.rationale, GLM_COMPACT.maxRationale, `${p}.rationale`, errs, alias);
+      const rationale = text(h.rationale, GLM_COMPACT.maxRationale, `${p}.rationale`, errs, alias, nums);
       horizons.push({ horizon_hours: 24, direction: h.direction, strength: h.strength, supporting_refs: sup, contradicting_refs: con, rationale });
     });
   }
@@ -181,7 +217,7 @@ export function validateCompactOutput(raw, pkg, { outputTokens = null } = {}) {
   if (!Array.isArray(v.limitations)) errs.push('$.limitations: not an array');
   else {
     if (v.limitations.length > GLM_COMPACT.maxLimitations) errs.push(`$.limitations: more than ${GLM_COMPACT.maxLimitations}`);
-    v.limitations.forEach((l, i) => limitations.push(text(l, GLM_COMPACT.maxLimitation, `$.limitations[${i}]`, errs, alias)));
+    v.limitations.forEach((l, i) => limitations.push(text(l, GLM_COMPACT.maxLimitation, `$.limitations[${i}]`, errs, alias, nums)));
   }
   if (errs.length) return { ok: false, value: null, errors: errs.slice(0, 20) };
   const model = { status: v.status, horizons, technical_relation: v.technical_relation, learning_effect: v.learning_effect, uncertainty: v.uncertainty, limitations };
@@ -224,12 +260,18 @@ export function technicalFromSnapshot(pkg, relation, note) {
     risk_note: c.atr?.movement_risk ? `ATR movement risk: ${c.atr.movement_risk}` : '', note };
 }
 const fdir = (it) => { if (!it) return 'MISSING'; const d = String(it.content?.direction || '').toUpperCase(); return d === 'UP' || d === 'DOWN' ? d : 'FLAT'; };
+// Only a live forecast is compared (input 7): an expired or stale one counts as MISSING and the note says why.
 export function forecastComparisonFromItems(pkg) {
-  const items = (pkg && pkg.items) || [];
-  const t = fdir(items.find((i) => i.provenance_class === 'forecast_timesfm')), c = fdir(items.find((i) => i.provenance_class === 'forecast_chronos'));
+  const items = (pkg && pkg.items) || [], cut = pkg && pkg.cutoffTs;
+  const tI = items.find((i) => i.provenance_class === 'forecast_timesfm') || null, cI = items.find((i) => i.provenance_class === 'forecast_chronos') || null;
+  const st = (it) => (it ? forecastStatus(it, cut) : 'missing');
+  const tS = st(tI), cS = st(cI);
+  const t = tS === 'live' || tS === 'unknown' ? fdir(tI) : 'MISSING', c = cS === 'live' || cS === 'unknown' ? fdir(cI) : 'MISSING';
   const dirs = [t, c].filter((d) => d === 'UP' || d === 'DOWN');
   const agreement = dirs.length === 2 ? (t === c ? 'agree' : 'disagree') : dirs.length === 1 ? 'partial' : 'unavailable';
-  return { timesfm_direction: t, chronos_direction: c, agreement, note: 'derived by the Worker from the forecast records' };
+  const old = [['TimesFM', tS], ['Chronos-2', cS]].filter(([, x]) => x === 'expired' || x === 'stale').map(([n, x]) => `${n} ${x}`);
+  return { timesfm_direction: t, chronos_direction: c, agreement,
+    note: old.length ? `derived by the Worker; not a current view: ${old.join(', ')}` : 'derived by the Worker from the forecast records' };
 }
 // Deterministic limitations from the package quality, so an incomplete package is never presented as complete.
 export function deterministicLimitations(pkg) {
@@ -241,6 +283,8 @@ export function deterministicLimitations(pkg) {
   if (v1) out.push(`${v1} V1 sources were not ok at the cutoff`);
   const items = (pkg && pkg.items) || [];
   if (!items.some((i) => i.provenance_class === 'technical_indicators')) out.push('no technical data in the package');
+  const fcStatus = items.filter((i) => isForecast(i.provenance_class)).map((i) => forecastStatus(i, pkg.cutoffTs));
+  if (fcStatus.length && fcStatus.every((x) => x === 'expired' || x === 'stale')) out.push('no live TimesFM or Chronos-2 forecast at the cutoff');
   if (!items.some((i) => i.provenance_class === 'glm_learning')) out.push('no decision history in the package');
   return out.slice(0, 6);
 }
@@ -267,7 +311,11 @@ export function normalizeCompact(m, pkg) {
   const li = ((pkg && pkg.items) || []).find((i) => i.provenance_class === 'glm_learning') || null;
   return { status: m.status, horizons: m.horizons, findings: [],
     technical_assessment: technicalFromSnapshot(pkg, m.technical_relation, technicalNoteFromSnapshot(pkg)),
-    learning_assessment: li ? { ref: li.ref, sample: li.content?.sample ?? 'none', effect: m.learning_effect, note: learningNoteFromItem(li) }
+    // A silent sample has no effect whatever the model chose (prompt 12, rule 7); its own choice is kept as model_effect.
+    learning_assessment: li ? { ref: li.ref, sample: li.content?.sample ?? 'none',
+      effect: LEARNING_SILENT_SAMPLES.includes(li.content?.sample ?? 'none') && m.learning_effect !== 'unavailable' ? 'no_change' : m.learning_effect,
+      ...(LEARNING_SILENT_SAMPLES.includes(li.content?.sample ?? 'none') && m.learning_effect !== 'no_change' ? { model_effect: m.learning_effect } : {}),
+      note: learningNoteFromItem(li) }
       : { ref: null, sample: 'none', effect: 'unavailable', note: '' },
     forecast_comparison: forecastComparisonFromItems(pkg),
     gemini_vs_original: geminiComparisonsFromItems(pkg, [...m.horizons.flatMap((h) => [...h.supporting_refs, ...h.contradicting_refs])]), uncertainty: m.uncertainty,

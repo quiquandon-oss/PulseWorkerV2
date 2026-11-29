@@ -9,7 +9,7 @@ and reports what it finds once.
 |---|---|---|
 | `predictions` | `GET /prediction-freshness` | a series is not FRESH, fewer than 6 of the 8 scheduled runs in 24 h, price data older than 4 h |
 | `workflows` | GitHub run history | a scheduled workflow has not succeeded recently, or keeps failing (`ops/workflow_health.py`) |
-| `workflows` (scheduler) | newest scheduled run in the repository | no scheduled run of any workflow for 12 h: one common-cause finding (GitHub stopped starting schedules) |
+| `workflows` (scheduler) | newest scheduled run in the repository | no scheduled run of any workflow for 12 h: one common-cause finding. It says only that GitHub started no scheduled run; it does not say why |
 | `usage` | `GET /d1-usage` | D1 rows read today, against the daily limit the route reports (5,000,000) |
 
 A check that cannot read its source is a finding, never a pass.
@@ -44,7 +44,19 @@ decision with its date and commit; today: the EXP-023 pause of 2026-11-17, `rese
 and `exp23-forward-evaluation.yml`. A listed workflow whose file has no active `schedule:` trigger is shown as a
 note on every run and is not reported as failing. Restoring its `schedule:` lines restores the check, with no other
 change. Any other expected workflow whose file has no active schedule is a **finding**, so a schedule removed by
-mistake is never hidden. A file that cannot be read is still a finding.
+mistake is never hidden. A file that cannot be read is still a finding. While an alert is open, the paused
+workflows are also listed in the issue body under **Not checked**. That list is not part of the fingerprint, so a
+change to it never sends a notification by itself.
+
+### Scheduler stall limit (12 h)
+
+The limit comes from evidence, not from a guarantee: from 2026-10-30 to 2026-11-28 14:54 UTC the repository had
+473 scheduled runs and the longest gap between two of them was 9.1 h. To re-measure (read-only):
+
+    GITHUB_TOKEN=... python3 ops/scheduler_gaps.py quiquandon-oss/PulseWorkerV2 2026-10-30 2026-11-28T14:54:23Z
+
+Re-measure before changing `SCHEDULER_STALL_H`. An open alert issue shows the state at the latest check only;
+the check itself is the evidence.
 
 ## How an alert reaches you
 

@@ -38,11 +38,14 @@ def _utc(now):
     return time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(now))
 
 
-def issue_body(lines, fp, first_seen, now, run_url):
+def issue_body(lines, fp, first_seen, now, run_url, notes=()):
+    """notes: lines shown under "Not checked" (for example owner-approved pauses). They are not part of the
+    fingerprint, so they never start a notification on their own."""
     return "\n".join([
         "The scheduled alert checks found a problem. This issue stays open while it lasts and is closed automatically",
         "when the checks pass again. It is updated in place; a comment is added only when the set of problems changes.",
         "", "**Current problems**", *[f"- {line}" for line in lines], "",
+        *(["**Not checked**", *[f"- {n}" for n in notes], ""] if notes else []),
         f"First seen: {first_seen}", f"Last seen: {_utc(now)}", f"Latest run: {run_url or 'not reported'}",
         "", "What the checks mean and what to do: `ops/ALERTING.md`.", "", f"<!-- alert-fingerprint: {fp} -->"])
 
@@ -59,7 +62,7 @@ def github_api(repo, token):
     return call
 
 
-def report(checks, api, now, run_url=None, label=LABEL):
+def report(checks, api, now, run_url=None, label=LABEL, notes=()):
     """Apply the table in the module docstring. Returns (exit code, lines to print)."""
     lines = problem_lines(checks)
     try:
@@ -75,13 +78,13 @@ def report(checks, api, now, run_url=None, label=LABEL):
         fp = fingerprint(lines)
         title = f"Operations alert: {len(lines)} problem{'s' if len(lines) != 1 else ''} found by the scheduled checks"
         if issue is None:
-            created = api("POST", "/issues", {"title": title, "labels": [label], "body": issue_body(lines, fp, _utc(now), now, run_url)})
+            created = api("POST", "/issues", {"title": title, "labels": [label], "body": issue_body(lines, fp, _utc(now), now, run_url, notes)})
             return 1, [f"alert state: NEW alert, opened issue #{created['number']}"]
         body = issue.get("body") or ""
         known = MARKER.search(body)
         first = FIRST_SEEN.search(body)
         first_seen = first.group(1).strip() if first else _utc(now)
-        api("PATCH", f"/issues/{issue['number']}", {"title": title, "body": issue_body(lines, fp, first_seen, now, run_url)})
+        api("PATCH", f"/issues/{issue['number']}", {"title": title, "body": issue_body(lines, fp, first_seen, now, run_url, notes)})
         if known and known.group(1) == fp:
             return 0, [f"alert state: ongoing alert already reported in issue #{issue['number']} (no new notification)"]
         api("POST", f"/issues/{issue['number']}/comments",

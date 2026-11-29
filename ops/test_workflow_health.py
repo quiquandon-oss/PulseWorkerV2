@@ -143,3 +143,10 @@ def test_accidental_schedule_removal_is_a_finding(tmp_path):
 def test_owner_paused_list_is_exactly_the_two_exp023_workflows():
     assert set(wh.OWNER_PAUSED) == {"research-funding-intraday-schedule.yml", "exp23-forward-evaluation.yml"}
     assert set(wh.OWNER_PAUSED) <= set(wh.EXPECTED)
+
+
+def test_scheduler_gap_evidence_is_reproducible():
+    import scheduler_gaps
+    g = scheduler_gaps.gaps([_iso(0), _iso(10), _iso(1), _iso(4)])
+    assert [round(x, 1) for x in g] == [6.0, 3.0, 1.0]
+    assert g[0] < wh.SCHEDULER_STALL_H   # the documented limit must stay above the longest observed gap

@@ -56,6 +56,23 @@ class ReportTest(unittest.TestCase):
         self.assertIn("usage: rows read today are above 60% of the daily limit", issue["body"])
         self.assertEqual(MARKER.search(issue["body"]).group(1), fingerprint(problem_lines(WARN)))
 
+    def test_paused_notes_are_in_the_issue_body_but_never_notify(self):
+        # #165 follow-up: owner-approved pauses are recorded in the alert issue itself, outside the fingerprint.
+        gh = FakeGitHub()
+        note = "paused (no schedule, manual only): exp23-forward-evaluation.yml"
+        report(WARN, gh, NOW, notes=[note])
+        body = gh.issues[0]["body"]
+        self.assertIn("**Not checked**\n- " + note, body)
+        self.assertEqual(MARKER.search(body).group(1), fingerprint(problem_lines(WARN)))   # notes not fingerprinted
+        before = gh.notifications()
+        code, _ = report(WARN, gh, NOW + 3 * 3600, notes=[])                                # notes change only
+        self.assertEqual((code, gh.notifications()), (0, before))
+        self.assertNotIn("Not checked", gh.issues[0]["body"])
+        report(WARN, gh, NOW + 6 * 3600, notes=[note])                                      # update keeps notes
+        self.assertIn("- " + note, gh.issues[0]["body"])
+        self.assertEqual(gh.notifications(), before)
+        self.assertIn("First seen: 2026-11-13 17:13 UTC", gh.issues[0]["body"])
+
     def test_repeated_problem_is_not_reported_again(self):
         gh = FakeGitHub()
         report(WARN, gh, NOW)

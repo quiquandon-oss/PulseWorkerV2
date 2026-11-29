@@ -142,7 +142,7 @@ test('an interrupted upload leaves no manifest; the restart keeps the finished f
   assert.equal(drive.find('p/1.gz').length, 1);       // never uploaded twice
 });
 
-test('a run that hits its time budget stops cleanly (PARTIAL) and the next run finishes', () => {
+test('a run that hits its time budget checkpoints what it verified (PARTIAL) and the next run resumes after it', () => {
   const { drive, files, web } = adopted();
   const items = [1, 2, 3, 4].map((i) => { const b = Buffer.from('q' + i); web.set('v' + i, b); return entry(`q/${i}.gz`, b, 'git', 'v' + i); });
   const feed = feedOf([...files, ...items], 2);
@@ -150,10 +150,39 @@ test('a run that hits its time budget stops cleanly (PARTIAL) and the next run f
   const r1 = runMirror(makeCtx(drive, web, feed, { budgetMs: 30, clock: () => (t += 20) }));
   assert.equal(r1.status, 'PARTIAL');
   assert.ok(r1.remaining > 0 && r1.uploaded.length > 0);
-  assert.equal(drive.find(`${STATE_DIR}/manifest-000001.json`).length, 0);
+  assert.equal(r1.remaining + r1.uploaded.length, 4);
+  // the files this run verified are recorded in the manifest chain, the rest are not
+  const m1 = JSON.parse(drive.readBytes(drive.find(`${STATE_DIR}/manifest-000001.json`)[0][0]));
+  assert.deepEqual(m1.added.map((e) => e.path), r1.uploaded);
+  assert.equal(m1.parent.name, `${STATE_DIR}/manifest-000000.json`);
+  assert.equal(r1.manifest.added, r1.uploaded.length);
+  assert.equal(r1.manifest.state, undefined);                   // the saved report never carries the whole state
   const r2 = runMirror(makeCtx(drive, web, feed));
-  assert.equal(r2.status, 'OK');
-  assert.equal(r2.uploaded.length + r2.adopted_existing.length, 4);
+  assert.equal(r2.status, 'OK', JSON.stringify(r2.problems));
+  assert.deepEqual(r2.adopted_existing, []);                    // nothing fetched and checked a second time
+  assert.equal(r2.uploaded.length, r1.remaining);
+  const m2 = JSON.parse(drive.readBytes(drive.find(`${STATE_DIR}/manifest-000002.json`)[0][0]));
+  assert.equal(m2.parent.name, `${STATE_DIR}/manifest-000001.json`);
+  assert.equal(m2.totals.files, 3 + 4);
+  for (const it of items) assert.equal(drive.find(it.path).length, 1);   // never uploaded twice
+  assert.equal(runMirror(makeCtx(drive, web, feed)).status, 'NOOP');
+});
+
+test('daily runs that always hit the budget still catch up while the feed keeps growing (no repeated prefix)', () => {
+  const { drive, files, web } = adopted();
+  let all = [...files], n = 0, last;
+  const add = (k) => { for (let j = 0; j < k; j++) { n++; const b = Buffer.from('g' + n); web.set('w' + n, b); all.push(entry(`g/${n}.gz`, b, 'git', 'w' + n)); } };
+  add(30);                                                      // initial backlog
+  for (let day = 0; day < 12; day++) {
+    add(2);                                                     // new files every day
+    let t = 0;                                                  // each run has room for about 5 files
+    last = runMirror(makeCtx(drive, web, feedOf(all, 2 + day), { budgetMs: 100, clock: () => (t += 20) }));
+    assert.ok(['PARTIAL', 'OK'].includes(last.status), JSON.stringify(last.problems));
+    assert.deepEqual(last.adopted_existing, []);
+    if (last.status === 'OK') break;
+  }
+  assert.equal(last.status, 'OK');
+  for (let i = 1; i <= n; i++) assert.equal(drive.find(`g/${i}.gz`).length, 1);
 });
 
 test('source bytes that differ from the feed checksum are never uploaded', () => {

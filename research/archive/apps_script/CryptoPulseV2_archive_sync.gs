@@ -153,6 +153,14 @@ function publishManifest(ctx, tree, loaded, added, feed, nextState) {
            state_sha256: doc.state_sha256, manifest_sha256: ctx.hash(bytes, 'sha256') };
 }
 
+/** Publishes the next manifest for `added` on top of `state`; returns {manifest: publishManifest's summary, state: the new state}. */
+function checkpoint_(ctx, tree, loaded, state, added, feed) {
+  var next = {};
+  Object.keys(state).forEach(function (p) { next[p] = state[p]; });
+  added.forEach(function (e) { next[e.path] = e; });
+  return { manifest: publishManifest(ctx, tree, loaded, added, feed, next), state: next };
+}
+
 /* ---------------------------------------------------------------- feed */
 
 function loadFeed(ctx, report) {
@@ -209,7 +217,11 @@ function runMirror(ctx) {
       if (ctx.clock() - t0 > ctx.budgetMs) {
         report.status = 'PARTIAL';
         report.remaining = todo.length - i;
-        return report;                                      // no manifest: the next run resumes safely
+        // Checkpoint: record the files this run fully verified (same manifest chain as a completed run), so the next run
+        // resumes after them instead of re-fetching and re-checking them. Without it a run that always hits the budget
+        // repeats the same prefix every day and never finishes while the feed keeps growing.
+        if (added.length) report.manifest = checkpoint_(ctx, tree, loaded, state, added, feed).manifest;
+        return report;
       }
       var f = todo[i];
       if (f.origin !== 'git' && f.origin !== 'feed_blob') { fail(report, 'BASELINE_NOT_IN_STATE', f.path); return report; }
@@ -233,12 +245,10 @@ function runMirror(ctx) {
     if (!added.length) {
       report.status = 'NOOP';
     } else {
-      var next = {};
-      Object.keys(state).forEach(function (p) { next[p] = state[p]; });
-      added.forEach(function (e) { next[e.path] = e; });
-      report.manifest = publishManifest(ctx, tree, loaded, added, feed, next);
+      var cp = checkpoint_(ctx, tree, loaded, state, added, feed);
+      report.manifest = cp.manifest;
       report.status = 'OK';
-      state = next;
+      state = cp.state;
     }
     report.deep_verify = deepVerify(ctx, tree, state, t0);
     if (report.deep_verify.mismatched.length) {

@@ -1,14 +1,14 @@
 {
  "code_heads": {
   "claude/epic-planck-uyapsw": "916bb7df3062cb8ad582b74dbae7377ce11063e4",
-  "claude/epic-planck-uyapsw-archive": "501dd610574376dd29193c1cef4d86b8b87bb163",
+  "claude/epic-planck-uyapsw-archive": "27d7fcad7466dbb9059dc42caafcf18e53ce31e5",
   "claude/epic-planck-uyapsw-market-moves": "4ea1bc13ae4a2cff36c735e16833e1213022214d",
   "claude/sweet-meitner-66ntx8": "720f6fb891866d430be850314ee16d8e7f2df0aa",
-  "main": "17ff61848638a37fead1605891b5b6dcd8e23ff2",
+  "main": "86fdf6a02c1a70b3f61a4c20bd63522cbabdcc4b",
   "research-data/market-moves": "0eb5be03764aede986d6b696fbc2c619e27971f1",
-  "research-data/risk-regime-forward": "faa29eaf981d93826e99b52128b8a520d422d518"
+  "research-data/risk-regime-forward": "42bc649a164d13b67c621d5d4e14280f5548da70"
  },
- "feed_seq": 28,
+ "feed_seq": 29,
  "files": [
   {
    "dataset": "prereg_market_moves",
@@ -62609,10 +62609,318 @@
    "size": 672433,
    "snapshot": null,
    "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/refs/heads/archive-feed/blobs/c7e869433223cf2dcb12054ca3cc44f1dbe0e6e653310dafb420e717da4a5b30"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "1931d23985aaa01889c6be8d9f55878a",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/binance_oi_archive/2026/2026-11-27.jsonl.gz",
+   "sha256": "1e803901b6f0718637ddf84de7c1f58bfeb7aaf2837c3436a2021c3fa80d0ea0",
+   "size": 32523,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/binance_oi_archive/2026/2026-11-27.jsonl.gz"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "a8c4fcb2f59bab6576c7d021f6a6ba05",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/binance_oi_archive/2026/2026-11-27.meta.json",
+   "sha256": "512809c0051e5e59240799d8c735cf97dd6b514bf0ed9df7536257e3bf94fa4b",
+   "size": 670,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/binance_oi_archive/2026/2026-11-27.meta.json"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "2875747f38ac7c82e6eebde37a5bbeb3",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/binance_oi_archive/2026/2026-11-28.jsonl.gz",
+   "sha256": "89dc0355baf48404dfd4687cefeddb7981c46f20afa50648c1d50f1b739b0c6d",
+   "size": 32230,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/binance_oi_archive/2026/2026-11-28.jsonl.gz"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "23e0c008f2b8daac3960de5c5be2f24d",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/binance_oi_archive/2026/2026-11-28.meta.json",
+   "sha256": "4f85bd2cd442db1099ecf5ccac69a84603d88e3f4a91c1a3080208e2b8fa42e0",
+   "size": 670,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/binance_oi_archive/2026/2026-11-28.meta.json"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "15cc95e8bb2da91d53d4ae3ad3c8c37c",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/hyperliquid_btc_funding/2026/2026-11-27.jsonl.gz",
+   "sha256": "6c78a2155980bb5c08d4f5f4fa4dcdf29cf90f783d04cb89ea6ab4dcbd0f1a25",
+   "size": 1257,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/hyperliquid_btc_funding/2026/2026-11-27.jsonl.gz"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "b0238770d0c1e8af839eef683069dede",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/hyperliquid_btc_funding/2026/2026-11-27.meta.json",
+   "sha256": "5b0e41668ac151796e1752d2f1bef2c12c128c14ac6e33ee48ef3a107770bee3",
+   "size": 671,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/hyperliquid_btc_funding/2026/2026-11-27.meta.json"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "69a6250542a0ec204e203cc758b412bf",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/hyperliquid_btc_funding/2026/2026-11-28.jsonl.gz",
+   "sha256": "103e400312e1c89d0fd7a0a4d11247130921d7afa981741abec3d22f89d6ceb0",
+   "size": 1369,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/hyperliquid_btc_funding/2026/2026-11-28.jsonl.gz"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "f9dee8e6366fc5c9c621535a3dfc1f85",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/hyperliquid_btc_funding/2026/2026-11-28.meta.json",
+   "sha256": "75988d4d02ca4e00f4f4c3344f240d027d1721e95d6f967e58a1c5e0c70208f4",
+   "size": 671,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/hyperliquid_btc_funding/2026/2026-11-28.meta.json"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "03c30ac60cbd6972c4271878b488de3a",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/hyperliquid_hip3/2026/2026-11-27.jsonl.gz",
+   "sha256": "60c8cf5b1642f72e7b9553faacdf7ced60b456c3b99b2aaf05942f68686c81e7",
+   "size": 11798,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/hyperliquid_hip3/2026/2026-11-27.jsonl.gz"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "1397927f541a32473ec32b0d0da6ac01",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/hyperliquid_hip3/2026/2026-11-27.meta.json",
+   "sha256": "a081f1e66c7373fa1b39c69c0bcd7c987899ff6744e350fbb1f0667f28242f97",
+   "size": 658,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/hyperliquid_hip3/2026/2026-11-27.meta.json"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "f9f3d6a3d82be14da72c47f2c2edf659",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/hyperliquid_hip3/2026/2026-11-28.jsonl.gz",
+   "sha256": "36b02940ceede533b83b80e69421782cf9fc13a1df7c9e265c06082d8304f184",
+   "size": 11204,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/hyperliquid_hip3/2026/2026-11-28.jsonl.gz"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "108ed201412e4322adfadf98db296775",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/hyperliquid_hip3/2026/2026-11-28.meta.json",
+   "sha256": "8a9b190cc680fe3fda0985cfbc1d63689f14a2c4459028225f4bbf6cf4612090",
+   "size": 658,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/hyperliquid_hip3/2026/2026-11-28.meta.json"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "bb95e6d775ca81b921cf968c514e9a24",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/okx_btc_funding/2026/2026-11-27.jsonl.gz",
+   "sha256": "20e5f659af655cfeeec2ae63f563dda0b891a8dd1ecfd5fb314d8425d9fe988e",
+   "size": 565,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/okx_btc_funding/2026/2026-11-27.jsonl.gz"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "9032a950164c396c8163b3fae5597f83",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/okx_btc_funding/2026/2026-11-27.meta.json",
+   "sha256": "7fe3420af377d73b06dd607f5ace62e1969c4735fad33a12ce458c5a1f11e263",
+   "size": 715,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/okx_btc_funding/2026/2026-11-27.meta.json"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "152e6aa6fa8a1dce72d4069ab6309e7b",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/okx_btc_funding/2026/2026-11-28.jsonl.gz",
+   "sha256": "6b5e8ecfe829be2643b371cb135e6368d4196fdedf6b8d9bb84333a5802662a7",
+   "size": 545,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/okx_btc_funding/2026/2026-11-28.jsonl.gz"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "4dee1856e8fd680267d1adb15a30fea2",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/okx_btc_funding/2026/2026-11-28.meta.json",
+   "sha256": "6ecbaf6bd18e9846543d107ae16f30a6e68bdfc9d5c0eb2f2f7efaf1f917437c",
+   "size": 715,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/okx_btc_funding/2026/2026-11-28.meta.json"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "52273b2ec00be18f21be5fbdf24e391d",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/raw/binance_oi_archive/2026/2026-11-27.jsonl.gz",
+   "sha256": "0e5889b931e89a080330bccfe6b8c9dc4a646d73d276ea71eeb305bd79103787",
+   "size": 11574,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/raw/binance_oi_archive/2026/2026-11-27.jsonl.gz"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "94f8415f6c549ba2ceebfe883719045f",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/raw/binance_oi_archive/2026/2026-11-28.jsonl.gz",
+   "sha256": "aac07c352e6f09a640acb833fe430eb45d54c69ab0cf94a459106b9d88f491e8",
+   "size": 11323,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/raw/binance_oi_archive/2026/2026-11-28.jsonl.gz"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "fc35c87e7463ef27203eb9b1c6f0cb44",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/raw/hyperliquid_btc_funding/2026/2026-11-27.jsonl.gz",
+   "sha256": "34f53eb5e3f33ad5e6a04f9b54f4d014f5b3451d8df48efef04615e781f6d025",
+   "size": 463,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/raw/hyperliquid_btc_funding/2026/2026-11-27.jsonl.gz"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "784df0861fdc07d2097efc261cd300fc",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/raw/hyperliquid_btc_funding/2026/2026-11-28.jsonl.gz",
+   "sha256": "4c12d15989b7e0a34366709247e4777fa6291103df775390dfecfe8a193887e2",
+   "size": 514,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/raw/hyperliquid_btc_funding/2026/2026-11-28.jsonl.gz"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "b6e1cfc228e9d020ce0b26a70d0663b8",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/raw/hyperliquid_hip3/2026/2026-11-27.jsonl.gz",
+   "sha256": "1c2e890a38911e91bc7d3f4464cf16f4984cffafbad56edb5120d14b519195bd",
+   "size": 6117,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/raw/hyperliquid_hip3/2026/2026-11-27.jsonl.gz"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "a0077f483cd55f8b3d9939c80c9c64ff",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/raw/hyperliquid_hip3/2026/2026-11-28.jsonl.gz",
+   "sha256": "9fb31371dd6fd4add96f78b483763112c637b67d438765e4f93fa17d07d40d66",
+   "size": 5589,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/raw/hyperliquid_hip3/2026/2026-11-28.jsonl.gz"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "fc06e87adc4f9510e5f95d37b74a14ac",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/raw/okx_btc_funding/2026/2026-11-27.jsonl.gz",
+   "sha256": "c42d7120350199fa1d7e81865bd74c4783b80f4d913572aa496b3a0b1ef0282a",
+   "size": 268,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/raw/okx_btc_funding/2026/2026-11-27.jsonl.gz"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "32d95448fdb2ca6bb8b081c42d681ae6",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/raw/okx_btc_funding/2026/2026-11-28.jsonl.gz",
+   "sha256": "2e8b9f4b2a2e7676c3f3f168b48d2048f771edec49640e8f7e668307fb0d8703",
+   "size": 266,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/raw/okx_btc_funding/2026/2026-11-28.jsonl.gz"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "1db3f3a978f63fe8db10e8fe731f979d",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/partitions/risk_regime_forward/runs/20261129T185117Z_46297558093.json",
+   "sha256": "27d14b87b79d93b01b02d8cade552cdfe9cba00b74a08afa709105a2f185a2ac",
+   "size": 4086,
+   "snapshot": "partitions",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/runs/20261129T185117Z_46297558093.json"
+  },
+  {
+   "dataset": "rr_forward_store",
+   "kind": "raw",
+   "md5": "9162ef880a0aabfeaae4ebea6bfc1936",
+   "origin": "git",
+   "path": "10_raw/prospective/rr_forward_store/snapshot=2026-11-29_git-42bc649a/risk_regime_forward/index.json",
+   "sha256": "13ac156c1ab7ae21315a4ee754f6ff17d0f8c472e5f150517f6a235ff2c056a2",
+   "size": 24864,
+   "snapshot": "2026-11-29_git-42bc649a",
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/42bc649a164d13b67c621d5d4e14280f5548da70/risk_regime_forward/index.json"
+  },
+  {
+   "dataset": null,
+   "kind": "manifest",
+   "md5": "b2d6321580dee8b7b2bf2e888bccada1",
+   "origin": "feed_blob",
+   "path": "90_manifests/rr_forward_store__2026-11-29_git-42bc649a.json",
+   "sha256": "97ba1809ff1d08e2b22ab2769484278f831ea4562ea5c49709ec41516a99fde8",
+   "size": 795,
+   "snapshot": null,
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/refs/heads/archive-feed/blobs/97ba1809ff1d08e2b22ab2769484278f831ea4562ea5c49709ec41516a99fde8"
+  },
+  {
+   "dataset": null,
+   "kind": "code_bundle",
+   "md5": "487a63f49456fac1f1124ae368f5037b",
+   "origin": "feed_blob",
+   "path": "05_code/increments/PulseWorkerV2-2026-11-29-ffb105332f5c.bundle",
+   "sha256": "4492baebbf62e8dd5da331a12d19f52514a018222055ba1d1d850f92b10af518",
+   "size": 193638,
+   "snapshot": null,
+   "url": "https://raw.githubusercontent.com/quiquandon-oss/PulseWorkerV2/refs/heads/archive-feed/blobs/4492baebbf62e8dd5da331a12d19f52514a018222055ba1d1d850f92b10af518"
   }
  ],
- "files_sha256": "13fb5ffe3bd8cd8c65c9e89f6552d0626cfd450c2b985ebdc5d37961ce7ce618",
+ "files_sha256": "1b83e2b2c61bd247ffc4955c3af305b26fd44b83f000b8236c3f67809b0d4c04",
  "format": "cryptopulse-archive-feed-v1",
- "generated_utc": "2026-11-27T22:15:19Z",
+ "generated_utc": "2026-11-29T21:26:13Z",
  "repository": "quiquandon-oss/PulseWorkerV2"
 }

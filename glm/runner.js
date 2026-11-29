@@ -668,16 +668,29 @@ export async function glmSignals(env, horizon, limit) {
     `SELECT s.signal_id, s.run_id, s.horizon_hours, s.decision_cutoff_ts, s.valid_from_ts, s.valid_until_ts, s.direction, s.strength,
        s.eligibility, s.proposed_direction, s.proposed_strength, s.reasons_json, s.supporting_families_json, s.contradicting_families_json,
        s.supporting_refs_json, s.contradicting_refs_json, s.timesfm_ref, s.chronos_ref, s.models_live, s.would_apply, s.reference_cap,
-       s.rule_version, r.status AS run_status, r.reason AS run_reason
+       s.rule_version, r.status AS run_status, r.reason AS run_reason, r.output_json AS run_output_json
      FROM glm_signals s LEFT JOIN glm_runs r ON r.run_id = s.run_id
      WHERE s.asset = ? AND s.horizon_hours = ? ORDER BY s.decision_cutoff_ts DESC LIMIT ?`,
   ).bind('BTC', horizon, limit).all();
-  return (r.results || []).map((x) => ({
-    ...x, reasons: jparse(x.reasons_json, []), supporting_families: jparse(x.supporting_families_json, []),
+  return (r.results || []).map(({ run_output_json, ...x }) => ({
+    ...x, why: glmWhy(jparse(run_output_json)), reasons: jparse(x.reasons_json, []), supporting_families: jparse(x.supporting_families_json, []),
     contradicting_families: jparse(x.contradicting_families_json, []), supporting_refs: jparse(x.supporting_refs_json, []),
     contradicting_refs: jparse(x.contradicting_refs_json, []),
     reasons_json: undefined, supporting_families_json: undefined, contradicting_families_json: undefined, supporting_refs_json: undefined, contradicting_refs_json: undefined,
   }));
+}
+
+// The model's own words for one run, copied from its validated output (display only): the 24 h rationale when it proposed
+// a direction, plus its uncertainty, limitations and technical note, which also explain a no-conclusion run. Null when absent.
+export function glmWhy(out) {
+  if (!out || typeof out !== 'object') return null;
+  const h = Array.isArray(out.horizons) ? out.horizons.find((x) => x && Number(x.horizon_hours) === 24) || out.horizons[0] : null;
+  const ta = out.technical_assessment && typeof out.technical_assessment === 'object' ? out.technical_assessment : null;
+  const why = { status: out.status || null, rationale: h && h.rationale ? String(h.rationale).slice(0, 400) : null,
+    uncertainty: out.uncertainty ? String(out.uncertainty).slice(0, 20) : null,
+    limitations: (Array.isArray(out.limitations) ? out.limitations : []).slice(0, 4).map((l) => String(l).slice(0, 200)),
+    technical: ta && ta.note ? String(ta.note).slice(0, 200) : null };
+  return why.rationale || why.limitations.length || why.technical ? why : null;
 }
 
 export async function glmRun(env, id) {

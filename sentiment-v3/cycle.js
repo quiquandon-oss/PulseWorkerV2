@@ -5,7 +5,7 @@
 //   1. V3 decisions: the stored sv2-1.1.0 results newer than the last V3 result (oldest first, at most SV3_MAX_CATCH_UP; the
 //      first run takes only the newest: no back-filled history). CMC data = the newest cmc_snapshots row per dataset fetched AT
 //      OR BEFORE the decision (no look-ahead). Writes only sentiment_v3_results (migration 0035), INSERT OR IGNORE.
-//   2. Optional V3 GLM judgement (sv3-glm-0.1) for the newest decision: Workers AI, the shared atomic sv2_ai_neurons ledger,
+//   2. Optional V3 GLM judgement (sv3-glm-0.2) for the newest decision: Workers AI, the shared atomic sv2_ai_neurons ledger,
 //      inside the existing GLM_DAILY_NEURONS budget AND V3's own sub-cap SV3_GLM_DAILY_NEURONS, in the same single statement.
 //   3. CMC refresh through cmc/api.js getDataset (the audited path: TTL cache, atomic credit reservation before every attempt,
 //      300/day and 9,000/month ceilings, snapshots with hash and provenance), so the NEXT decisions have fresh snapshots.
@@ -22,7 +22,7 @@ export const SV3_MAX_CATCH_UP = 3;
 export const SV3_CYCLE_QUERIES = 5;            // state batch, pending read, snapshot batch, insert batch, + 1 slack
 export const SV3_GLM_QUERIES = 3;              // atomic reservation, slot read, settlement
 export const SV3_FETCH_QUERIES_PER_DATASET = 5; // getDataset worst case: snapshot read, reservation, settlement batch, snapshot write, prune
-export const SV3_GLM_PROMPT_VERSION = 'sv3-glm-prompt-1';
+export const SV3_GLM_PROMPT_VERSION = 'sv3-glm-prompt-2'; // 2: asks for a short rationale
 const SV3_GLM_MAX_OUTPUT_TOKENS = 600;
 const SV3_GLM_TEMPLATE_TOKENS = 256;
 const SV3_GLM_MODEL_TAG = (model) => `sv3:${model}`;   // ledger rows of V3 are told apart from V2's by this model tag

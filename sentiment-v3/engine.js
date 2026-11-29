@@ -17,7 +17,7 @@ import { sv2ForecastResearch, SV2F_GLM_MAX_POINTS, SV2F_STRENGTH_K } from '../se
 
 export const SV3_VERSION = 'sv3-cmc-0.1';
 export const SV3_BASE_V2_VERSION = 'sv2-1.1.0';
-export const SV3_GLM_VERSION = 'sv3-glm-0.1';
+export const SV3_GLM_VERSION = 'sv3-glm-0.2'; // 0.2: optional plain-language rationale (<= SV3_GLM_MAX_RATIONALE chars), display only; 0.1: direction, strength, cited ids, contradictions
 export const SV3_ASSET = 'BTC';
 
 const H = 3600e3;
@@ -241,17 +241,22 @@ export function sv3Compute(v2, cmc) {
     supporting_ids: supporting.slice(0, 24), contradicting_ids: contradicting.slice(0, 24) };
 }
 
-// ---- V3 GLM judgement (sv3-glm-0.1): bounded, research-stage adjustment of the V3 enhanced score only ----
+// ---- V3 GLM judgement (sv3-glm-0.2): bounded, research-stage adjustment of the V3 enhanced score only ----
 // The model returns a direction and a strength for BTC over 24 h, citing package ids; it never returns a number. Applied
 // (+/- SV2F_GLM_MAX_POINTS x 1/3, 2/3, 1) only when CORROBORATED (cites >= 1 CMC reading and >= 1 non-CMC item), only to the
 // research-stage enhanced score, never across 50 (no-flip, as the V2 GLM), and for at most SV3_GLM_VALID_MS after its decision.
 export const SV3_GLM_VALID_MS = 6 * H;
-export const SV3_GLM_OUTPUT_KEYS = Object.freeze(['direction', 'strength', 'cited_ids', 'contradictions']);
+export const SV3_GLM_OUTPUT_KEYS = Object.freeze(['direction', 'strength', 'cited_ids', 'contradictions', 'rationale']);
+export const SV3_GLM_MAX_RATIONALE = 300;
+// The rationale is shown to the reader as the model's own words; it never changes the direction, the strength, the
+// corroboration rule or the adjustment. It is optional so a model that omits it still yields a valid judgement.
 export const SV3_GLM_SYSTEM = 'You assess a compact, timestamped crypto evidence package for BTC over the next 24 hours. Return ONLY a JSON ' +
   'object with exactly the keys direction (UP, DOWN or NONE), strength (weak, moderate or strong; null when direction is NONE), ' +
-  'cited_ids (one or more identifiers copied exactly from citable_ids: the items your judgement rests on) and contradictions ' +
-  '(array of {ids}: two or more citable ids that point in opposite directions). Answer NONE when the evidence is mixed or thin. ' +
-  'Write no explanation, summary, score, probability, price or any other key. Use only the package; add no outside facts.';
+  'cited_ids (one or more identifiers copied exactly from citable_ids: the items your judgement rests on), contradictions ' +
+  '(array of {ids}: two or more citable ids that point in opposite directions) and rationale (one or two plain sentences, at most ' +
+  SV3_GLM_MAX_RATIONALE + ' characters: why the cited items lead to this direction and what argues against it; when NONE, why the ' +
+  'evidence is mixed or thin). Answer NONE when the evidence is mixed or thin. Write no score, probability, price or any other key. ' +
+  'Use only the package; add no outside facts.';
 
 export function sv3GlmPackage(result, forecast) {
   const ids = [];
@@ -292,11 +297,15 @@ export function sv3ValidateGlm(obj, allowedIds) {
     if (!c || typeof c !== 'object' || Object.keys(c).some((k) => k !== 'ids') || !Array.isArray(c.ids) || c.ids.length < 2
       || new Set(c.ids).size !== c.ids.length || !c.ids.every((id) => allowed.has(id))) { errors.push('invalid contradiction entry'); break; }
   }
+  if (obj.rationale !== undefined && obj.rationale !== null && typeof obj.rationale !== 'string') errors.push('rationale must be a string');
   if (errors.length) return { ok: false, errors };
   const cited = [...obj.cited_ids];
+  // Plain text only: control characters and markup brackets removed, whitespace collapsed, trimmed to the maximum.
+  const rationale = typeof obj.rationale === 'string'
+    ? obj.rationale.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, SV3_GLM_MAX_RATIONALE) || null : null;
   const corroborated = obj.direction !== 'NONE' && cited.some((id) => id.startsWith('cmc:')) && cited.some((id) => !id.startsWith('cmc:'));
   return { ok: true, value: { direction: obj.direction, strength: obj.direction === 'NONE' ? null : obj.strength, cited_ids: cited,
-    contradictions: obj.contradictions.map((c) => ({ ids: [...c.ids] })), corroborated } };
+    contradictions: obj.contradictions.map((c) => ({ ids: [...c.ids] })), corroborated, rationale } };
 }
 
 // signal: { decision_ts, valid_until_ts, direction, strength, corroborated, ... } from a V3 GLM call (this or an earlier decision).

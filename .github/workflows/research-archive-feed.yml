@@ -28,7 +28,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  ARCHIVE_CODE_SHA: 501dd610574376dd29193c1cef4d86b8b87bb163   # claude/epic-planck-uyapsw-archive, reviewed (settled-partition fix)
+  ARCHIVE_CODE_SHA: 108e9ec74cabf4f5d73ef83d68579ddfdf20efd7   # claude/epic-planck-uyapsw-archive, reviewed (PARTIAL checkpoint fix, PR #218)
   FEED_BRANCH: archive-feed
 
 jobs:

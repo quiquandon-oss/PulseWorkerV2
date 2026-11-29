@@ -4,8 +4,9 @@ For each workflow: the newest successful run must be recent enough, the newest c
 failed, and (where a minimum is set) enough runs must have succeeded in the last 24 hours. Read-only: it lists
 workflow runs through the GitHub API. Used by .github/workflows/prediction-staleness-alert.yml.
 
-Paused workflows: a workflow whose file has no active `schedule:` trigger (the owner removed it, for example the
-EXP-023 pause of 2026-11-17) is reported as paused, not as failing. Restoring the schedule restores the check.
+Paused workflows: only the workflows in OWNER_PAUSED (each an explicit owner decision) are reported as paused, and
+only while their file has no active `schedule:` trigger. Restoring the schedule restores the check. Any other
+expected workflow whose file has no active schedule is a finding: a schedule removed by mistake is never hidden.
 
 Scheduler stall: when no scheduled run of any workflow in the repository has started for SCHEDULER_STALL_H hours,
 one common-cause finding is added. The per-workflow findings stay; nothing is hidden.
@@ -35,6 +36,11 @@ EXPECTED = {
     "pev1p-counts.yml": (9 * 24, None),                    # weekly
 }
 REPEATED_FAILURES = 3
+# Owner-approved pauses. Adding a workflow here is an owner decision; record it with its date and commit.
+OWNER_PAUSED = {
+    "research-funding-intraday-schedule.yml": "EXP-023 pause, owner decision 2026-11-17 (commit fd3a0c3)",
+    "exp23-forward-evaluation.yml": "EXP-023 pause, owner decision 2026-11-17 (commit fd3a0c3)",
+}
 # Longest gap between two scheduled runs of any workflow in this repository, 2026-10-30 to 2026-11-28: 9.1 h
 # (473 runs). 12 h is above every gap seen in that period.
 SCHEDULER_STALL_H = 12
@@ -111,8 +117,10 @@ def check(repo, token, now, fetch_runs=None, fetch_latest=None, root=WORKFLOW_DI
     for wf, (max_age_h, min_24h) in EXPECTED.items():
         try:
             if is_paused(wf, root):
-                paused.append(wf)
-                continue
+                if wf in OWNER_PAUSED:
+                    paused.append(wf)
+                    continue
+                found.append(f"{wf}: no active schedule in the workflow file, and it is not an owner-approved pause")
             found += assess(wf, fetch_runs(repo, wf, token), now, max_age_h, min_24h)
         except Exception as e:  # an unreadable workflow is itself a problem to show, not to hide
             found.append(f"{wf}: could not read runs or file ({type(e).__name__})")

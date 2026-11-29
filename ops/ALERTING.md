@@ -39,11 +39,12 @@ The totals are a lower bound: requests reading fewer than 50 rows are not record
 
 ### Paused workflows
 
-A workflow whose file has no active `schedule:` trigger is **paused**: the owner removed the schedule on purpose and
-kept manual dispatch (for example the EXP-023 pause of 2026-11-17: `research-funding-intraday-schedule.yml` and
-`exp23-forward-evaluation.yml`). The check reads the workflow file, lists paused workflows on every run as a note
-and does not report them as failing. Restoring the `schedule:` lines restores the check, with no other change.
-A file that cannot be read is still a finding.
+Only workflows listed in `OWNER_PAUSED` (`ops/workflow_health.py`) can be **paused**. Each entry is an owner
+decision with its date and commit; today: the EXP-023 pause of 2026-11-17, `research-funding-intraday-schedule.yml`
+and `exp23-forward-evaluation.yml`. A listed workflow whose file has no active `schedule:` trigger is shown as a
+note on every run and is not reported as failing. Restoring its `schedule:` lines restores the check, with no other
+change. Any other expected workflow whose file has no active schedule is a **finding**, so a schedule removed by
+mistake is never hidden. A file that cannot be read is still a finding.
 
 ## How an alert reaches you
 

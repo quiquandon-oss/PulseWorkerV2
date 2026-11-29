@@ -76,14 +76,15 @@ def test_active_workflows_in_this_repository_are_still_checked():
         assert not wh.is_paused(wf), wf
 
 
-def _check(tmp_path, files, runs, latest):
+def _check(tmp_path, files, runs, latest, owner_paused=("p.yml",)):
     root = _tree(tmp_path, files)
-    old = wh.EXPECTED
+    old, old_paused = wh.EXPECTED, wh.OWNER_PAUSED
     wh.EXPECTED = {name: (3, None) for name in files}
+    wh.OWNER_PAUSED = {name: "test" for name in owner_paused}
     try:
         return wh.check("o/r", None, NOW, fetch_runs=lambda _r, wf, _t: runs[wf], fetch_latest=lambda *_: latest, root=root)
     finally:
-        wh.EXPECTED = old
+        wh.EXPECTED, wh.OWNER_PAUSED = old, old_paused
 
 
 def test_paused_workflow_is_a_note_not_a_problem(tmp_path):
@@ -130,3 +131,15 @@ def test_unreadable_scheduler_history_is_reported(tmp_path):
     finally:
         wh.EXPECTED = old
     assert found == ["GitHub scheduler: could not read scheduled runs (OSError)"]
+
+
+def test_accidental_schedule_removal_is_a_finding(tmp_path):
+    # Review finding on PR #222: only an owner-approved pause may suppress the check.
+    found, notes = _check(tmp_path, {"a.yml": PAUSED}, {"a.yml": [_run(1)]}, _iso(1), owner_paused=())
+    assert found == ["a.yml: no active schedule in the workflow file, and it is not an owner-approved pause"]
+    assert notes == []
+
+
+def test_owner_paused_list_is_exactly_the_two_exp023_workflows():
+    assert set(wh.OWNER_PAUSED) == {"research-funding-intraday-schedule.yml", "exp23-forward-evaluation.yml"}
+    assert set(wh.OWNER_PAUSED) <= set(wh.EXPECTED)

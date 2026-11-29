@@ -5,7 +5,20 @@ import worker from '../worker.js';
 const OPS = [['GET', '/btc-backfill'], ['GET', '/btc-backfill-hourly'], ['GET', '/link-backfill'], ['GET', '/link-backfill-hourly'],
   ['GET', '/eth-backfill-history'], ['GET', '/recalibrate-refresh'], ['GET', '/recalibrate-refresh-challenger'],
   ['GET', '/run-link-analysis'], ['GET', '/run-analysis'], ['GET', '/backtest-technical'], ['GET', '/backtest-feature'],
-  ['GET', '/backtest-combined'], ['GET', '/backtest-regime-split'], ['POST', '/analyst-relay/submit']];
+  ['GET', '/backtest-combined'], ['GET', '/backtest-regime-split'], ['POST', '/analyst-relay/submit'], ['POST', '/api/sentiment-v2/run']];
+// With the correct token, the exact result each route gives with these stubs (an empty DB; every upstream answers
+// "[]"). `reach` proves the request got past the gate into the handler: 'db' = it queried D1, 'fetch' = it called
+// an upstream, or an error text the handler itself produces. A crash, a 500 on any other route, or any other
+// status fails the test.
+const PASS = {
+  'GET /btc-backfill': [500, /No candle data returned/], 'GET /btc-backfill-hourly': [500, /No candle data returned/],
+  'GET /link-backfill': [500, /No candle data returned/], 'GET /link-backfill-hourly': [500, /No candle data returned/],
+  'GET /eth-backfill-history': [500, /No candle data returned/], 'GET /backtest-technical': [500, /no result in response/],
+  'GET /recalibrate-refresh': [200, 'db'], 'GET /recalibrate-refresh-challenger': [200, 'db'],
+  'GET /run-link-analysis': [429, 'db'], 'GET /run-analysis': [429, 'db'],
+  'GET /backtest-feature': [200, 'db'], 'GET /backtest-combined': [200, 'db'], 'GET /backtest-regime-split': [200, 'db'],
+  'POST /analyst-relay/submit': [400, /./], 'POST /api/sentiment-v2/run': [200, 'db'],
+};
 const T = 'ops-token-0123456789abcdef';
 function trapDb() {
   const used = [];
@@ -28,8 +41,12 @@ describe('operational write routes', () => {
         expect(db.used).toEqual([]);
         expect(globalThis.fetch).not.toHaveBeenCalled();
       }
-      const r = await call(m, p, { Authorization: 'Bearer ' + T }, { DB: trapDb(), OPS_ADMIN_TOKEN: T });
-      expect([401, 503]).not.toContain(r.status);
+      const db = trapDb();
+      const r = await call(m, p, { Authorization: 'Bearer ' + T }, { DB: db, OPS_ADMIN_TOKEN: T });
+      const [status, reach] = PASS[`${m} ${p}`];
+      expect(r.status).toBe(status);
+      if (reach === 'db') expect(db.used.length).toBeGreaterThan(0);
+      else expect(JSON.parse(await r.text()).error).toMatch(reach);   // the handler's own message, not a crash
     });
   }
   it('the Research Lab admin secret works when OPS_ADMIN_TOKEN is not set, and OPS_ADMIN_TOKEN takes precedence when it is', async () => {
@@ -50,6 +67,12 @@ describe('operational write routes', () => {
     expect(env.DB.used.length).toBeGreaterThan(0);
     const pre = await worker.fetch(new Request('https://w/analyst-relay/submit', { method: 'OPTIONS' }), {});
     expect(pre.headers.get('Access-Control-Allow-Headers')).toContain('Authorization');
+  });
+  it('every route in the gate is tested here', async () => {
+    const src = (await import('node:fs')).readFileSync(new URL('../worker.js', import.meta.url), 'utf8');
+    const gate = src.match(/const V2_OPS_ROUTES = new Set\(\[([\s\S]*?)\]\)/)[1].match(/'[A-Z]+:\/[^']*'/g).map((x) => x.slice(1, -1).replace(':', ' ')).sort();
+    expect(OPS.map(([m, p]) => `${m} ${p}`).sort()).toEqual(gate);
+    expect(Object.keys(PASS).sort()).toEqual(gate);
   });
   it('read routes and /predict are not affected', async () => {
     for (const p of ['/chart-data', '/prediction-freshness', '/calibration-history']) {

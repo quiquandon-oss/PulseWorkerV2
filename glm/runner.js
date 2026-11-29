@@ -12,7 +12,7 @@ import {
 } from './contract.js';
 import { fetchCandles } from '../technical/candles.js';
 import { buildSnapshot } from '../technical/snapshot.js';
-import { glmLearningPrepare, decisionFeatures, glmLearningSummary, glmDecisionDetail, GLM_LEARN_VERSION } from './learning.js';
+import { glmLearningPrepare, decisionFeatures, glmLearningSummary, glmDecisionDetail, GLM_LEARN_VERSION, sampleLabel } from './learning.js';
 import { readGlmInputs, fetchChronosLedger, headlineBaseline, GLM_READ_ROWS_BOUND } from './adapters.js';
 import { buildPackage } from './package.js';
 import { glmContractFor, glmTriggerMode, glmContractMode, glmCompactHours, compactPackage, validateCompactOutput, classifyInvalid } from './compact.js';
@@ -70,7 +70,10 @@ export const GLM_DAILY_HOUR_UTC = 7;   // the '0 7 * * *' cron
 // is never sent twice (package_hash), so a quiet hour costs no Neurons. Persistence still compares with the previous
 // day's signal (persistenceGapMs), so more runs per day do not make a direction eligible faster.
 // 2026-11-27 (OD-25 follow-up): 13, 16 and 20 added so the compact contract is measured on a full day (12 scheduled + the 07:00 run).
-export const GLM_RUN_HOURS_DEFAULT = [2, 5, 10, 11, 13, 14, 16, 17, 19, 20, 22, 23];
+// OD-28 (2026-11-29): 08 added. TimesFM and Chronos-2 forecasts issued at 06:00 reach the Worker at about 07:45, after the
+// 07:00 daily run (whose package then held a forecast whose target had already passed); the 08:00 run is the first that sees
+// the day's forecasts. The cron already fires at 08 (OD-26), so no cron string changes.
+export const GLM_RUN_HOURS_DEFAULT = [2, 5, 8, 10, 11, 13, 14, 16, 17, 19, 20, 22, 23];
 // One cron trigger (the account allows 5) fires at 07:00 and every scheduled hour: 07:00 keeps the daily jobs, the other
 // hours run glmScheduledRun in an invocation of their own (the hourly chain has ~5 of its 50 D1 queries left for GLM).
 // OD-26 (2026-11-27): 01, 04 and 08 UTC added so Sentiment V3 runs in this invocation every non-tick hour. GLM hours are
@@ -773,6 +776,54 @@ export async function glmTechnicalLatest(env) {
 // Response-quality telemetry (OD-25), read-only and bounded (one query, <= 200 rows of the run ledger, no migration): per contract
 // (prompt version), how many runs reached the model, how many answers were valid / invalid (by cause) / no-conclusion, token and
 // Neuron use, and the per-trigger accounting. First-attempt validity: there is no retry.
+// Weekly GLM report (OD-28): per prompt version over the last `days` days of decision cutoffs, how often the model answered
+// validly, how often it took a direction, how many proposals became eligible signals, and the hit rate of its resolved
+// directional proposals with the sample label used everywhere else. Pure over the rows so it can be tested.
+export function glmReportSummary({ runs = [], signals = [], outcomes = [], days, nowTs }) {
+  const sig = new Map(signals.map((x) => [x.run_id, x])), out = new Map(outcomes.map((x) => [x.run_id, x]));
+  const by = {};
+  const blank = (pv) => ({ prompt_version: pv, runs: 0, model_calls: 0, completed: 0, no_conclusion: 0, invalid: 0, not_called: {},
+    directional: 0, eligible: 0, resolved: 0, correct: 0, output_tokens: 0 });
+  const add = (g, x) => {
+    const u = jparse(x.usage_json, {}) || {};
+    g.runs += 1;
+    const called = u.input_tokens != null || ['completed', 'no_conclusion', 'insufficient_evidence', 'invalid_output'].includes(x.status);
+    if (called) { g.model_calls += 1; g.output_tokens += Number(u.output_tokens) || 0; }
+    if (x.status === 'completed') g.completed += 1;
+    else if (x.status === 'no_conclusion' || x.status === 'insufficient_evidence') g.no_conclusion += 1;
+    else if (x.status === 'invalid_output') g.invalid += 1;
+    else g.not_called[x.status] = (g.not_called[x.status] || 0) + 1;
+    const sg = sig.get(x.run_id);
+    if (sg && (sg.proposed_direction === 'UP' || sg.proposed_direction === 'DOWN')) g.directional += 1;
+    if (sg && sg.eligibility === 'ELIGIBLE') g.eligible += 1;
+    const o = out.get(x.run_id);
+    if (o && (o.evaluation === 'correct' || o.evaluation === 'incorrect')) { g.resolved += 1; if (o.evaluation === 'correct') g.correct += 1; }
+  };
+  const total = blank('all');
+  for (const x of runs) { add(by[x.prompt_version || 'unknown'] || (by[x.prompt_version || 'unknown'] = blank(x.prompt_version || 'unknown')), x); add(total, x); }
+  const r4 = (n, d) => (d ? Math.round((n / d) * 1e4) / 1e4 : null);
+  const fin = (g) => ({ ...g, valid_rate: r4(g.completed + g.no_conclusion, g.model_calls), no_conclusion_rate: r4(g.no_conclusion, g.model_calls),
+    directional_rate: r4(g.directional, g.model_calls), hit_rate: r4(g.correct, g.resolved), sample: sampleLabel(g.resolved),
+    mean_output_tokens: g.model_calls ? Math.round(g.output_tokens / g.model_calls) : null });
+  const all = fin(total);
+  return { days, from_ts: nowTs - days * 24 * H, to_ts: nowTs, totals: all,
+    by_prompt_version: Object.values(by).map(fin).sort((a, b) => String(b.prompt_version).localeCompare(String(a.prompt_version), 'en', { numeric: true })),
+    reading: all.sample === 'usable' ? 'enough resolved directional decisions to compare hit rates between prompt versions'
+      : `hit rate not yet meaningful: ${all.resolved} resolved directional decision${all.resolved === 1 ? '' : 's'} (needs 10 for a usable sample); judge the change by valid, no-conclusion and directional rates meanwhile`,
+    note: 'Response validity and directional rate are not evidence of prediction accuracy. A decision resolves about 24 h after its validity window.' };
+}
+export async function glmReport(env, days = 7, nowTs = Date.now()) {
+  const from = nowTs - days * 24 * H;
+  const runs = await env.DB.prepare(`SELECT run_id, decision_cutoff_ts, status, prompt_version, usage_json FROM glm_runs
+    WHERE asset = 'BTC' AND decision_cutoff_ts >= ? ORDER BY decision_cutoff_ts DESC LIMIT 500`).bind(from).all();
+  const signals = await env.DB.prepare(`SELECT run_id, proposed_direction, direction, eligibility FROM glm_signals
+    WHERE asset = 'BTC' AND horizon_hours = 24 AND decision_cutoff_ts >= ? LIMIT 500`).bind(from).all();
+  let outcomes = { results: [] };
+  try { outcomes = await env.DB.prepare(`SELECT run_id, evaluation FROM glm_decision_outcomes WHERE decision_cutoff_ts >= ? LIMIT 500`).bind(from).all(); }
+  catch (_e) { /* outcome table absent: hit rates stay empty */ }
+  return glmReportSummary({ runs: runs.results || [], signals: signals.results || [], outcomes: outcomes.results || [], days, nowTs });
+}
+
 export async function glmQuality(env, limit = 200) {
   const r = await env.DB.prepare(`SELECT decision_cutoff_ts, status, reason, prompt_version, schema_version, validation_errors_json, usage_json
     FROM glm_runs WHERE asset = 'BTC' ORDER BY decision_cutoff_ts DESC, started_ts DESC LIMIT ?`).bind(limit).all();
@@ -862,6 +913,9 @@ export async function handleGlmRoutes(request, env, url, corsHeaders = {}) {
   } else if (url.pathname === '/api/glm/quality') {
     const lim = int('limit', 200, 20, 200);
     key = `/api/glm/quality?limit=${lim}`; compute = async () => ({ ok: true, quality: await glmQuality(env, lim) });
+  } else if (url.pathname === '/api/glm/report') {
+    const days = int('days', 7, 1, 30);
+    key = `/api/glm/report?days=${days}`; compute = async () => ({ ok: true, report: await glmReport(env, days) });
   } else if (url.pathname === '/api/glm/evaluation') {
     key = '/api/glm/evaluation'; compute = async () => ({ ok: true, evaluation: await glmEvaluation(env) });
   } else return new Response(JSON.stringify({ ok: false, error: 'not found' }), { status: 404, headers: { ...corsHeaders, ...JSON_HEADERS } });

@@ -768,7 +768,7 @@ describe('scheduled GLM runs (OD-23)', () => {
 
   it('the schedule: 12 scheduled hours + the 07:00 run = 13 a day (13, 16, 20 added 2026-11-27); never a tick hour or 07:00; overridable', () => {
     expect(glmRunHours({})).toEqual(GLM_RUN_HOURS_DEFAULT);
-    expect(GLM_RUN_HOURS_DEFAULT).toHaveLength(12);
+    expect(GLM_RUN_HOURS_DEFAULT).toHaveLength(13);
     for (const h of GLM_RUN_HOURS_DEFAULT) { expect(h % 3).not.toBe(0); expect(h).not.toBe(7); }
     expect(glmRunHours({ GLM_RUN_HOURS_UTC: '' })).toEqual([]);
     expect(glmRunHours({ GLM_RUN_HOURS_UTC: '7, 9, 10, x, 25, 10, 4' })).toEqual([4, 10]);

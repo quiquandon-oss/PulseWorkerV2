@@ -76,7 +76,7 @@ describe('aliases and the compact package', () => {
     expect(data.items.map((i) => i.ref).slice(0, 2)).toEqual(['R01', 'R02']);
     expect(data.header.technical.primary_ref).toBe(A(c, 'tech:BTC:4h:1795406400000'));
     expect(data.items.find((i) => i.class === 'gemini_interpretation').derived_from).toEqual([A(c, 'src:youtube:vidA')]);
-    expect(data.header.input_version).toBe('glm-input-6');
+    expect(data.header.input_version).toBe(GLM_COMPACT.input);
   });
   it('the alias map and the trigger identity are covered by the hash', async () => {
     const base = await compactPackage(withPrompt(mkPkg()));
@@ -124,9 +124,11 @@ describe('compact answers: valid, normalised and Worker-generated', () => {
   it('the learning ref and the authoritative sample are Worker-generated: the none vs insufficient mix-up (production 2026-11-27 04:00) cannot occur', () => {
     const p = mkPkg(), r = V(p, good(p));
     expect(r.ok).toBe(true);
-    expect(r.value.learning_assessment).toEqual({ ref: 'learn:BTC:24:1795406400000', sample: 'none', effect: 'more_caution', note: 'no resolved decisions yet; sample none' });
+    // prompt 12: a none / insufficient sample has no effect; the model's own choice is kept as model_effect
+    expect(r.value.learning_assessment).toEqual({ ref: 'learn:BTC:24:1795406400000', sample: 'none', effect: 'no_change', model_effect: 'more_caution', note: 'no resolved decisions yet; sample none' });
     const withSample = mkPkg(); withSample.items.find((i) => i.provenance_class === 'glm_learning').content.sample = 'limited';
-    expect(V(withSample, good(withSample)).value.learning_assessment.sample).toBe('limited');
+    expect(V(withSample, good(withSample)).value.learning_assessment).toMatchObject({ sample: 'limited', effect: 'more_caution' });
+    expect(V(withSample, good(withSample)).value.learning_assessment.model_effect).toBeUndefined();
   });
   it('TimesFM / Chronos directions and agreement come from the forecast records, not from the model', () => {
     const p = mkPkg(), fc = V(p, good(p)).value.forecast_comparison;
@@ -369,7 +371,7 @@ describe('runner: compact contract end to end', () => {
     const r = await glmDailySignalRun(mkEnv({ ...ON, GLM_CONTRACT: 'compact' }, model), deps({ now: clock }), { scheduledTs: nowTs, now: clock });
     expect(r.status).toBe('completed');
     const row = run(), out = JSON.parse(row.output_json), usage = JSON.parse(row.usage_json);
-    expect([row.input_version, row.prompt_version, row.schema_version]).toEqual(['glm-input-6', 'glm-prompt-11', 'glm-signal-7']);
+    expect([row.input_version, row.prompt_version, row.schema_version]).toEqual([GLM_COMPACT.input, GLM_COMPACT.prompt, GLM_COMPACT.schema]);
     expect(usage.contract).toBe('compact');
     const sent = JSON.parse(model.run.mock.calls[0][1].messages[1].content.slice(6));
     expect(sent.items[0].ref).toBe('R01');
@@ -561,10 +563,29 @@ describe('GET /api/glm/quality', () => {
     expect(g).toMatchObject({ invalid: 3, distinct_invalid_patterns: 2 });
     expect(g.top_invalid_patterns[0]).toEqual({ pattern: '$.gemini_vs_original[#].reason: numeric figure in text ""', count: 2 });
   });
+  it('GET /api/glm/report (OD-28): per prompt version, valid / no-conclusion / directional rates, bounded SELECT reads only', async () => {
+    const now = Date.now();
+    const ins = (id, cut, pv, status, out) => d1.db.prepare(`INSERT INTO glm_runs (run_id, asset, decision_cutoff_ts, started_ts, finished_ts, package_hash, input_version, prompt_version, schema_version, status, reason,
+      n_items, n_excluded, package_bytes, input_refs_json, missing_json, validation_errors_json, usage_json, rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(id, 'BTC', cut, cut, cut + 1, 'h' + id, 'glm-input-7', pv, 'glm-signal-7', status, 'scheduled:13', 1, 0, 1, '[]', '[]', '[]', JSON.stringify({ input_tokens: 7000, output_tokens: out }), 'glm-qual-0.5');
+    ins('r1', now - 2 * H, 'glm-prompt-12', 'completed', 120);
+    ins('r2', now - 3 * H, 'glm-prompt-12', 'no_conclusion', 60);
+    ins('r3', now - 30 * H, 'glm-prompt-11', 'invalid_output', 80);
+    ins('old', now - 9 * 24 * H, 'glm-prompt-11', 'completed', 80);   // outside the 7-day window
+    const before = d1.log.length;
+    const r = await handleGlmRoutes(new Request('https://x.test/api/glm/report?days=7'), mkEnv({ ...ON }), new URL('https://x.test/api/glm/report?days=7'), {});
+    const rep = (await r.json()).report;
+    for (const l of d1.log.slice(before)) expect(l.sql).toMatch(/^\s*SELECT/);
+    expect(rep.days).toBe(7);
+    expect(rep.totals).toMatchObject({ runs: 3, model_calls: 3, completed: 1, no_conclusion: 1, invalid: 1, sample: 'none' });
+    expect(rep.by_prompt_version.map((g) => g.prompt_version)).toEqual(['glm-prompt-12', 'glm-prompt-11']);
+    expect(rep.by_prompt_version[0]).toMatchObject({ runs: 2, valid_rate: 1, no_conclusion_rate: 0.5, mean_output_tokens: 90 });
+    expect(rep.reading).toMatch(/not yet meaningful/);
+  });
   it('the status route reports the contract mode, hours, versions and trigger mode', async () => {
     const r = await handleGlmRoutes(new Request('https://x.test/api/glm/status'), mkEnv({ ...ON, GLM_CONTRACT: 'ramp', GLM_COMPACT_HOURS_UTC: '5,10', GLM_TRIGGER_MODE: 'per_forecast' }), new URL('https://x.test/api/glm/status'), {});
     const s = await r.json();
-    expect(s.contract).toEqual({ mode: 'ramp', compact_hours_utc: [5, 10], compact_versions: { input: 'glm-input-6', prompt: 'glm-prompt-11', schema: 'glm-signal-7' }, trigger_mode: 'per_forecast' });
+    expect(s.contract).toEqual({ mode: 'ramp', compact_hours_utc: [5, 10], compact_versions: { input: GLM_COMPACT.input, prompt: GLM_COMPACT.prompt, schema: GLM_COMPACT.schema }, trigger_mode: 'per_forecast' });
     expect(s.versions).toMatchObject({ input: GLM_INPUT_VERSION, prompt: GLM_PROMPT_VERSION, schema: GLM_SCHEMA_VERSION });
   });
 });

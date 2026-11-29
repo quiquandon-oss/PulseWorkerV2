@@ -461,3 +461,31 @@ telemetry limitations and release verification.
   package. Every forecast therefore gets an opportunity within 36 h, even when the hourly chain has no D1 room.
 - **Runs API:** read-only `GET /api/glm/runs?limit<=50` returns run id, cutoff, status, origin, forecast ref, covering
   run, reason and Neurons.
+
+## Revision 2026-11-29: compact glm-input-7 / glm-prompt-12, 08:00 run, weekly report (OD-28)
+
+Evidence (production, 2026-11-27 → 2026-11-29): of 73 served BTC 24 h ticks the GLM was abstaining on 97 % and applied no
+adjustment; on glm-prompt-11, 6 of 10 model calls ended in no_conclusion. Three input causes, one validator cause:
+
+1. **Expired forecasts presented as current.** TimesFM / Chronos-2 forecasts issued at 06:00 reach the Worker at about 07:45,
+   after the 07:00 daily run, whose package held forecasts from two days earlier whose target had already passed.
+   - Compact forecast items carry `content.forecast_status` = `live` | `expired` (target ≤ cutoff) | `stale`
+     (older than `staleForecastMs`), the same rule as qualification's `models_live`.
+   - The Worker-written `forecast_comparison` counts only live forecasts (others = `MISSING`, the note says which are not
+     current), and a deterministic limitation says when no live forecast exists. Prompt rule 5: a non-live forecast is history,
+     never support, contradiction or "the models' current direction".
+   - `GLM_RUN_HOURS_DEFAULT` gains **08 UTC** (the cron already fires at 08 since OD-26): the first run that sees the day's
+     forecasts. The 07:00 daily run is unchanged.
+2. **A two-decision history drove caution.** When the decision-history sample is `none` or `insufficient`, the model sees only
+   `{kind, sample, note}` (no counts), prompt rule 7 says it has no effect, and normalisation records `effect: no_change`
+   (the model's own choice is kept as `model_effect`). `limited` and `usable` samples are shown as before.
+3. **Valid answers rejected for quoting DATA.** Free text may contain a figure only if it appears verbatim in the model-visible
+   DATA block (rule 10); rounded, converted or invented figures are still rejected (`numeric_grounding`).
+4. **Measurement.** `GET /api/glm/report?days=7` (1–30): per prompt version, runs, model calls, valid / no-conclusion /
+   directional rates, eligible signals, resolved directional hits with the shared sample label, mean output tokens; bounded
+   SELECT reads only, edge-cached 300 s. Response validity is not evidence of accuracy; hit rates mean something only from a
+   `usable` sample (≥ 10 resolved).
+
+Unchanged: the legacy contract and its hash, schema glm-signal-7, qualification rule glm-qual-0.5, the cap, no-flip,
+persistence, budgets and every API shape (the report route is additive). Rollback: revert the commit; package hashes of
+input 6 and 7 differ, so nothing is deduplicated across the change.

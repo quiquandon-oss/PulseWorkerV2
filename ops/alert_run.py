@@ -122,15 +122,9 @@ def check_usage(fetch, now):
         return [f"could not read /d1-usage ({type(e).__name__})"], []
 
 
-def check_workflows(repo, token, now, fetch_runs=workflow_health.fetch_runs):
-    found = []
+def check_workflows(repo, token, now, fetch_runs=workflow_health.fetch_runs, fetch_latest=workflow_health.fetch_latest_scheduled):
     when = dt.datetime.fromtimestamp(now, dt.timezone.utc)
-    for wf, (max_age_h, min_24h) in workflow_health.EXPECTED.items():
-        try:
-            found += workflow_health.assess(wf, fetch_runs(repo, wf, token), when, max_age_h, min_24h)
-        except Exception as e:
-            found.append(f"{wf}: could not read runs ({type(e).__name__})")
-    return found, []
+    return workflow_health.check(repo, token, when, fetch_runs=fetch_runs, fetch_latest=fetch_latest)
 
 
 def _usage_payload(now, read, minutes_ago=5):
@@ -179,8 +173,9 @@ def main(argv=None, now=None):
         label = TEST_LABEL
     else:
         p, _ = check_predictions(fetch_json)
-        w, _ = check_workflows(repo, token, now)
+        w, wnotes = check_workflows(repo, token, now)
         u, notes = check_usage(fetch_json, now)
+        notes = wnotes + notes
         v, vnotes = check_sentiment_v2(fetch_json, now)
         notes += vnotes
         checks, label = {"predictions": p, "workflows": w, "usage": u, "sentiment_v2": v}, alert_state.LABEL

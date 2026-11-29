@@ -26,8 +26,11 @@ class LiveCheckTest(unittest.TestCase):
             raise OSError("down")
         self.assertEqual(len(alert_run.check_predictions(down)[0]), 1)
         self.assertEqual(len(alert_run.check_usage(down, NOW)[0]), 1)
-        found, _ = alert_run.check_workflows("o/r", None, NOW, fetch_runs=lambda *a: (_ for _ in ()).throw(OSError("down")))
-        self.assertEqual(len(found), len(alert_run.workflow_health.EXPECTED))
+        down_ = lambda *a: (_ for _ in ()).throw(OSError("down"))
+        found, _ = alert_run.check_workflows("o/r", None, NOW, fetch_runs=down_, fetch_latest=down_)
+        wh = alert_run.workflow_health
+        active = [wf for wf in wh.EXPECTED if not wh.is_paused(wf)]
+        self.assertEqual(len(found), len(active) + 1)   # every active workflow, plus the scheduler check
 
     def test_healthy_sources_pass(self):
         self.assertEqual(alert_run.check_usage(lambda _u: alert_run._usage_payload(NOW, 400000), NOW)[0], [])

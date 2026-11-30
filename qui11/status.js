@@ -165,8 +165,12 @@ export async function handleQui11StatusRoute(request, env, url, corsHeaders = {}
     const nowMs = nowFn();
     const rd = await env.DB.prepare(QUI11_READINGS_SQL).bind(QUI11.historyFrom, nowMs, QUI11.maxReadings).all();
     const pr = await env.DB.prepare(QUI11_PRICES_SQL).bind(QUI11.historyFrom - 2 * DAY, nowMs, QUI11.maxPrices).all();
-    const readings = ((rd && rd.results) || []).map((r) => ({ ...r, decision_ts: Number(r.decision_ts), created_ts: Number(r.created_ts) }));
-    const body = buildStatus(readings, (pr && pr.results) || [], nowMs);
+    const rawReadings = (rd && rd.results) || [], rawPrices = (pr && pr.results) || [];
+    // Fail closed: a result at the row cap may be truncated, so counts and S5 training could be incomplete.
+    if (rawReadings.length >= QUI11.maxReadings || rawPrices.length >= QUI11.maxPrices)
+      return json({ ok: false, error: 'qui11 status unavailable', reason: 'truncated' }, 503, noStore);
+    const readings = rawReadings.map((r) => ({ ...r, decision_ts: Number(r.decision_ts), created_ts: Number(r.created_ts) }));
+    const body = buildStatus(readings, rawPrices, nowMs);
     const text = JSON.stringify(body);
     if (edge) { try { await edge.put(cacheKey, new Response(text, { headers: okHeaders })); } catch (_e) { /* best effort */ } }
     return new Response(text, { headers: { ...corsHeaders, ...okHeaders } });

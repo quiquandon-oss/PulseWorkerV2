@@ -169,6 +169,21 @@ describe('QUI-11 status: route', () => {
     expect(db.log).toEqual([QUI11_READINGS_SQL, QUI11_PRICES_SQL]);
     for (const sql of db.log) { expect(sql.trim().startsWith('SELECT')).toBe(true); expect(sql).toMatch(/LIMIT \?3/); }
   });
+  it('fails closed (503 truncated) when a SELECT returns the row cap', async () => {
+    for (const which of ['readings', 'prices']) {
+      const db = { prepare(sql) { return { bind() { return this; }, async all() {
+        const isReadings = sql === QUI11_READINGS_SQL;
+        const cap = isReadings ? QUI11.maxReadings : QUI11.maxPrices;
+        const n = (which === 'readings') === isReadings ? cap : 1;
+        return { results: Array.from({ length: n }, (_, i) => (isReadings
+          ? { decision_ts: T0 - DAY + i, created_ts: T0 - DAY + i, calc_version: 'sv2-1.1.0', status: 'OK', sentiment_score: 50 }
+          : { ts: T0 - DAY + i, btc_price: 60000 })) };
+      } }; } };
+      const r = await handleQui11StatusRoute(new Request(url), { DB: db }, url, {}, () => T0 + DAY);
+      expect(r.status).toBe(503);
+      expect((await r.json()).reason).toBe('truncated');
+    }
+  });
   it('503 without a database', async () => {
     expect((await handleQui11StatusRoute(new Request(url), {}, url)).status).toBe(503);
   });

@@ -58,3 +58,20 @@ def test_snapshot_is_readable_by_the_evaluator_manifest_check(tmp_path):
     data = (tmp_path / "s.json").read_bytes()
     assert hashlib.sha256(data).hexdigest() == man["snapshot_sha256"]
     assert json.loads(data)["snapshot_ts"] == AS_OF
+
+
+def test_token_is_explicit_no_silent_fallback():
+    assert X.resolve_token({"CLOUDFLARE_API_TOKEN": "t"}, False) == "t"
+    with pytest.raises(SystemExit):
+        X.resolve_token({}, False)
+    with pytest.raises(SystemExit):
+        X.resolve_token({}, True)                                          # --via-proxy without a proxy
+    assert X.resolve_token({"HTTPS_PROXY": "http://p"}, True) == "injected-by-proxy"
+
+
+def test_manifest_records_the_price_time_limitation(tmp_path):
+    def fake(sql, params):
+        return [] if "sentiment_v2_results" in sql else [{"ts": AS_OF, "btc_price": 1.0}]
+    X.main(["--as-of", "2026-11-20T00:00:00Z", "--out", str(tmp_path / "s")], query=fake)
+    man = json.loads((tmp_path / "s.manifest.json").read_text())
+    assert "no ingest timestamp" in man["price_time_note"]

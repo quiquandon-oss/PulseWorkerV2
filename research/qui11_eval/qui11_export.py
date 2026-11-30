@@ -6,8 +6,10 @@ existed at or before --as-of, and writes:
   <out>.manifest.json  its SHA-256, row counts, the SQL text and the as-of time
 
   CLOUDFLARE_API_TOKEN=... python3 research/qui11_eval/qui11_export.py --as-of 2027-01-01T00:20:00Z --out snap/qui11
+  python3 research/qui11_eval/qui11_export.py --via-proxy ...   (only behind an authenticating HTTPS proxy)
 
-No secret is stored in the repository: the token comes from the environment (or an authenticating proxy). Writes
+No secret is stored in the repository: the token comes from CLOUDFLARE_API_TOKEN, or from an authenticating proxy
+with an explicit --via-proxy. There is no silent fallback. Writes
 nothing to D1. About 10^3 rows per run, far below the D1 read limits.
 """
 from __future__ import annotations
@@ -37,11 +39,22 @@ def parse_iso(s: str) -> int:
     return int(dt.datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp() * 1000)
 
 
-def d1_query(sql: str, params: list, token: str | None = None) -> list[dict]:
+def resolve_token(env: dict, via_proxy: bool) -> str:
+    """An explicit token from CLOUDFLARE_API_TOKEN, or --via-proxy when an authenticating HTTPS proxy injects it.
+    No silent fallback: without either, the export stops."""
+    tok = env.get("CLOUDFLARE_API_TOKEN")
+    if tok:
+        return tok
+    if via_proxy and (env.get("HTTPS_PROXY") or env.get("https_proxy")):
+        return "injected-by-proxy"
+    raise SystemExit("no CLOUDFLARE_API_TOKEN; pass --via-proxy only behind an authenticating HTTPS proxy")
+
+
+def d1_query(sql: str, params: list, token: str) -> list[dict]:
     url = f"https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/d1/database/{DATABASE_ID}/query"
     body = json.dumps({"sql": sql, "params": [str(p) for p in params]}).encode()
     req = urllib.request.Request(url, data=body, method="POST", headers={
-        "Content-Type": "application/json", "Authorization": f"Bearer {token or os.environ.get('CLOUDFLARE_API_TOKEN', 'proxy')}"})
+        "Content-Type": "application/json", "Authorization": f"Bearer {token}"})
     with urllib.request.urlopen(req, timeout=60) as resp:
         out = json.loads(resp.read())
     if not out.get("success"):
@@ -79,17 +92,25 @@ def write_snapshot(snapshot: dict, out_prefix: Path, extra: dict | None = None) 
     return manifest
 
 
-def main(argv=None, query=d1_query) -> int:
+PRICE_TIME_NOTE = ("btc_data has no ingest timestamp: the as-of filter uses the snapshot time ts. Rows written late "
+                   "with an earlier ts cannot be detected; the export must run after the last exit (day 30-32).")
+
+
+def main(argv=None, query=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--as-of", required=True, help="ISO time; rows created after it are excluded")
     ap.add_argument("--out", required=True, type=Path, help="output prefix, e.g. snap/qui11")
+    ap.add_argument("--via-proxy", action="store_true", help="the token is injected by an authenticating HTTPS proxy")
     a = ap.parse_args(argv)
+    if query is None:
+        token = resolve_token(dict(os.environ), a.via_proxy)
+        query = lambda sql, params: d1_query(sql, params, token)  # noqa: E731
     as_of = parse_iso(a.as_of)
     sv2 = query(SV2_SQL, [HISTORY_FROM_MS, as_of, MAX_SV2_ROWS])
-    btc = query(BTC_SQL, [HISTORY_FROM_MS - 2 * 86400000, as_of + 86400000, MAX_PRICE_ROWS])
+    btc = query(BTC_SQL, [HISTORY_FROM_MS - 2 * 86400000, as_of, MAX_PRICE_ROWS])
     if len(sv2) >= MAX_SV2_ROWS or len(btc) >= MAX_PRICE_ROWS:
         raise SystemExit("row limit reached: the export would be truncated")
-    man = write_snapshot(build_snapshot(sv2, btc, as_of), a.out, {"as_of_iso": a.as_of})
+    man = write_snapshot(build_snapshot(sv2, btc, as_of), a.out, {"as_of_iso": a.as_of, "price_time_note": PRICE_TIME_NOTE})
     print(json.dumps(man, indent=2))
     return 0
 

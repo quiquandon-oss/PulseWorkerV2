@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
 import {
-  handleQui11StatusRoute, buildStatus, scheduledOrigins, selectInput, dedupePrices, firstRowIn, s5At,
+  handleQui11StatusRoute, buildStatus, scheduledOrigins, effectiveT0, selectInput, dedupePrices, firstRowIn, s5At,
   posS1, posS2, posS3, QUI11, QUI11_READINGS_SQL, QUI11_PRICES_SQL,
 } from '../qui11/status.js';
 import { buildRecords } from '../comparison/sv2-forecast.js';
@@ -203,5 +203,28 @@ describe('QUI-11 A27: the pinned Sentiment V2 code is unchanged during the test'
     const combined = createHash('sha256').update(files.map((f) => `${sha(f)}  ${f}\n`).join('')).digest('hex');
     expect(combined, 'A27: do not change the Sentiment V2 calculation during the QUI-11 test (until the reading)').toBe(
       'f0bd4a2ab68719e81b7221e039c612ca92fafb77641d7e6080c69b7ed09ceaeb');
+  });
+});
+
+describe('QUI-11 status: T0 is the frozen T0 or the exact recorded §19 move', () => {
+  it('no recorded move at the freeze: the frozen T0', () => {
+    expect(QUI11.t0Moves).toEqual({});
+    expect(effectiveT0()).toEqual({ t0: T0, record: 'frozen T0 (§19)' });
+  });
+  it('a recorded move to a later 00:00/12:00 origin is used, with its record', () => {
+    const moved = T0 + 12 * H;
+    expect(effectiveT0({ [moved]: 'QUI-11 comment x: condition 5 FAIL' })).toEqual({ t0: moved, record: 'QUI-11 comment x: condition 5 FAIL' });
+    const w = world();
+    const s = buildStatus(w.readings, w.prices, moved + DAY, moved, 'QUI-11 comment x');
+    expect(s.t0).toBe(moved); expect(s.t0_record).toBe('QUI-11 comment x'); expect(s.counts.scheduled_total).toBe(60);
+  });
+  it('rejects a backward, off-grid or multiple move', () => {
+    expect(() => effectiveT0({ [T0 - 12 * H]: 'x' })).toThrow();
+    expect(() => effectiveT0({ [T0 + 3 * H]: 'x' })).toThrow();
+    expect(() => effectiveT0({ [T0 + 12 * H]: 'a', [T0 + 24 * H]: 'b' })).toThrow();
+  });
+  it('mirrors the evaluator: the same T0 and the same empty move record', () => {
+    const py = readFileSync(new URL('../research/qui11_eval/qui11_protocol.py', import.meta.url), 'utf8');
+    expect(py).toContain('T0_MS = ' + T0); expect(py).toMatch(/T0_MOVES: dict\[int, str\] = \{\}/);
   });
 });

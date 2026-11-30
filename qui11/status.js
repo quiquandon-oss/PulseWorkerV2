@@ -20,6 +20,9 @@ export const QUI11 = Object.freeze({
   preregistration_sha256: '42932e940f5b0064a2225e677f70f9fa51f07993aca7f71dfb6a7913b88cc699',
   pinned_commit: '86fdf6a02c1a70b3f61a4c20bd63522cbabdcc4b',
   t0: Date.UTC(2026, 11, 1),          // 2026-12-01T00:00Z
+  // §19: a moved T0 is valid only if recorded here with its QUI-11 record (same rule as research/qui11_eval/qui11_protocol.py
+  // T0_MOVES). Empty = T0 did not move. Example: { [Date.UTC(2026, 11, 1, 12)]: 'QUI-11 comment <id>: §12 FAIL' }.
+  t0Moves: Object.freeze({}),
   windowMs: 12 * H, slackMs: 10 * MIN, inputMaxAgeMs: 3 * H, days: 30, maxOrigins: 60,
   calcVersion: 'sv2-1.1.0', statuses: ['OK', 'DEGRADED'], followUp: 55, followDown: 45, s5Horizon: 12,
   historyFrom: Date.UTC(2026, 10, 1), maxReadings: 5000, maxPrices: 20000, cacheSeconds: 300,
@@ -32,6 +35,16 @@ FROM sentiment_v2_results WHERE asset = 'BTC' AND decision_ts >= ?1 AND decision
 export const QUI11_PRICES_SQL = `SELECT ts, btc_price FROM btc_data WHERE ts >= ?1 AND ts <= ?2 ORDER BY ts ASC LIMIT ?3`;
 
 // ---- pure rules (mirror research/qui11_eval/qui11_evaluator.py) ------------------------------------------------------
+// The effective T0: the frozen T0, or the single recorded §19 move (a later 00:00/12:00 origin). Anything else throws.
+export function effectiveT0(moves = QUI11.t0Moves) {
+  const keys = Object.keys(moves).map(Number);
+  if (!keys.length) return { t0: QUI11.t0, record: 'frozen T0 (§19)' };
+  if (keys.length > 1) throw new Error('more than one recorded T0 move');
+  const t = keys[0];
+  if (!(t > QUI11.t0) || (t - QUI11.t0) % QUI11.windowMs !== 0) throw new Error('a recorded T0 move must be a later 00:00/12:00 UTC origin');
+  return { t0: t, record: String(moves[t]) };
+}
+
 export function scheduledOrigins(t0 = QUI11.t0) {
   const out = [];
   for (let t = t0; t < t0 + QUI11.days * DAY && out.length < QUI11.maxOrigins; t += QUI11.windowMs) out.push(t);
@@ -101,7 +114,7 @@ function s5StatusAt(readings, prices, t, row, outcomes) {
 }
 
 // Builds the during-test status. No outcome value is computed into the body.
-export function buildStatus(readings, priceRows, nowMs, t0 = QUI11.t0) {
+export function buildStatus(readings, priceRows, nowMs, t0 = QUI11.t0, t0Record = 'frozen T0 (§19)') {
   const { clean, conflicts } = dedupePrices(priceRows);
   const all = scheduledOrigins(t0);
   const changes = readings.filter((r) => r.calc_version !== QUI11.calcVersion && r.decision_ts >= t0).map((r) => r.decision_ts).sort((a, b) => a - b);
@@ -143,7 +156,7 @@ export function buildStatus(readings, priceRows, nowMs, t0 = QUI11.t0) {
   return {
     ok: true, name: QUI11.name, protocol: QUI11.protocol, banner: QUI11.banner, integration: QUI11.integration,
     preregistration_sha256: QUI11.preregistration_sha256, pinned_commit: QUI11.pinned_commit,
-    t0, state, day: dayIndex, days: QUI11.days, a12_end: a12End, generated_ts: nowMs,
+    t0, t0_record: t0Record, state, day: dayIndex, days: QUI11.days, a12_end: a12End, generated_ts: nowMs,
     version_check: { expected: QUI11.calcVersion, latest: latest ? latest.calc_version : null, ok: !!latest && latest.calc_version === QUI11.calcVersion },
     thresholds: { follow_up: QUI11.followUp, follow_down: QUI11.followDown },
     current, counts, score_series: scoreSeries,
@@ -170,7 +183,8 @@ export async function handleQui11StatusRoute(request, env, url, corsHeaders = {}
     if (rawReadings.length >= QUI11.maxReadings || rawPrices.length >= QUI11.maxPrices)
       return json({ ok: false, error: 'qui11 status unavailable', reason: 'truncated' }, 503, noStore);
     const readings = rawReadings.map((r) => ({ ...r, decision_ts: Number(r.decision_ts), created_ts: Number(r.created_ts) }));
-    const body = buildStatus(readings, rawPrices, nowMs);
+    const { t0, record } = effectiveT0();
+    const body = buildStatus(readings, rawPrices, nowMs, t0, record);
     const text = JSON.stringify(body);
     if (edge) { try { await edge.put(cacheKey, new Response(text, { headers: okHeaders })); } catch (_e) { /* best effort */ } }
     return new Response(text, { headers: { ...corsHeaders, ...okHeaders } });

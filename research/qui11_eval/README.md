@@ -9,6 +9,18 @@ as returned by the Linear API (Linear markdown, including its issue-link tags).
 - Its SHA-256 is recorded on Linear QUI-11 (§12 condition 3, A13).
 - The evaluator (QUI-14) implements this text exactly. Nothing in this folder runs in production.
 
+## Evaluator (QUI-14 PR 1)
+
+| File | Purpose |
+| -- | -- |
+| `qui11_protocol.py` | The frozen constants (costs, thresholds, L, B, seed, T0, hash). |
+| `qui11_evaluator.py` | §3–§11 and A7–A28: windows, prices, inputs, positions, costs, baselines, bootstrap, intersection-union rule, Holm, labels, secondary report. |
+| `s5_knn.mjs` | S5 through the **unchanged** `comparison/sv2-forecast.js` (`buildRecords`, `sv2-knn-0.1`, horizon 12). |
+| `qui11_run.py` | CLI. `--mode final` is refused while any window is pending (no interim reading). `--mode retrospective` is refused for a T0 at or after the frozen T0 and labels its output "retrospective software validation, not evidence". |
+| `test_qui11_eval.py` | The §11 / A25 / A26 tests on synthetic fixtures. |
+
+```
+python3 research/qui11_eval/qui11_run.py --snapshot S.json --manifest S.manifest.json --mode final --out report.json
 ## Snapshot exporter (QUI-14 PR 2)
 
 `qui11_export.py` runs two bounded read-only SELECTs (`sentiment_v2_results` BTC, `btc_data`) through the Cloudflare D1

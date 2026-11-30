@@ -11,6 +11,7 @@ import { sv2EvidenceReadings, sv2ScoreHeadline, SV2_EVIDENCE_RULES, SV2_LEXICON_
 import { logBounded } from './observability/bounded-log.js';
 import { handleComparisonRoutes } from './comparison/v1-v2.js';
 import { handleSv2ForecastRoute } from './comparison/sv2-forecast.js';
+import { handleQui11StatusRoute } from './qui11/status.js';
 import { handleTechnicalRoute } from './technical/api.js';
 import { glmDailySignalRun, glmTickAdjust, handleGlmRoutes, glmTickProbe, glmStagingProbesEnabled, glmForecastTrigger, glmRecordCoveredByDaily, glmScheduledRun, glmRunHours, GLM_SCHEDULE_CRON } from './glm/runner.js';
 import { fetchChronosLedger } from './glm/adapters.js';
@@ -10670,6 +10671,9 @@ const pulseWorkerHandlers = {
     // ---- Sentiment V2 forecasts, evaluated read-only (/api/sv2-forecast); GET only, bounded, cached 5 min (SV2F-1) ----
     const sv2fRoute = await handleSv2ForecastRoute(request, env, url, corsHeaders);
     if (sv2fRoute) return sv2fRoute;
+    // ---- QUI-11 V2 Challenger live status (/api/qui11/status); GET only, read-only, no outcome values, cached 5 min ----
+    const qui11Route = await handleQui11StatusRoute(request, env, url, corsHeaders);
+    if (qui11Route) return qui11Route;
 
     // ---- GET / — health check ----
     if (url.pathname === '/' && request.method === 'GET') {

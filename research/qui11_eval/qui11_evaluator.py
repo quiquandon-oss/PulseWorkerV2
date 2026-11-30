@@ -301,6 +301,16 @@ def _prob_metrics(ps: list, ups: list) -> dict:
             "log_loss": float(-np.mean(u * np.log(p) + (1 - u) * np.log(1 - p)))}
 
 
+def b5_values(M: list[dict]) -> list[float]:
+    """B5 (§6, A26): (U+1)/(N+2) over earlier windows in M whose exit row is at or before the current origin."""
+    out = []
+    for w in M:
+        prior = [x for x in M if x["exit_ts"] <= w["origin"]]
+        U = sum(1 for x in prior if x["r"] > 0)
+        out.append((U + 1) / (len(prior) + 2))
+    return out
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Full evaluation
 # ---------------------------------------------------------------------------------------------------------------------
@@ -358,11 +368,7 @@ def evaluate(snapshot: dict, t0_ms: int = P.T0_MS, s5_fn=run_s5, B: int = P.BOOT
                      "position_windows": npos, "coverage": cov[c], "abstentions": abst[c]}
 
     ups = [1 if r > 0 else 0 for r in ret]
-    b5 = []
-    for w in M:
-        prior = [x for x in M if x["exit_ts"] <= w["origin"]]
-        U = sum(1 for x in prior if x["r"] > 0)
-        b5.append((U + 1) / (len(prior) + 2))
+    b5 = b5_values(M)
 
     secondary = {}
     for c in cands:
@@ -403,9 +409,12 @@ def evaluate(snapshot: dict, t0_ms: int = P.T0_MS, s5_fn=run_s5, B: int = P.BOOT
         "counts": counts, "labels": labels, "inference": inference,
         "secondary": secondary, "exposure_matched_long": exposure_long, "sensitivity_bands": bands,
         "regimes": regimes,
-        "probability": {"S5": _prob_metrics([w["s5"]["p_up"] for w in M], ups),
-                        "S4_24h_analogue": _prob_metrics([w["a"] for w in M], ups),
-                        "B5": _prob_metrics(b5, ups)},
+        "probability": {"S5_12h": _prob_metrics([w["s5"]["p_up"] for w in M], ups),
+                        # S4's analogue is a 24 h forecast: scored against the 24 h outcome (r24), descriptive only.
+                        "S4_24h_analogue_vs_24h_outcome": _prob_metrics(
+                            [w["a"] for w in M if w.get("r24") is not None],
+                            [1 if w["r24"] > 0 else 0 for w in M if w.get("r24") is not None]),
+                        "B5_12h": _prob_metrics(b5, ups)},
         "s4_equals_b3_share": (sum(1 for p in pos["S4"] if p == -1) / n) if n else None,
         "degraded_inputs": sum(1 for w in M if w["input"] and w["input"]["status"] == "DEGRADED"),
         "s5_n_train": [w["s5"]["n_train"] for w in M],

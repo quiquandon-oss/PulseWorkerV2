@@ -251,7 +251,7 @@ def test_b4_uses_only_entry_prices_and_is_zero_in_first_window():
 
 def test_b5_uses_only_windows_resolved_before_origin():
     rep = E.evaluate(make_snapshot(price=lambda k: 60000.0 + 10 * k), T0, fake_s5(), B=200)
-    assert rep["probability"]["B5"]["n"] == rep["counts"]["M"]
+    assert rep["probability"]["B5_12h"]["n"] == rep["counts"]["M"]
     # First window has no resolved prior window, so B5 = 0.5 there; with rising prices later windows approach 1.
     built = E.build_windows(make_snapshot(), T0, fake_s5())
     M = [w for w in built["windows"] if w["status"] == "ok"]
@@ -363,3 +363,46 @@ def test_end_to_end_with_real_s5():
     assert rep["counts"]["M"] == 60
     assert set(rep["labels"]) == set(P.FAMILY)
     assert rep["s5_n_train"] and max(rep["s5_n_train"]) >= 20
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# ChatGPT review of PR #226 (30 Nov): final-mode guard, S4 horizon, B5 chronology
+# ---------------------------------------------------------------------------------------------------------------------
+def test_final_mode_refuses_a_past_t0_even_if_fully_resolved():
+    snap = make_snapshot()                                                # fully resolved, T0 = 1 Nov
+    with pytest.raises(SystemExit):
+        R.run(snap, "final", T0, B=100, s5_fn=fake_s5())
+
+
+def test_final_mode_refuses_an_off_grid_t0():
+    with pytest.raises(SystemExit):
+        R.run(make_snapshot(t0=P.T0_MS), "final", P.T0_MS + 3 * H, B=100, s5_fn=fake_s5())
+
+
+def test_final_mode_accepts_frozen_or_moved_t0_when_resolved():
+    rep = R.run(make_snapshot(t0=P.T0_MS), "final", P.T0_MS, B=100, s5_fn=fake_s5())
+    assert rep["label"] == "QUI-11 primary reading"
+    moved = P.T0_MS + 12 * H
+    assert R.run(make_snapshot(t0=moved), "final", moved, B=100, s5_fn=fake_s5())["counts"]["M"] == 60
+
+
+def test_s4_analogue_scored_against_24h_outcome():
+    rep = E.evaluate(make_snapshot(price=lambda k: 60000.0 + 10 * k), T0, fake_s5(), B=100)
+    prob = rep["probability"]
+    assert "S4_24h_analogue_vs_24h_outcome" in prob and "S4_24h_analogue" not in prob
+    # a = 0.3 everywhere and every 24 h outcome is up in a rising market: Brier = (0.3 - 1)^2.
+    assert prob["S4_24h_analogue_vs_24h_outcome"]["brier"] == pytest.approx(0.49)
+
+
+def test_b5_excludes_a_window_until_its_exit_is_resolved():
+    base = make_snapshot()
+    M = [w for w in E.build_windows(base, T0, fake_s5())["windows"] if w["status"] == "ok"]
+    b5 = E.b5_values(M)
+    j = 10
+    # Window j's exit (origin_j + 12 h + 1 min) is after origin_(j+1) = origin_j + 12 h: B5 at j+1 must not see it.
+    assert M[j]["exit_ts"] > M[j + 1]["origin"] and M[j]["exit_ts"] <= M[j + 2]["origin"]
+    flipped = [dict(w) for w in M]
+    flipped[j]["r"] = -flipped[j]["r"] if flipped[j]["r"] != 0 else 0.01
+    b5f = E.b5_values(flipped)
+    assert b5f[: j + 2] == b5[: j + 2]                                    # unchanged up to and including origin j+1
+    assert b5f[j + 2] != b5[j + 2]                                        # eligible once resolved

@@ -17,6 +17,7 @@ on:
       - 'observability/**'         # modules imported by worker.js (bounded diagnostic logging)
       - 'events/**'                # modules imported by worker.js (event detection)
       - 'comparison/**'            # modules imported by worker.js (read-only V1/V2 comparison)
+      - 'qui11/**'                 # modules imported by worker.js (QUI-11 read-only challenger status)
       - 'cmc/**'                   # modules imported by worker.js (CMC integration; CMC_ENABLED = "0" in production)
       - 'wrangler.toml'
       - 'package.json'

@@ -379,11 +379,25 @@ def test_final_mode_refuses_an_off_grid_t0():
         R.run(make_snapshot(t0=P.T0_MS), "final", P.T0_MS + 3 * H, B=100, s5_fn=fake_s5())
 
 
-def test_final_mode_accepts_frozen_or_moved_t0_when_resolved():
+def test_final_mode_accepts_frozen_t0_when_resolved():
     rep = R.run(make_snapshot(t0=P.T0_MS), "final", P.T0_MS, B=100, s5_fn=fake_s5())
-    assert rep["label"] == "QUI-11 primary reading"
+    assert rep["label"] == "QUI-11 primary reading" and rep["t0_record"] == "frozen T0 (§19)"
+
+
+def test_final_mode_moved_t0_needs_a_recorded_move(monkeypatch):
     moved = P.T0_MS + 12 * H
-    assert R.run(make_snapshot(t0=moved), "final", moved, B=100, s5_fn=fake_s5())["counts"]["M"] == 60
+    with pytest.raises(SystemExit):                                       # not recorded: refused
+        R.run(make_snapshot(t0=moved), "final", moved, B=100, s5_fn=fake_s5())
+    monkeypatch.setattr(P, "T0_MOVES", {moved: "QUI-11 comment test: condition 5 FAIL"})
+    rep = R.run(make_snapshot(t0=moved), "final", moved, B=100, s5_fn=fake_s5())
+    assert rep["counts"]["M"] == 60 and rep["t0_record"].startswith("QUI-11 comment")
+    monkeypatch.setattr(P, "T0_MOVES", {P.T0_MS - 12 * H: "earlier"})   # a recorded move cannot go back
+    with pytest.raises(SystemExit):
+        R.run(make_snapshot(), "final", P.T0_MS - 12 * H, B=100, s5_fn=fake_s5())
+
+
+def test_no_t0_move_recorded_at_freeze():
+    assert P.T0_MOVES == {}
 
 
 def test_s4_analogue_scored_against_24h_outcome():

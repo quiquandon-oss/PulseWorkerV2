@@ -57,13 +57,16 @@ def run(snapshot: dict, mode: str, t0_ms: int, B: int = P.BOOTSTRAP_B, s5_fn=Non
         report = E.evaluate(snapshot, t0_ms, B=B, **kw)
         report["label"] = "retrospective software validation, not evidence"
     elif mode == "final":
-        # Only the frozen T0, or a later origin if §12 moved T0 (§19), can produce the primary reading.
-        if t0_ms < P.T0_MS or (t0_ms - P.T0_MS) % P.WINDOW_MS != 0:
-            raise SystemExit("final mode needs the frozen T0 or a later 00:00/12:00 UTC origin (§19)")
+        # Only the frozen T0, or a T0 moved under §19 AND recorded in qui11_protocol.T0_MOVES with its QUI-11 record.
+        if t0_ms != P.T0_MS and t0_ms not in P.T0_MOVES:
+            raise SystemExit("final mode needs the frozen T0, or a §19 move recorded in qui11_protocol.T0_MOVES")
+        if t0_ms in P.T0_MOVES and (t0_ms <= P.T0_MS or (t0_ms - P.T0_MS) % P.WINDOW_MS != 0):
+            raise SystemExit("a recorded T0 move must be a later 00:00/12:00 UTC origin")
         report = E.evaluate(snapshot, t0_ms, B=B, **kw)
         if report["counts"]["pending"]:
             raise SystemExit(f"final reading refused: {report['counts']['pending']} window(s) still pending")
         report["label"] = "QUI-11 primary reading"
+        report["t0_record"] = P.T0_MOVES.get(t0_ms, "frozen T0 (§19)")
     else:
         raise SystemExit(f"unknown mode {mode}")
     report["mode"] = mode

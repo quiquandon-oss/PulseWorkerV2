@@ -14,6 +14,9 @@ DAY_MS = 24 * HOUR_MS
 # §3 / §19
 T0_MS = 1796083200000                 # 2026-12-01T00:00:00Z (moves to the next passing origin under §19 if §12 fails)
 WINDOW_MS = 12 * HOUR_MS              # primary horizon
+# §19: a moved T0 is valid only if recorded here with its QUI-11 record (comment id) before the reading.
+# Empty = T0 did not move. Example entry: {1796126400000: "QUI-11 comment <id>: §12 FAIL, T0 moved to 12:00"}.
+T0_MOVES: dict[int, str] = {}
 DESCRIPTIVE_MS = 24 * HOUR_MS         # 24 h, descriptive only
 TEST_DAYS = 30                        # A15/A20: origins from T0 to the last origin before T0 + 30 days
 ROW_SLACK_MS = 10 * MIN_MS            # A17: entry in [t, t+10 min], exit in [t+12 h, t+12 h+10 min]

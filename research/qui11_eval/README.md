@@ -13,8 +13,8 @@ as returned by the Linear API (Linear markdown, including its issue-link tags).
 
 `qui11_export.py` runs two bounded read-only SELECTs (`sentiment_v2_results` BTC, `btc_data`) through the Cloudflare D1
 REST API, keeps only rows that existed at or before `--as-of`, and writes `<out>.json` plus `<out>.manifest.json`
-(SHA-256, row counts, SQL, as-of). The token comes from `CLOUDFLARE_API_TOKEN` or an authenticating proxy; no secret is
-stored here. It refuses a truncated export and any response that reports a write.
+(SHA-256, row counts, SQL, as-of). The token comes from `CLOUDFLARE_API_TOKEN` only (no fallback); no secret is stored
+here. It refuses a truncated export and any response that reports a write.
 
 ```
 python3 research/qui11_eval/qui11_export.py --as-of 2027-01-01T00:20:00Z --out snap/qui11

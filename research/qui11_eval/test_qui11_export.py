@@ -60,13 +60,37 @@ def test_snapshot_is_readable_by_the_evaluator_manifest_check(tmp_path):
     assert json.loads(data)["snapshot_ts"] == AS_OF
 
 
-def test_token_is_explicit_no_silent_fallback():
-    assert X.resolve_token({"CLOUDFLARE_API_TOKEN": "t"}, False) == "t"
+def test_token_is_required_no_fallback():
+    assert X.resolve_token({"CLOUDFLARE_API_TOKEN": "t"}) == "t"
+    for env in ({}, {"CLOUDFLARE_API_TOKEN": ""}, {"HTTPS_PROXY": "http://p"}):
+        with pytest.raises(SystemExit):
+            X.resolve_token(env)
+
+
+def test_request_sends_the_token_as_bearer(monkeypatch):
+    seen = {}
+
+    class Resp:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return json.dumps({"success": True, "result": [{"results": [], "meta": {"changes": 0, "rows_written": 0}}]}).encode()
+
+    def fake_urlopen(req, timeout):
+        seen["auth"] = req.get_header("Authorization"); seen["method"] = req.get_method(); seen["body"] = json.loads(req.data)
+        return Resp()
+    monkeypatch.setattr(X.urllib.request, "urlopen", fake_urlopen)
+    assert X.d1_query(X.SV2_SQL, [1, 2, 3], "tok") == []
+    assert seen["auth"] == "Bearer tok" and seen["method"] == "POST" and seen["body"]["sql"].startswith("SELECT")
+
+
+def test_a_reported_write_stops_the_export(monkeypatch):
+    class Resp:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return json.dumps({"success": True, "result": [{"results": [], "meta": {"changes": 1}}]}).encode()
+    monkeypatch.setattr(X.urllib.request, "urlopen", lambda req, timeout: Resp())
     with pytest.raises(SystemExit):
-        X.resolve_token({}, False)
-    with pytest.raises(SystemExit):
-        X.resolve_token({}, True)                                          # --via-proxy without a proxy
-    assert X.resolve_token({"HTTPS_PROXY": "http://p"}, True) == "injected-by-proxy"
+        X.d1_query(X.SV2_SQL, [1, 2, 3], "tok")
 
 
 def test_manifest_records_the_price_time_limitation(tmp_path):

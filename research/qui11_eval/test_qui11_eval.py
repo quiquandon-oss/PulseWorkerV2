@@ -477,15 +477,21 @@ def test_missing_gate_record(gate):
     (("preregistration_sha256",), "0" * 64),                   # wrong full hash
     (("t0_ms",), P.T0_MS + 12 * H),                            # wrong T0
     (("t0_move_record",), "x"),                                # frozen T0 with a move record
-    (("checkpoint", "evidence_last_ts_ms"), P.T0_MS + 1),      # evidence after T0
+    (("checkpoint", "condition_checks", "4", "evidence_last_ts_ms"), P.T0_MS + 1),   # evidence after T0
     (("checkpoint", "ts_ms"), 1796080622492 - 1),              # checkpoint record before the check it reports
-    (("checkpoint", "checked_at_ms"), KeyError),               # no check time
-    (("checkpoint", "checked_at_source"), ""),                 # check time without evidence source
-    (("checkpoint", "checked_at_ms"), 1796079654000 - 1),      # check before the last required row (23:00:54)
-    (("checkpoint", "checked_at_ms"), P.T0_MS),                # check at T0
-    (("checkpoint", "checked_at_ms"), P.T0_MS + H),            # check after T0
+    (("checkpoint", "condition_checks"), KeyError),            # no check times
+    (("checkpoint", "condition_checks", "5"), KeyError),       # condition 5 check time missing
+    (("checkpoint", "condition_checks", "4", "checked_at_ms"), KeyError),
+    (("checkpoint", "condition_checks", "4", "source"), ""),   # check time without evidence source
+    (("checkpoint", "condition_checks", "4", "checked_at_ms"), 1796079654000 - 1),  # before the last row (23:00:54)
+    (("checkpoint", "condition_checks", "5", "checked_at_ms"), 1796040058472 - 1),  # before the last row (12:00:58)
+    (("checkpoint", "condition_checks", "4", "checked_at_ms"), P.T0_MS),            # check at T0
+    (("checkpoint", "condition_checks", "5", "checked_at_ms"), P.T0_MS + H),        # check after T0
+    (("checkpoint", "owner_timing_acceptance"), KeyError),     # owner acceptance of the check times missing
+    (("checkpoint", "owner_timing_acceptance", "owner"), "ChatGPT"),
+    (("checkpoint", "owner_timing_acceptance", "comment_id"), "bc4d0e10"),
     (("go", "ts_ms"), P.T0_MS + H),                            # GO after T0
-    (("go", "ts_ms"), 1796080622492 + 1),                      # GO after the check
+    (("go", "ts_ms"), 1796048360385 + 1),                      # GO after the condition 5 check
 ])
 def test_invalid_gate_records(path, value):
     status, reason = G.validate_gate(_with(path, value), P.T0_MS)
@@ -539,7 +545,8 @@ def test_gate_record_parity_with_the_worker_mirror():
 
 
 def test_check_time_window_boundaries():
-    ev, t0 = P.T0_GATE["checkpoint"]["evidence_last_ts_ms"], P.T0_MS
-    assert G.validate_gate(_with(("checkpoint", "checked_at_ms"), ev), t0)[0] == "valid"          # right after the last row
-    assert G.validate_gate(_with(("checkpoint", "checked_at_ms"), t0 - 1), t0)[0] == "valid"      # last ms before T0
-    assert P.T0_GATE["checkpoint"]["checked_at_ms"] == 1796080622492                             # 30 Nov 23:17:02.492 UTC
+    c4 = P.T0_GATE["checkpoint"]["condition_checks"]["4"]
+    assert G.validate_gate(_with(("checkpoint", "condition_checks", "4", "checked_at_ms"), c4["evidence_last_ts_ms"]), P.T0_MS)[0] == "valid"
+    assert G.validate_gate(_with(("checkpoint", "condition_checks", "4", "checked_at_ms"), P.T0_MS - 1), P.T0_MS)[0] == "valid"
+    assert c4["checked_at_ms"] == 1796080622492                                                  # 30 Nov 23:17:02.492 UTC
+    assert P.T0_GATE["checkpoint"]["condition_checks"]["5"]["checked_at_ms"] == 1796048360385     # 30 Nov 14:19:20.385 UTC

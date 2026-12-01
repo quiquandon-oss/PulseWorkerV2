@@ -45,9 +45,23 @@ export const QUI11 = Object.freeze({
         "ts_ms": 1796099715745,
         "result": "PASS",
         "conditions": {"1": "PASS", "2": "PASS", "3": "PASS", "4": "PASS", "5": "PASS", "6": "PASS", "7": "PASS"},
-        "evidence_last_ts_ms": 1796079654000,
-        "checked_at_ms": 1796080622492,
-        "checked_at_source": "Claude session tool log: read-only D1 query of the 22:00/23:00 sv2-1.1.0 rows, sent 23:16:59.644Z, result 23:17:02.492Z on 30 Nov; excerpt posted on QUI-11 (the 23:17 Linear post itself failed on a worker restart)"
+        "condition_checks": {
+            "4": {
+                "evidence_last_ts_ms": 1796079654000,
+                "checked_at_ms": 1796080622492,
+                "source": "Claude session tool log: read-only D1 query of the 22:00/23:00 sv2-1.1.0 rows, sent 23:16:59.644Z, result 23:17:02.492Z on 30 Nov; quoted on QUI-11 6dfd417e-850e-4093-a928-d26c8fae934c (the 23:17 Linear post failed on a worker restart)"
+            },
+            "5": {
+                "evidence_last_ts_ms": 1796040058472,
+                "checked_at_ms": 1796048360385,
+                "source": "read-only D1 query of btc_data [00:00,00:10] and [12:00,12:10] on 30 Nov, result 14:19:20.385Z; recorded on QUI-11 49dadb38-c311-4972-957d-6b319763ec9a"
+            }
+        },
+        "owner_timing_acceptance": {
+            "comment_id": "bc4d0e10-11a5-45e4-aba3-1ef1d78df33f",
+            "owner": "Olivier",
+            "text": "Yes: the 23:17 check (planned 23:20) meets the conditional GO; times are recorded as they happened"
+        }
     }
 }
 // END T0_GATE
@@ -100,16 +114,22 @@ export function validateGate(gate, t0, moves = QUI11.t0Moves) {
   const conds = cp.conditions, want = ['1', '2', '3', '4', '5', '6', '7'];
   if (!conds || typeof conds !== 'object' || Object.keys(conds).sort().join() !== want.join()) return bad('the §12 checkpoint does not list exactly conditions 1-7');
   if (Object.values(conds).some((v) => v !== 'PASS')) return bad('a §12 condition is not PASS (failed or unknown)');
-  const ev = cp.evidence_last_ts_ms;
-  if (!isInt(ev)) return bad('the §12 checkpoint has no evidence time');
-  if (!(ev < t0)) return bad('the §12 evidence is not before T0');
-  const chk = cp.checked_at_ms;
-  if (!isInt(chk) || typeof cp.checked_at_source !== 'string' || !cp.checked_at_source.trim()) return bad('the §12 checkpoint has no evidence-backed check time');
-  if (!(ev <= chk)) return bad('the §12 check ran before its last required evidence row');
-  if (!(chk < t0)) return bad('the §12 check did not run before T0');
-  if (!(chk <= cp.ts_ms)) return bad('the §12 checkpoint record predates the check it reports');
+  const checks = cp.condition_checks;
+  if (!checks || typeof checks !== 'object' || Object.keys(checks).sort().join() !== '4,5') return bad('the §12 checkpoint needs a check time for conditions 4 and 5');
+  for (const k of ['4', '5']) {
+    const c = checks[k];
+    if (!c || typeof c !== 'object') return bad(`condition ${k}: no check record`);
+    const ev = c.evidence_last_ts_ms, chk = c.checked_at_ms;
+    if (!isInt(ev) || !isInt(chk) || typeof c.source !== 'string' || !c.source.trim()) return bad(`condition ${k}: no evidence-backed check time`);
+    if (!(ev < t0)) return bad(`condition ${k}: the evidence is not before T0`);
+    if (!(ev <= chk)) return bad(`condition ${k}: the check ran before its last required evidence row`);
+    if (!(chk < t0)) return bad(`condition ${k}: the check did not run before T0`);
+    if (!(chk <= cp.ts_ms)) return bad(`condition ${k}: the checkpoint record predates the check it reports`);
+    if (!(go.ts_ms <= chk)) return bad(`condition ${k}: the GO is after the check that confirms its condition`);
+  }
   if (!(go.ts_ms < t0)) return bad('the GO is not before T0');
-  if (!(go.ts_ms <= chk)) return bad('the GO is after the check that confirms its condition');
+  const acc = cp.owner_timing_acceptance;
+  if (!acc || typeof acc.comment_id !== 'string' || !UUID_RE.test(acc.comment_id) || acc.owner !== 'Olivier') return bad("the owner's acceptance of the actual check times is not recorded");
   return { status: 'valid', reason: null };
 }
 

@@ -41,9 +41,23 @@ T0_GATE = {
         "ts_ms": 1796099715745,
         "result": "PASS",
         "conditions": {"1": "PASS", "2": "PASS", "3": "PASS", "4": "PASS", "5": "PASS", "6": "PASS", "7": "PASS"},
-        "evidence_last_ts_ms": 1796079654000,
-        "checked_at_ms": 1796080622492,
-        "checked_at_source": "Claude session tool log: read-only D1 query of the 22:00/23:00 sv2-1.1.0 rows, sent 23:16:59.644Z, result 23:17:02.492Z on 30 Nov; excerpt posted on QUI-11 (the 23:17 Linear post itself failed on a worker restart)"
+        "condition_checks": {
+            "4": {
+                "evidence_last_ts_ms": 1796079654000,
+                "checked_at_ms": 1796080622492,
+                "source": "Claude session tool log: read-only D1 query of the 22:00/23:00 sv2-1.1.0 rows, sent 23:16:59.644Z, result 23:17:02.492Z on 30 Nov; quoted on QUI-11 6dfd417e-850e-4093-a928-d26c8fae934c (the 23:17 Linear post failed on a worker restart)"
+            },
+            "5": {
+                "evidence_last_ts_ms": 1796040058472,
+                "checked_at_ms": 1796048360385,
+                "source": "read-only D1 query of btc_data [00:00,00:10] and [12:00,12:10] on 30 Nov, result 14:19:20.385Z; recorded on QUI-11 49dadb38-c311-4972-957d-6b319763ec9a"
+            }
+        },
+        "owner_timing_acceptance": {
+            "comment_id": "bc4d0e10-11a5-45e4-aba3-1ef1d78df33f",
+            "owner": "Olivier",
+            "text": "Yes: the 23:17 check (planned 23:20) meets the conditional GO; times are recorded as they happened"
+        }
     }
 }
 # END T0_GATE

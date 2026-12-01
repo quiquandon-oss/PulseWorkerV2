@@ -28,10 +28,15 @@ name: Experiment 10 - Source Dialogue Validation (research only)
 # already added in .ai/migrations/0013_exp010_activation.sql
 # (research_analyses already exists). No production prediction/selection/
 # coefficient logic is read, written, or influenced by this workflow.
+# PAUSED 2026-12-01 (owner decision, QUI-13: "If not needed anymore stop"): EXP-010 is structural-only and its structural milestone (6/6 batches) was met on 31 Oct
+# (research/evaluations/2026-10-31-portfolio.md). Stored analyses are unchanged. This file is ARCHIVED in
+# .github/workflows-paused/, which GitHub Actions does not read, so no schedule, manual dispatch or call can run it
+# (ChatGPT 06:08 and 06:29). Rollback (a recorded owner decision): move it back to .github/workflows/ and restore the
+# commented trigger lines below.
 on:
-  schedule:
-    - cron: '0 11 * * 1'
-  workflow_dispatch: {}
+#  schedule:
+#    - cron: '0 11 * * 1'
+#  workflow_dispatch: {}
 
 concurrency:
   group: exp010-source-dialogue-validation

@@ -25,10 +25,15 @@ name: Experiment 5 - V1 Source Effectiveness Research (research only)
 # V1/V2/Worker file is touched. No migration (research_analyses already
 # exists). No production prediction/selection/coefficient logic is
 # read, written, or influenced by this workflow in any way.
+# PAUSED 2026-12-01 (owner decision, QUI-13: "If not needed anymore stop"): EXP-005 predictive evaluation is blocked until the first fully post-seal window (about 7 Jan 2027)
+# (research/evaluations/2026-10-31-portfolio.md). Stored analyses are unchanged. This file is ARCHIVED in
+# .github/workflows-paused/, which GitHub Actions does not read, so no schedule, manual dispatch or call can run it
+# (ChatGPT 06:08 and 06:29). Rollback (a recorded owner decision): move it back to .github/workflows/ and restore the
+# commented trigger lines below.
 on:
-  schedule:
-    - cron: '0 9 * * 1'
-  workflow_dispatch: {}
+#  schedule:
+#    - cron: '0 9 * * 1'
+#  workflow_dispatch: {}
 
 concurrency:
   group: exp005-source-effectiveness

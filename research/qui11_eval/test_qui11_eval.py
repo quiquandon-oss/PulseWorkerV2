@@ -478,9 +478,14 @@ def test_missing_gate_record(gate):
     (("t0_ms",), P.T0_MS + 12 * H),                            # wrong T0
     (("t0_move_record",), "x"),                                # frozen T0 with a move record
     (("checkpoint", "evidence_last_ts_ms"), P.T0_MS + 1),      # evidence after T0
-    (("checkpoint", "ts_ms"), 1796079654000 - 1),              # checkpoint before its evidence
+    (("checkpoint", "ts_ms"), 1796080622492 - 1),              # checkpoint record before the check it reports
+    (("checkpoint", "checked_at_ms"), KeyError),               # no check time
+    (("checkpoint", "checked_at_source"), ""),                 # check time without evidence source
+    (("checkpoint", "checked_at_ms"), 1796079654000 - 1),      # check before the last required row (23:00:54)
+    (("checkpoint", "checked_at_ms"), P.T0_MS),                # check at T0
+    (("checkpoint", "checked_at_ms"), P.T0_MS + H),            # check after T0
     (("go", "ts_ms"), P.T0_MS + H),                            # GO after T0
-    (("go", "ts_ms"), 1796099715745 + 1),                      # GO after the checkpoint
+    (("go", "ts_ms"), 1796080622492 + 1),                      # GO after the check
 ])
 def test_invalid_gate_records(path, value):
     status, reason = G.validate_gate(_with(path, value), P.T0_MS)
@@ -531,3 +536,10 @@ def _block(text, comment):
 def test_gate_record_parity_with_the_worker_mirror():
     js = (HERE.parent.parent / "qui11" / "status.js").read_text()
     assert json.loads(_block(js, "//")) == P.T0_GATE
+
+
+def test_check_time_window_boundaries():
+    ev, t0 = P.T0_GATE["checkpoint"]["evidence_last_ts_ms"], P.T0_MS
+    assert G.validate_gate(_with(("checkpoint", "checked_at_ms"), ev), t0)[0] == "valid"          # right after the last row
+    assert G.validate_gate(_with(("checkpoint", "checked_at_ms"), t0 - 1), t0)[0] == "valid"      # last ms before T0
+    assert P.T0_GATE["checkpoint"]["checked_at_ms"] == 1796080622492                             # 30 Nov 23:17:02.492 UTC

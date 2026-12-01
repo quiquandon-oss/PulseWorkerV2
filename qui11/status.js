@@ -45,7 +45,9 @@ export const QUI11 = Object.freeze({
         "ts_ms": 1796099715745,
         "result": "PASS",
         "conditions": {"1": "PASS", "2": "PASS", "3": "PASS", "4": "PASS", "5": "PASS", "6": "PASS", "7": "PASS"},
-        "evidence_last_ts_ms": 1796079654000
+        "evidence_last_ts_ms": 1796079654000,
+        "checked_at_ms": 1796080622492,
+        "checked_at_source": "Claude session tool log: read-only D1 query of the 22:00/23:00 sv2-1.1.0 rows, sent 23:16:59.644Z, result 23:17:02.492Z on 30 Nov; excerpt posted on QUI-11 (the 23:17 Linear post itself failed on a worker restart)"
     }
 }
 // END T0_GATE
@@ -101,9 +103,13 @@ export function validateGate(gate, t0, moves = QUI11.t0Moves) {
   const ev = cp.evidence_last_ts_ms;
   if (!isInt(ev)) return bad('the §12 checkpoint has no evidence time');
   if (!(ev < t0)) return bad('the §12 evidence is not before T0');
-  if (!(ev <= cp.ts_ms)) return bad('the §12 checkpoint predates its evidence');
+  const chk = cp.checked_at_ms;
+  if (!isInt(chk) || typeof cp.checked_at_source !== 'string' || !cp.checked_at_source.trim()) return bad('the §12 checkpoint has no evidence-backed check time');
+  if (!(ev <= chk)) return bad('the §12 check ran before its last required evidence row');
+  if (!(chk < t0)) return bad('the §12 check did not run before T0');
+  if (!(chk <= cp.ts_ms)) return bad('the §12 checkpoint record predates the check it reports');
   if (!(go.ts_ms < t0)) return bad('the GO is not before T0');
-  if (!(go.ts_ms <= cp.ts_ms)) return bad('the GO is after the checkpoint that confirms its condition');
+  if (!(go.ts_ms <= chk)) return bad('the GO is after the check that confirms its condition');
   return { status: 'valid', reason: null };
 }
 

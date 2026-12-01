@@ -245,8 +245,10 @@ describe('QUI-11 status: §12 start gate (owner GO + complete §12 PASS checkpoi
     [['go', 'owner'], 'ChatGPT'], [['checkpoint', 'result'], 'FAIL'], [['checkpoint', 'conditions', '4'], 'FAIL'],
     [['checkpoint', 'conditions', '5'], 'UNKNOWN'], [['checkpoint', 'conditions', '7'], undefined], [['checkpoint', 'conditions', '3'], 'FAIL'],
     [['preregistration_sha256'], '42932e94'], [['preregistration_sha256'], '0'.repeat(64)], [['t0_ms'], T0 + 12 * H],
-    [['t0_move_record'], 'x'], [['checkpoint', 'evidence_last_ts_ms'], T0 + 1], [['checkpoint', 'ts_ms'], 1796079654000 - 1],
-    [['go', 'ts_ms'], T0 + H], [['go', 'ts_ms'], 1796099715745 + 1],
+    [['t0_move_record'], 'x'], [['checkpoint', 'evidence_last_ts_ms'], T0 + 1], [['checkpoint', 'ts_ms'], 1796080622492 - 1],
+    [['checkpoint', 'checked_at_ms'], undefined], [['checkpoint', 'checked_at_source'], ''], [['checkpoint', 'checked_at_ms'], 1796079654000 - 1],
+    [['checkpoint', 'checked_at_ms'], T0], [['checkpoint', 'checked_at_ms'], T0 + H],
+    [['go', 'ts_ms'], T0 + H], [['go', 'ts_ms'], 1796080622492 + 1],
   ])('invalid: %j = %j', (path, value) => {
     const r = validateGate(withPath(path, value), T0); expect(r.status).toBe('invalid'); expect(r.reason).toBeTruthy();
   });

@@ -59,10 +59,17 @@ def validate_gate(gate, t0_ms: int, moves: dict | None = None) -> tuple[str, str
         return "invalid", "the §12 checkpoint has no evidence time"
     if not ev < t0_ms:
         return "invalid", "the §12 evidence is not before T0"
-    if not ev <= cp["ts_ms"]:
-        return "invalid", "the §12 checkpoint predates its evidence"
+    chk = cp.get("checked_at_ms")
+    if not _int(chk) or not isinstance(cp.get("checked_at_source"), str) or not cp["checked_at_source"].strip():
+        return "invalid", "the §12 checkpoint has no evidence-backed check time"
+    if not ev <= chk:
+        return "invalid", "the §12 check ran before its last required evidence row"
+    if not chk < t0_ms:
+        return "invalid", "the §12 check did not run before T0"
+    if not chk <= cp["ts_ms"]:
+        return "invalid", "the §12 checkpoint record predates the check it reports"
     if not go["ts_ms"] < t0_ms:
         return "invalid", "the GO is not before T0"
-    if not go["ts_ms"] <= cp["ts_ms"]:
-        return "invalid", "the GO is after the checkpoint that confirms its condition"
+    if not go["ts_ms"] <= chk:
+        return "invalid", "the GO is after the check that confirms its condition"
     return "valid", None

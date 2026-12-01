@@ -41,7 +41,9 @@ T0_GATE = {
         "ts_ms": 1796099715745,
         "result": "PASS",
         "conditions": {"1": "PASS", "2": "PASS", "3": "PASS", "4": "PASS", "5": "PASS", "6": "PASS", "7": "PASS"},
-        "evidence_last_ts_ms": 1796079654000
+        "evidence_last_ts_ms": 1796079654000,
+        "checked_at_ms": 1796080622492,
+        "checked_at_source": "Claude session tool log: read-only D1 query of the 22:00/23:00 sv2-1.1.0 rows, sent 23:16:59.644Z, result 23:17:02.492Z on 30 Nov; excerpt posted on QUI-11 (the 23:17 Linear post itself failed on a worker restart)"
     }
 }
 # END T0_GATE

@@ -389,6 +389,9 @@ def test_final_mode_moved_t0_needs_a_recorded_move(monkeypatch):
     with pytest.raises(SystemExit):                                       # not recorded: refused
         R.run(make_snapshot(t0=moved), "final", moved, B=100, s5_fn=fake_s5())
     monkeypatch.setattr(P, "T0_MOVES", {moved: "QUI-11 comment test: condition 5 FAIL"})
+    with pytest.raises(SystemExit):                                       # recorded move, but the gate is for the frozen T0
+        R.run(make_snapshot(t0=moved), "final", moved, B=100, s5_fn=fake_s5())
+    monkeypatch.setattr(P, "T0_GATE", gate_for(moved, t0_move_record="QUI-11 comment test: condition 5 FAIL"))
     rep = R.run(make_snapshot(t0=moved), "final", moved, B=100, s5_fn=fake_s5())
     assert rep["counts"]["M"] == 60 and rep["t0_record"].startswith("QUI-11 comment")
     monkeypatch.setattr(P, "T0_MOVES", {P.T0_MS - 12 * H: "earlier"})   # a recorded move cannot go back
@@ -420,3 +423,111 @@ def test_b5_excludes_a_window_until_its_exit_is_resolved():
     b5f = E.b5_values(flipped)
     assert b5f[: j + 2] == b5[: j + 2]                                    # unchanged up to and including origin j+1
     assert b5f[j + 2] != b5[j + 2]                                        # eligible once resolved
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# §12 start gate (ChatGPT gate review, 1 Dec 2026): final mode needs a valid owner GO + complete §12 PASS record
+# ---------------------------------------------------------------------------------------------------------------------
+import copy  # noqa: E402
+import re  # noqa: E402
+
+import qui11_gate as G  # noqa: E402
+
+
+def gate_for(t0_ms=P.T0_MS, **over):
+    g = copy.deepcopy(P.T0_GATE)
+    g["t0_ms"] = t0_ms
+    g.update(over)
+    return g
+
+
+def _with(path, value):
+    g = copy.deepcopy(P.T0_GATE)
+    cur = g
+    for k in path[:-1]:
+        cur = cur[k]
+    if value is KeyError:
+        del cur[path[-1]]
+    else:
+        cur[path[-1]] = value
+    return g
+
+
+def test_pinned_gate_is_valid_for_the_frozen_t0():
+    assert G.validate_gate(P.T0_GATE, P.T0_MS) == ("valid", None)
+    assert P.T0_GATE["go"]["comment_id"].startswith("737410c9") and P.T0_GATE["checkpoint"]["comment_id"].startswith("e20e0b24")
+
+
+@pytest.mark.parametrize("gate", [{}, None])
+def test_missing_gate_record(gate):
+    assert G.validate_gate(gate, P.T0_MS)[0] == "missing"
+
+
+@pytest.mark.parametrize("path,value", [
+    (("go",), KeyError),                                       # no GO
+    (("checkpoint",), KeyError),                               # no checkpoint
+    (("go", "comment_id"), "737410c9"),                        # abbreviated id
+    (("checkpoint", "comment_id"), KeyError),                  # missing checkpoint id
+    (("go", "owner"), "ChatGPT"),                              # non-owner GO
+    (("checkpoint", "result"), "FAIL"),                        # failed checkpoint
+    (("checkpoint", "conditions", "4"), "FAIL"),               # failed condition
+    (("checkpoint", "conditions", "5"), "UNKNOWN"),            # unknown condition
+    (("checkpoint", "conditions", "7"), KeyError),             # incomplete checkpoint
+    (("preregistration_sha256",), "42932e94"),                 # abbreviated hash
+    (("preregistration_sha256",), "0" * 64),                   # wrong full hash
+    (("t0_ms",), P.T0_MS + 12 * H),                            # wrong T0
+    (("t0_move_record",), "x"),                                # frozen T0 with a move record
+    (("checkpoint", "evidence_last_ts_ms"), P.T0_MS + 1),      # evidence after T0
+    (("checkpoint", "ts_ms"), 1796079654000 - 1),              # checkpoint before its evidence
+    (("go", "ts_ms"), P.T0_MS + H),                            # GO after T0
+    (("go", "ts_ms"), 1796099715745 + 1),                      # GO after the checkpoint
+])
+def test_invalid_gate_records(path, value):
+    status, reason = G.validate_gate(_with(path, value), P.T0_MS)
+    assert status == "invalid" and reason
+
+
+def test_contradictory_checkpoint_is_invalid():
+    g = _with(("checkpoint", "conditions", "3"), "FAIL")      # result says PASS, a condition says FAIL
+    assert g["checkpoint"]["result"] == "PASS" and G.validate_gate(g, P.T0_MS)[0] == "invalid"
+
+
+def test_moved_t0_needs_its_move_record_in_both_places():
+    moved, rec = P.T0_MS + 12 * H, "QUI-11 comment m: condition 5 FAIL"
+    assert G.validate_gate(gate_for(moved, t0_move_record=rec), moved, {moved: rec}) == ("valid", None)
+    assert G.validate_gate(gate_for(moved, t0_move_record=rec), moved, {})[0] == "invalid"           # no T0_MOVES entry
+    assert G.validate_gate(gate_for(moved), moved, {moved: rec})[0] == "invalid"                     # no gate move record
+    assert G.validate_gate(gate_for(moved, t0_move_record="other"), moved, {moved: rec})[0] == "invalid"
+
+
+@pytest.mark.parametrize("gate", [{}, None])
+def test_final_mode_refuses_without_gate(monkeypatch, gate):
+    monkeypatch.setattr(P, "T0_GATE", gate)
+    with pytest.raises(SystemExit, match="gate missing"):
+        R.run(make_snapshot(t0=P.T0_MS), "final", P.T0_MS, B=100, s5_fn=fake_s5())
+
+
+def test_final_mode_refuses_an_invalid_gate(monkeypatch):
+    monkeypatch.setattr(P, "T0_GATE", _with(("checkpoint", "conditions", "4"), "FAIL"))
+    with pytest.raises(SystemExit, match="gate invalid"):
+        R.run(make_snapshot(t0=P.T0_MS), "final", P.T0_MS, B=100, s5_fn=fake_s5())
+
+
+def test_final_report_carries_the_gate_record():
+    rep = R.run(make_snapshot(t0=P.T0_MS), "final", P.T0_MS, B=100, s5_fn=fake_s5())
+    assert rep["t0_gate"]["checkpoint"]["comment_id"] == P.T0_GATE["checkpoint"]["comment_id"]
+
+
+def test_retrospective_mode_does_not_need_the_gate(monkeypatch):
+    monkeypatch.setattr(P, "T0_GATE", {})
+    assert R.run(make_snapshot(), "retrospective", T0, B=100, s5_fn=fake_s5())["label"].startswith("retrospective")
+
+
+def _block(text, comment):
+    m = re.search(rf"{comment} BEGIN T0_GATE\n(.*?){comment} END T0_GATE", text, re.S)
+    return m.group(1)
+
+
+def test_gate_record_parity_with_the_worker_mirror():
+    js = (HERE.parent.parent / "qui11" / "status.js").read_text()
+    assert json.loads(_block(js, "//")) == P.T0_GATE

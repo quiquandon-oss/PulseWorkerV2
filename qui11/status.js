@@ -14,6 +14,7 @@
 import { outcomeAt, knnPredict, SV2_KNN_VERSION, SV2F_LIMITS } from '../comparison/sv2-forecast.js';
 
 const H = 3600 * 1000, MIN = 60 * 1000, DAY = 24 * H;
+function deepFreeze(o) { if (o && typeof o === 'object') { Object.values(o).forEach(deepFreeze); Object.freeze(o); } return o; }
 export const QUI11 = Object.freeze({
   protocol: 'QUI-11 v1.5 (frozen 2026-11-30)',
   name: 'V2 Challenger — Sentiment V2 (QUI-11)',
@@ -23,6 +24,32 @@ export const QUI11 = Object.freeze({
   // §19: a moved T0 is valid only if recorded here with its QUI-11 record (same rule as research/qui11_eval/qui11_protocol.py
   // T0_MOVES). Empty = T0 did not move. Example: { [Date.UTC(2026, 11, 1, 12)]: 'QUI-11 comment <id>: §12 FAIL' }.
   t0Moves: Object.freeze({}),
+  // §12 start gate: the owner GO and the complete §12 PASS checkpoint for the effective T0 (same record as
+  // research/qui11_eval/qui11_protocol.py T0_GATE; a parity test compares them). Provenance references, not proof.
+  // Empty = no record: the screen shows "awaiting_gate" after T0. Validated by validateGate().
+  t0Gate: deepFreeze(
+// BEGIN T0_GATE
+{
+    "t0_ms": 1796083200000,
+    "t0_move_record": null,
+    "preregistration_sha256": "42932e940f5b0064a2225e677f70f9fa51f07993aca7f71dfb6a7913b88cc699",
+    "go": {
+        "comment_id": "737410c9-f2dd-4d9c-a4df-228f9036bd32",
+        "ts_ms": 1796020931525,
+        "owner": "Olivier",
+        "quote": "Ok go for me",
+        "condition": "§12 conditions 4 and 5 PASS at the 23:20 UTC check"
+    },
+    "checkpoint": {
+        "comment_id": "e20e0b24-07aa-4ec5-8565-7654abda30a0",
+        "ts_ms": 1796099715745,
+        "result": "PASS",
+        "conditions": {"1": "PASS", "2": "PASS", "3": "PASS", "4": "PASS", "5": "PASS", "6": "PASS", "7": "PASS"},
+        "evidence_last_ts_ms": 1796079654000
+    }
+}
+// END T0_GATE
+  ),
   windowMs: 12 * H, slackMs: 10 * MIN, inputMaxAgeMs: 3 * H, days: 30, maxOrigins: 60,
   calcVersion: 'sv2-1.1.0', statuses: ['OK', 'DEGRADED'], followUp: 55, followDown: 45, s5Horizon: 12,
   historyFrom: Date.UTC(2026, 10, 1), maxReadings: 5000, maxPrices: 20000, cacheSeconds: 300,
@@ -43,6 +70,41 @@ export function effectiveT0(moves = QUI11.t0Moves) {
   const t = keys[0];
   if (!(t > QUI11.t0) || (t - QUI11.t0) % QUI11.windowMs !== 0) throw new Error('a recorded T0 move must be a later 00:00/12:00 UTC origin');
   return { t0: t, record: String(moves[t]) };
+}
+
+// §12 start gate (mirror of research/qui11_eval/qui11_gate.py validate_gate). Fail closed.
+// Returns { status: 'valid' | 'missing' | 'invalid', reason }.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, SHA_RE = /^[0-9a-f]{64}$/;
+const isInt = (x) => Number.isInteger(x);
+export function validateGate(gate, t0, moves = QUI11.t0Moves) {
+  const bad = (reason) => ({ status: 'invalid', reason });
+  if (!gate || (typeof gate === 'object' && !Array.isArray(gate) && !Object.keys(gate).length)) return { status: 'missing', reason: 'no §12/GO gate record' };
+  if (typeof gate !== 'object' || Array.isArray(gate)) return bad('gate record is not an object');
+  const go = gate.go, cp = gate.checkpoint;
+  if (!go || typeof go !== 'object' || !cp || typeof cp !== 'object') return bad('gate record needs both the owner GO and the §12 checkpoint');
+  for (const [name, part] of [['GO', go], ['checkpoint', cp]]) {
+    if (typeof part.comment_id !== 'string' || !UUID_RE.test(part.comment_id)) return bad(`${name} comment id is not a full Linear comment id`);
+    if (!isInt(part.ts_ms)) return bad(`${name} time missing`);
+  }
+  const sha = gate.preregistration_sha256;
+  if (typeof sha !== 'string' || !SHA_RE.test(sha) || sha !== QUI11.preregistration_sha256) return bad('gate record is not bound to the full frozen SHA-256');
+  if (gate.t0_ms !== t0) return bad('gate record is for another T0');
+  if (t0 !== QUI11.t0) {
+    const rec = moves[t0];
+    if (!rec || gate.t0_move_record !== rec) return bad('a moved T0 needs its §19 move record in t0Moves and the same text in the gate record');
+  } else if (gate.t0_move_record != null) return bad('the frozen T0 cannot carry a move record');
+  if (go.owner !== 'Olivier') return bad('the GO is not attributed to the owner');
+  if (cp.result !== 'PASS') return bad('the §12 checkpoint result is not PASS');
+  const conds = cp.conditions, want = ['1', '2', '3', '4', '5', '6', '7'];
+  if (!conds || typeof conds !== 'object' || Object.keys(conds).sort().join() !== want.join()) return bad('the §12 checkpoint does not list exactly conditions 1-7');
+  if (Object.values(conds).some((v) => v !== 'PASS')) return bad('a §12 condition is not PASS (failed or unknown)');
+  const ev = cp.evidence_last_ts_ms;
+  if (!isInt(ev)) return bad('the §12 checkpoint has no evidence time');
+  if (!(ev < t0)) return bad('the §12 evidence is not before T0');
+  if (!(ev <= cp.ts_ms)) return bad('the §12 checkpoint predates its evidence');
+  if (!(go.ts_ms < t0)) return bad('the GO is not before T0');
+  if (!(go.ts_ms <= cp.ts_ms)) return bad('the GO is after the checkpoint that confirms its condition');
+  return { status: 'valid', reason: null };
 }
 
 export function scheduledOrigins(t0 = QUI11.t0) {
@@ -114,7 +176,8 @@ function s5StatusAt(readings, prices, t, row, outcomes) {
 }
 
 // Builds the during-test status. No outcome value is computed into the body.
-export function buildStatus(readings, priceRows, nowMs, t0 = QUI11.t0, t0Record = 'frozen T0 (§19)') {
+export function buildStatus(readings, priceRows, nowMs, t0 = QUI11.t0, t0Record = 'frozen T0 (§19)', gate = QUI11.t0Gate) {
+  const g = validateGate(gate, t0);
   const { clean, conflicts } = dedupePrices(priceRows);
   const all = scheduledOrigins(t0);
   const changes = readings.filter((r) => r.calc_version !== QUI11.calcVersion && r.decision_ts >= t0).map((r) => r.decision_ts).sort((a, b) => a - b);
@@ -136,7 +199,9 @@ export function buildStatus(readings, priceRows, nowMs, t0 = QUI11.t0, t0Record 
     if (s5StatusAt(readings, clean, t, inp.row, outcomes) !== 'ok') counts.abstentions.S5++;
   }
   let state = 'not_started';
-  if (nowMs >= t0) state = a12End != null && nowMs >= a12End ? 'ended_a12' : elapsed.length >= sched.length && counts.pending === 0 ? 'ended' : 'running';
+  if (nowMs >= t0 && g.status === 'missing') state = 'awaiting_gate';
+  else if (nowMs >= t0 && g.status !== 'valid') state = 'gate_invalid';
+  else if (nowMs >= t0) state = a12End != null && nowMs >= a12End ? 'ended_a12' : elapsed.length >= sched.length && counts.pending === 0 ? 'ended' : 'running';
   const origin = elapsed.length ? elapsed[elapsed.length - 1] : null;
   let current = null;
   if (origin != null && state === 'running') {
@@ -156,7 +221,10 @@ export function buildStatus(readings, priceRows, nowMs, t0 = QUI11.t0, t0Record 
   return {
     ok: true, name: QUI11.name, protocol: QUI11.protocol, banner: QUI11.banner, integration: QUI11.integration,
     preregistration_sha256: QUI11.preregistration_sha256, pinned_commit: QUI11.pinned_commit,
-    t0, t0_record: t0Record, state, day: dayIndex, days: QUI11.days, a12_end: a12End, generated_ts: nowMs,
+    t0, t0_record: t0Record, state,
+    gate: { status: g.status, reason: g.reason,
+      go_comment_id: g.status === 'valid' ? gate.go.comment_id : null,
+      checkpoint_comment_id: g.status === 'valid' ? gate.checkpoint.comment_id : null }, day: dayIndex, days: QUI11.days, a12_end: a12End, generated_ts: nowMs,
     version_check: { expected: QUI11.calcVersion, latest: latest ? latest.calc_version : null, ok: !!latest && latest.calc_version === QUI11.calcVersion },
     thresholds: { follow_up: QUI11.followUp, follow_down: QUI11.followDown },
     current, counts, score_series: scoreSeries,

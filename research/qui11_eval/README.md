@@ -16,7 +16,8 @@ as returned by the Linear API (Linear markdown, including its issue-link tags).
 | `qui11_protocol.py` | The frozen constants (costs, thresholds, L, B, seed, T0, hash). |
 | `qui11_evaluator.py` | §3–§11 and A7–A28: windows, prices, inputs, positions, costs, baselines, bootstrap, intersection-union rule, Holm, labels, secondary report. |
 | `s5_knn.mjs` | S5 through the **unchanged** `comparison/sv2-forecast.js` (`buildRecords`, `sv2-knn-0.1`, horizon 12). |
-| `qui11_run.py` | CLI. `--mode final` is refused while any window is pending (no interim reading). `--mode retrospective` is refused for a T0 at or after the frozen T0 and labels its output "retrospective software validation, not evidence". |
+| `qui11_gate.py` | §12 start gate: validates `qui11_protocol.T0_GATE` (owner GO + complete §12 PASS checkpoint, full comment ids, full SHA-256, effective T0, §19 move record). Fail closed. Mirrored by `validateGate()` in `qui11/status.js`. The ids are provenance references, not proof: reconcile them against QUI-11 on Linear when reviewing a change. |
+| `qui11_run.py` | CLI. `--mode final` is refused without a valid §12 gate record, and while any window is pending (no interim reading). `--mode retrospective` is refused for a T0 at or after the frozen T0 and labels its output "retrospective software validation, not evidence". |
 | `test_qui11_eval.py` | The §11 / A25 / A26 tests on synthetic fixtures. |
 
 ```

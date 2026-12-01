@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
 import {
-  handleQui11StatusRoute, buildStatus, scheduledOrigins, effectiveT0, selectInput, dedupePrices, firstRowIn, s5At,
+  handleQui11StatusRoute, buildStatus, scheduledOrigins, effectiveT0, validateGate, selectInput, dedupePrices, firstRowIn, s5At,
   posS1, posS2, posS3, QUI11, QUI11_READINGS_SQL, QUI11_PRICES_SQL,
 } from '../qui11/status.js';
 import { buildRecords } from '../comparison/sv2-forecast.js';
@@ -226,5 +226,56 @@ describe('QUI-11 status: T0 is the frozen T0 or the exact recorded §19 move', (
   it('mirrors the evaluator: the same T0 and the same empty move record', () => {
     const py = readFileSync(new URL('../research/qui11_eval/qui11_protocol.py', import.meta.url), 'utf8');
     expect(py).toContain('T0_MS = ' + T0); expect(py).toMatch(/T0_MOVES: dict\[int, str\] = \{\}/);
+  });
+});
+
+describe('QUI-11 status: §12 start gate (owner GO + complete §12 PASS checkpoint)', () => {
+  const G = QUI11.t0Gate;
+  const clone = () => JSON.parse(JSON.stringify(G));
+  const withPath = (path, value) => { const g = clone(); let c = g; for (const k of path.slice(0, -1)) c = c[k];
+    if (value === undefined) delete c[path[path.length - 1]]; else c[path[path.length - 1]] = value; return g; };
+  it('the pinned record is valid for the frozen T0 and names both QUI-11 comments', () => {
+    expect(validateGate(G, T0)).toEqual({ status: 'valid', reason: null });
+    expect(G.go.comment_id.startsWith('737410c9')).toBe(true); expect(G.checkpoint.comment_id.startsWith('e20e0b24')).toBe(true);
+    expect(Object.isFrozen(G.checkpoint.conditions)).toBe(true);
+  });
+  it('missing record', () => { expect(validateGate({}, T0).status).toBe('missing'); expect(validateGate(null, T0).status).toBe('missing'); });
+  it.each([
+    [['go'], undefined], [['checkpoint'], undefined], [['go', 'comment_id'], '737410c9'], [['checkpoint', 'comment_id'], undefined],
+    [['go', 'owner'], 'ChatGPT'], [['checkpoint', 'result'], 'FAIL'], [['checkpoint', 'conditions', '4'], 'FAIL'],
+    [['checkpoint', 'conditions', '5'], 'UNKNOWN'], [['checkpoint', 'conditions', '7'], undefined], [['checkpoint', 'conditions', '3'], 'FAIL'],
+    [['preregistration_sha256'], '42932e94'], [['preregistration_sha256'], '0'.repeat(64)], [['t0_ms'], T0 + 12 * H],
+    [['t0_move_record'], 'x'], [['checkpoint', 'evidence_last_ts_ms'], T0 + 1], [['checkpoint', 'ts_ms'], 1796079654000 - 1],
+    [['go', 'ts_ms'], T0 + H], [['go', 'ts_ms'], 1796099715745 + 1],
+  ])('invalid: %j = %j', (path, value) => {
+    const r = validateGate(withPath(path, value), T0); expect(r.status).toBe('invalid'); expect(r.reason).toBeTruthy();
+  });
+  it('a moved T0 needs its move record in t0Moves and in the gate record', () => {
+    const moved = T0 + 12 * H, rec = 'QUI-11 comment m: condition 5 FAIL';
+    const g = { ...clone(), t0_ms: moved, t0_move_record: rec };
+    expect(validateGate(g, moved, { [moved]: rec }).status).toBe('valid');
+    expect(validateGate(g, moved, {}).status).toBe('invalid');
+    expect(validateGate({ ...g, t0_move_record: null }, moved, { [moved]: rec }).status).toBe('invalid');
+  });
+  it('after T0: running only with a valid gate; awaiting_gate / gate_invalid otherwise, with no position shown', () => {
+    const w = world(), now = T0 + 3 * DAY + 5 * H;
+    const ok = buildStatus(w.readings, w.prices, now);
+    expect(ok.state).toBe('running'); expect(ok.gate).toEqual({ status: 'valid', reason: null,
+      go_comment_id: G.go.comment_id, checkpoint_comment_id: G.checkpoint.comment_id });
+    const miss = buildStatus(w.readings, w.prices, now, T0, 'frozen T0 (§19)', {});
+    expect(miss.state).toBe('awaiting_gate'); expect(miss.current).toBeNull(); expect(miss.gate.status).toBe('missing');
+    const bad = buildStatus(w.readings, w.prices, now, T0, 'frozen T0 (§19)', withPath(['checkpoint', 'conditions', '4'], 'FAIL'));
+    expect(bad.state).toBe('gate_invalid'); expect(bad.current).toBeNull(); expect(bad.gate.go_comment_id).toBeNull();
+    expect(buildStatus(w.readings, w.prices, T0 - H, T0, 'frozen T0 (§19)', {}).state).toBe('not_started');
+  });
+  it('mirrors the evaluator: the same gate record as qui11_protocol.py T0_GATE', () => {
+    const py = readFileSync(new URL('../research/qui11_eval/qui11_protocol.py', import.meta.url), 'utf8');
+    const m = py.match(/# BEGIN T0_GATE\nT0_GATE = ([\s\S]*?)# END T0_GATE/);
+    expect(m).not.toBeNull();
+    expect(JSON.parse(m[1].replace(/\bNone\b/g, 'null'))).toEqual(clone());
+  });
+  it('the route stays GET-only and read-only (no evaluator call)', () => {
+    const src = readFileSync(new URL('../qui11/status.js', import.meta.url), 'utf8');
+    expect(src).not.toMatch(/qui11_run|INSERT|UPDATE |DELETE /);
   });
 });

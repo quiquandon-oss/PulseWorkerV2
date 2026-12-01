@@ -37,12 +37,14 @@ name: Experiment 9 - Event x Source x Real-World Evidence (research only)
 # No production prediction/selection/coefficient logic is read, written,
 # or influenced by this workflow in any way.
 # PAUSED 2026-12-01 (owner decision, QUI-13: "If not needed anymore stop"): EXP-009 is structural-only and its structural milestone (7/7 batches) was met on 31 Oct
-# (research/evaluations/2026-10-31-portfolio.md). Stored analyses are unchanged. Manual run: workflow_dispatch
-# (owner only). Rollback: restore the two commented lines below.
+# (research/evaluations/2026-10-31-portfolio.md). Stored analyses are unchanged. No trigger is left, so neither a
+# schedule nor a manual dispatch can run the blocked analysis (ChatGPT 06:08). Rollback (a recorded owner decision):
+# restore the commented lines below.
 on:
 #  schedule:
 #    - cron: '0 10 * * 1'
-  workflow_dispatch: {}
+#  workflow_dispatch: {}
+  workflow_call: {}   # placeholder trigger so the file stays valid; nothing in this repository calls it
 
 concurrency:
   group: exp009-event-source-evidence

@@ -5,8 +5,9 @@
       --t0 2026-11-01T00:00:00Z --out dryrun.json
 
 Modes:
-  final          the primary reading (§11). Refused unless every scheduled window is resolved (no pending window), so no
-                 interim result can be computed during the test (§11 "Interim", A27).
+  final          the primary reading (§11). Refused unless the §12 gate record (qui11_protocol.T0_GATE: owner GO and
+                 complete §12 PASS checkpoint for this T0) is valid, and every scheduled window is resolved (no pending
+                 window), so no interim result can be computed during the test (§11 "Interim", A27).
   retrospective  software validation on past data only. The T0 must end before the snapshot; the report is labelled
                  "retrospective software validation, not evidence". Refused for any T0 at or after the frozen T0, so it
                  can never read the live test.
@@ -22,6 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import qui11_evaluator as E  # noqa: E402
+import qui11_gate as G  # noqa: E402
 import qui11_protocol as P  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -62,11 +64,16 @@ def run(snapshot: dict, mode: str, t0_ms: int, B: int = P.BOOTSTRAP_B, s5_fn=Non
             raise SystemExit("final mode needs the frozen T0, or a §19 move recorded in qui11_protocol.T0_MOVES")
         if t0_ms in P.T0_MOVES and (t0_ms <= P.T0_MS or (t0_ms - P.T0_MS) % P.WINDOW_MS != 0):
             raise SystemExit("a recorded T0 move must be a later 00:00/12:00 UTC origin")
+        # §12 gate: the owner GO and the complete §12 PASS checkpoint must be recorded for this T0 (fail closed).
+        gate_status, gate_reason = G.validate_gate(P.T0_GATE, t0_ms)
+        if gate_status != "valid":
+            raise SystemExit(f"final reading refused: §12 gate {gate_status}: {gate_reason}")
         report = E.evaluate(snapshot, t0_ms, B=B, **kw)
         if report["counts"]["pending"]:
             raise SystemExit(f"final reading refused: {report['counts']['pending']} window(s) still pending")
         report["label"] = "QUI-11 primary reading"
         report["t0_record"] = P.T0_MOVES.get(t0_ms, "frozen T0 (§19)")
+        report["t0_gate"] = P.T0_GATE
     else:
         raise SystemExit(f"unknown mode {mode}")
     report["mode"] = mode

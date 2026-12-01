@@ -90,7 +90,11 @@ jobs:
       # continue-on-error has been removed so a real failure of this step
       # now fails the job and is visible, matching the live-evidence-
       # collection step above.
+      # OFF by default (owner decision, 1 Dec 2026, QUI-13): EXP-011 is blocked by the 31 Oct portfolio record until a
+      # minimum sample and a post-seal cut are defined. A green test step must not run it. To run it again, the owner
+      # sets the repository variable EXP011_AGENT_ENABLED=true (a recorded decision).
       - name: Run Experiment 5 agent pipeline
+        if: ${{ vars.EXP011_AGENT_ENABLED == 'true' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: python3 scripts/experiment5-agent/run.py

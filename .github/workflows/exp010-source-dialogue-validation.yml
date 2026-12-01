@@ -28,9 +28,12 @@ name: Experiment 10 - Source Dialogue Validation (research only)
 # already added in .ai/migrations/0013_exp010_activation.sql
 # (research_analyses already exists). No production prediction/selection/
 # coefficient logic is read, written, or influenced by this workflow.
+# PAUSED 2026-12-01 (owner decision, QUI-13: "If not needed anymore stop"): EXP-010 is structural-only and its structural milestone (6/6 batches) was met on 31 Oct
+# (research/evaluations/2026-10-31-portfolio.md). Stored analyses are unchanged. Manual run: workflow_dispatch
+# (owner only). Rollback: restore the two commented lines below.
 on:
-  schedule:
-    - cron: '0 11 * * 1'
+#  schedule:
+#    - cron: '0 11 * * 1'
   workflow_dispatch: {}
 
 concurrency:

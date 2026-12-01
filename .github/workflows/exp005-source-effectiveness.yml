@@ -25,9 +25,12 @@ name: Experiment 5 - V1 Source Effectiveness Research (research only)
 # V1/V2/Worker file is touched. No migration (research_analyses already
 # exists). No production prediction/selection/coefficient logic is
 # read, written, or influenced by this workflow in any way.
+# PAUSED 2026-12-01 (owner decision, QUI-13: "If not needed anymore stop"): EXP-005 predictive evaluation is blocked until the first fully post-seal window (about 7 Jan 2027)
+# (research/evaluations/2026-10-31-portfolio.md). Stored analyses are unchanged. Manual run: workflow_dispatch
+# (owner only). Rollback: restore the two commented lines below.
 on:
-  schedule:
-    - cron: '0 9 * * 1'
+#  schedule:
+#    - cron: '0 9 * * 1'
   workflow_dispatch: {}
 
 concurrency:

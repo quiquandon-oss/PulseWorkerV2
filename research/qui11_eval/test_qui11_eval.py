@@ -6,8 +6,11 @@ import shutil
 import sys
 from pathlib import Path
 
-import numpy as np
 import pytest
+
+# Some scheduled workflows run `pytest research/` without NumPy (they install pytest and pyyaml only). Skip these
+# synthetic evaluator tests there instead of failing test collection; main CI installs NumPy and runs them.
+np = pytest.importorskip("numpy")
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))

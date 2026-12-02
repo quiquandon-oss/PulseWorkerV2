@@ -12506,6 +12506,7 @@ function makeTickReadMemo(db) {
 const RESEARCH_DISPATCH = {
   url: 'https://api.github.com/repos/quiquandon-oss/PulseWorkerV2/actions/workflows/research-funding-intraday-schedule.yml/dispatches',
   alertUrl: 'https://api.github.com/repos/quiquandon-oss/PulseWorkerV2/actions/workflows/prediction-staleness-alert.yml/dispatches',
+  liveEvidenceUrl: 'https://api.github.com/repos/quiquandon-oss/PulseWorkerV2/actions/workflows/live-evidence-collection.yml/dispatches',
   ref: 'main',
   timeoutMs: 10000,
 };
@@ -12519,6 +12520,20 @@ function stalenessAlertDue(scheduledTime) {
 
 async function dispatchStalenessAlert(env, fetchImpl = fetch) {
   return dispatchResearchCollection(env, fetchImpl, RESEARCH_DISPATCH.alertUrl);
+}
+
+// QUI-13 R3 (owner approval 2026-12-01, confirmed 2026-12-02 over QUI-7): GitHub left live-evidence-collection.yml's
+// 6-hourly schedule unfired for 10-25 h at a time (1-2 Dec). The hourly Worker cron asks GitHub to start it once per
+// slot, one hour after each slot (01, 07, 13, 19 UTC). Cost: one GitHub API subrequest per 6 h; no D1 query, no new
+// cron trigger. The workflow's own schedule stays as a fallback; its concurrency group (cancel-in-progress: false)
+// queues a second start instead of running two at once, and the collector skips already-known events. The EXP-011
+// agent step stays gated by the EXP011_AGENT_ENABLED repository variable. Off when LIVE_EVIDENCE_DISPATCH_ENABLED = "0".
+function liveEvidenceDispatchEnabled(env) { return String((env && env.LIVE_EVIDENCE_DISPATCH_ENABLED) ?? '1') !== '0'; }
+function liveEvidenceDispatchDue(scheduledTime) {
+  return Number.isFinite(scheduledTime) && new Date(scheduledTime).getUTCHours() % 6 === 1;
+}
+async function dispatchLiveEvidence(env, fetchImpl = fetch) {
+  return dispatchResearchCollection(env, fetchImpl, RESEARCH_DISPATCH.liveEvidenceUrl);
 }
 
 // EXP-023 pause (owner decision 2026-11-17): the hourly dispatch of research-funding-intraday-schedule.yml (EXP-023
@@ -14149,6 +14164,7 @@ export default {
     if (event && event.cron === '0 * * * *') {
       if (researchFundingDispatchEnabled(env)) ctx.waitUntil(dispatchResearchCollection(env)); // independent of the tick's work; never throws
       if (stalenessAlertDue(event.scheduledTime)) ctx.waitUntil(dispatchStalenessAlert(env));
+      if (liveEvidenceDispatchEnabled(env) && liveEvidenceDispatchDue(event.scheduledTime)) ctx.waitUntil(dispatchLiveEvidence(env));
     }
     let scheduledEnv = withD1Usage(env, usage);
     let memo = null;

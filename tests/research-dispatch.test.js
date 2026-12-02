@@ -7,7 +7,7 @@ import { extractFunctions, extractConstants, evalInScope } from './helpers/extra
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = readFileSync(join(ROOT, 'worker.js'), 'utf8');
-const scope = evalInScope(extractConstants('RESEARCH_DISPATCH') + '\n' + extractFunctions('dispatchResearchCollection', 'dispatchStalenessAlert', 'stalenessAlertDue', 'researchFundingDispatchEnabled'), {});
+const scope = evalInScope(extractConstants('RESEARCH_DISPATCH') + '\n' + extractFunctions('dispatchResearchCollection', 'dispatchStalenessAlert', 'stalenessAlertDue', 'researchFundingDispatchEnabled', 'liveEvidenceDispatchEnabled', 'liveEvidenceDispatchDue', 'dispatchLiveEvidence'), {});
 const quiet = () => { const l = console.log, e = console.error; console.log = () => {}; console.error = () => {}; return () => { console.log = l; console.error = e; }; };
 
 describe('dispatchResearchCollection', () => {
@@ -57,7 +57,7 @@ describe('dispatchResearchCollection', () => {
   it('is wired to the hourly cron only, outside the tick handlers', () => {
     const start = SRC.indexOf('async scheduled(event, env, ctx) {', SRC.indexOf('export default {'));
     const body = SRC.slice(start, SRC.indexOf('\n  },\n', start));
-    expect(body).toMatch(/if \(event && event\.cron === '0 \* \* \* \*'\) \{\s*if \(researchFundingDispatchEnabled\(env\)\) ctx\.waitUntil\(dispatchResearchCollection\(env\)\);[^\n]*\n\s*if \(stalenessAlertDue\(event\.scheduledTime\)\) ctx\.waitUntil\(dispatchStalenessAlert\(env\)\);\s*\}/);
+    expect(body).toMatch(/if \(event && event\.cron === '0 \* \* \* \*'\) \{\s*if \(researchFundingDispatchEnabled\(env\)\) ctx\.waitUntil\(dispatchResearchCollection\(env\)\);[^\n]*\n\s*if \(stalenessAlertDue\(event\.scheduledTime\)\) ctx\.waitUntil\(dispatchStalenessAlert\(env\)\);\s*if \(liveEvidenceDispatchEnabled\(env\) && liveEvidenceDispatchDue\(event\.scheduledTime\)\) ctx\.waitUntil\(dispatchLiveEvidence\(env\)\);\s*\}/);
   });
 });
 
@@ -99,5 +99,31 @@ describe('EXP-023 pause (owner decision 2026-11-17)', () => {
   });
   it('the EXP-024 daily collector is untouched', () => {
     expect(readFileSync(join(ROOT, '.github/workflows/research-forward-schedule.yml'), 'utf8')).toContain("- cron: '40 10 * * *'");
+  });
+});
+
+describe('QUI-13 R3: Worker-started live-evidence collection', () => {
+  it('is due once per 6-hour slot, one hour after the slot (01, 07, 13, 19 UTC)', () => {
+    const due = [];
+    for (let h = 0; h < 24; h++) if (scope.liveEvidenceDispatchDue(Date.UTC(2026, 11, 2, h, 0, 0))) due.push(h);
+    expect(due).toEqual([1, 7, 13, 19]);
+    expect(scope.liveEvidenceDispatchDue(undefined)).toBe(false);
+  });
+  it('dispatches live-evidence-collection.yml on main with the existing token, and nothing without it', async () => {
+    let seen = null;
+    const r = await scope.dispatchLiveEvidence({ RESEARCH_DISPATCH_TOKEN: 't0k' }, async (url, init) => { seen = { url, init }; return { status: 204 }; });
+    expect(r).toEqual({ dispatched: true, status: 204 });
+    expect(seen.url).toBe('https://api.github.com/repos/quiquandon-oss/PulseWorkerV2/actions/workflows/live-evidence-collection.yml/dispatches');
+    expect(JSON.parse(seen.init.body)).toEqual({ ref: 'main' });
+    expect(await scope.dispatchLiveEvidence({}, async () => { throw new Error('must not be called'); })).toEqual({ dispatched: false, reason: 'no_token' });
+  });
+  it('kill switch: off only when LIVE_EVIDENCE_DISPATCH_ENABLED is exactly "0"', () => {
+    expect(scope.liveEvidenceDispatchEnabled({})).toBe(true);
+    expect(scope.liveEvidenceDispatchEnabled({ LIVE_EVIDENCE_DISPATCH_ENABLED: '1' })).toBe(true);
+    expect(scope.liveEvidenceDispatchEnabled({ LIVE_EVIDENCE_DISPATCH_ENABLED: '0' })).toBe(false);
+  });
+  it('the scheduled() hook calls it only from the hourly cron, after the existing dispatches', () => {
+    const src = readFileSync(new URL('../worker.js', import.meta.url), 'utf8');
+    expect(src).toMatch(/if \(liveEvidenceDispatchEnabled\(env\) && liveEvidenceDispatchDue\(event\.scheduledTime\)\) ctx\.waitUntil\(dispatchLiveEvidence\(env\)\);/);
   });
 });

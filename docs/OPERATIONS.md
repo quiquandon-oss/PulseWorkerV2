@@ -72,8 +72,12 @@ Regression-test the rule, including a replay of the six-hour gap described in th
 
 | Control | Value / status |
 |---|---|
-| Internal GLM daily budget | 300 Neurons/day (conservative internal allocation; unchanged) |
-| Hard internal clamp | 1,000 Neurons (unchanged) |
+| Internal GLM daily budget | 5,000 Neurons/day (`GLM_DAILY_NEURONS`, OD-23; the SV3 400-Neuron sub-cap is inside it). Was 300 before 22 Nov 2026. |
+| Hard internal clamp | 5,000 Neurons (`GLM_DAILY_NEURONS_MAX`). Was 1,000 before 22 Nov 2026. |
+| GLM opportunities per day | 14 possible, not guaranteed calls: the 07:00 daily run + 13 scheduled hours (02, 05, 08, 10, 11, 13, 14, 16, 17, 19, 20, 22, 23 UTC; `GLM_RUN_HOURS_DEFAULT`). Owner rule (2 Dec 2026, "10 per day or more but no bypass the limit"): the schedule offers **at least 10 opportunities** a day, and no call may pass the budget. It is not a minimum number of completed analyses: the eligibility, idempotency (`package_hash`), D1 and Neuron gates fail closed and can suppress calls. Worst-case reservation 14 × 286.51 + 400 = 4,411 of 5,000. |
+| Model timeout | 180 s (`GLM_LIMITS.aiTimeoutMs`) |
+| Contract | compact: `glm-input-7` / `glm-prompt-12` / `glm-signal-7` (`GLM_CONTRACT = "compact"`; the compact-hours list applies only in `ramp` mode) |
+| Account plan | **Workers Free** (owner-confirmed 2 Dec 2026). The API field `usage_model: standard` does not show the plan. Platform limits: D1 5 M rows read and 100 k written per day (queries fail until 00:00 UTC once passed), 50 queries per invocation, 10 ms CPU, Workers AI 10,000 Neurons/day account-wide. |
 | Cloudflare Workers AI account free allocation | Documented as 10,000 Neurons/day, account-wide; actual account-wide usage is **unmeasured** |
 | Reservation | Conservative upper-bound reservation; successful calls reconcile to actual usage; timeout retains reservation (fail-closed) |
 | Paid fallback / budget increase | Forbidden |
@@ -283,6 +287,9 @@ The new hourly order is not considered validated until the evidence in §11.6 ha
     hourly trigger could win the race and leave the daily run without budget.
 
 ### 11.3 GLM 120 s timeout: verification (no change needed beyond §11.2)
+
+> **Superseded value (2 Dec 2026):** the timeout is now 180 s (`GLM_LIMITS.aiTimeoutMs = 180000`, `glm/contract.js`). The reasoning below still holds: 180 s is far inside the 15 min cron wall time.
+
 Sources: Cloudflare docs, Workers limits, "Duration" and "Wall time limits by invocation type"; Workers AI limits;
 Workers AI bindings (checked 2026-11-21).
 
@@ -388,7 +395,11 @@ from HTTP reads: `/chart-data` 1.04M (247 calls), `/api/comparison/v1-v2` 0.89M 
 4. **CI** (CryptoPulseV2): the stage2 browser smoke serves Worker APIs from a recorded fixture and no longer reads
    production.
 
-## 15. GLM: up to 10 analyses a day, 5,000-Neuron budget (owner decision OD-23, 2026-11-22)
+## 15. GLM: 5,000-Neuron budget; schedule history (OD-23 of 2026-11-22 said "up to 10 analyses a day"; superseded, see the note)
+
+> **Current schedule (2 Dec 2026):** 14 possible opportunities (07:00 + 13 hours, see §5), after the OD-25 follow-up (13, 16, 20) and OD-28 (08). The 9-hour list below is the OD-23 original. Budget and clamp are unchanged at 5,000.
+>
+> **Current reservation figures:** the OD-23 numbers below ("reserves about 205, uses about 95, so 10 fit") are historical estimates. The current worst-case reservation is 286.51 Neurons per call (24 KiB prompt + 4 KiB system + 256 B, 3,500 completion tokens), so 14 × 286.51 + the 400 SV3 sub-cap = 4,411 of 5,000. Actual use is measured per call; the compact contract uses about 45–70.
 
 - **Budget:** `GLM_DAILY_NEURONS = "5000"`, code clamp `GLM_DAILY_NEURONS_MAX = 5000` (50 % of the account's free
   10,000 Neurons/day, was 300 / 1,000). One analysis reserves about 205 and uses about 95, so 10 analyses fit with room.

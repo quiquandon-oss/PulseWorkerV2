@@ -91,10 +91,13 @@ it is not configured.
 
 ## Triggers
 
-- The production Worker's hourly cron starts the workflow at hours 1, 4, 7, … UTC (one hour after each
-  prediction run) with `RESEARCH_DISPATCH_TOKEN`.
-- The workflow's own schedule (`25 */3 * * *`) is the fallback, and the only trigger left if the Worker's cron
-  itself stops. GitHub fires it irregularly.
+- **Current (2 Dec 2026):** the production Worker's hourly cron (`0 * * * *`) runs event detection itself at the
+  16 hours not divisible by 3 (`events/event-api.js`). The GitHub workflow's own schedule (`23 * * * *`) is the
+  fallback. When `EVENT_DETECTION_ENABLED` is `"1"` and the event tables exist, the two triggers de-duplicate within 30 min: whichever starts second returns 200 with `skipped: true`. With detection disabled, an automatic run returns 409; with the tables missing, it reports a missing-table status.
+- **Monitoring note:** `ops/workflow_health.py` counts a skipped fallback run as a success. A skipped run proves only
+  that a primary Worker run **started** within 30 min, not that it completed. Do not read the fallback's age as primary
+  detection health, in either direction (QUI-13, 1 Dec 2026).
+- (Superseded: the Worker used to start the workflow at hours 1, 4, 7, … UTC, with a `25 */3 * * *` fallback.)
 
 ## Testing the whole path
 

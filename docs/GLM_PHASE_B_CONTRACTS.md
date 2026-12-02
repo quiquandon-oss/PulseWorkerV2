@@ -1,6 +1,6 @@
 # GLM evidence intelligence — Phase B: contracts and feasibility (2026-11-19)
 
-> **Current state (2 Dec 2026):** inference is **enabled** in production (BTC 24 h only, cap 0.03, no-flip, compact contract `glm-prompt-12`). The "inference BLOCKED" verdict and the 300/1,000 Neuron values below are the 19 Nov design record. Current values: `docs/OPERATIONS.md` §5.
+> **Current state (2 Dec 2026):** inference on the **main GLM evidence-intelligence path** is **enabled** in production (BTC 24 h only, cap 0.03, no-flip, compact contract `glm-prompt-12`). This is separate from the per-cycle **Sentiment V2 AI annotation**, which stays **disabled** (`SENTIMENT_V2_AI_MODEL = ""`, `SV2_GLM_DAILY_NEURONS = "0"`). The "inference BLOCKED" verdict and the 300/1,000 Neuron values below are the 19 Nov design record. Current values: `docs/OPERATIONS.md` §5.
 
 Status: **design, owner instructions of 2026-11-19 applied.** Phase A report:
 CryptoPulseV2 `docs/phase-a/PHASE_A_AUDIT_2026-11-19.md` (branch `ccr-a79c2b4e-7mawou`).

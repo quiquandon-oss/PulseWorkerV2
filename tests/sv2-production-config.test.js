@@ -99,6 +99,10 @@ describe('production wrangler.toml: GLM is OFF; the collector is ON behind its s
         GLM_TICK_HOOK_ENABLED: '1',             // per BTC 24 h tick: baseline / applied / final ledger + snapshot glm object
         GLM_INFLUENCE_CAP: '0.03',              // PROVISIONAL bounded influence on ELIGIBLE signals (hard max 0.10)
         GLM_ALLOW_FLIP: '0',                    // GLM never reverses the baseline side of 0.5
+        GLM_FOUFI_LANE_CAP: '0.06',             // QUI-16 lanes: owner-selected weights 2026-12-03, NOT validated (design d8753b798dd7 R3)
+        GLM_SOURCE_LANE_CAP: '0.02',            // macrogeo and positioning lanes
+        GLM_TOTAL_CAP: '0.10',                  // hard clamp on GLM term + lanes; "0" = kill switch (tick exactly as before)
+        GLM_V1_FAMILIES: '1',                   // narrative / positioning qualification families
         GLM_DAILY_NEURONS: '5000',              // OD-23: GLM's own Neuron cap (up to 10 analyses a day), shared atomic ledger
         GLM_CONTRACT: 'compact',                // OD-25: compact contract on every run (ramp measured 2026-11-27)
         GLM_COMPACT_HOURS_UTC: '5,10,14,19,22',

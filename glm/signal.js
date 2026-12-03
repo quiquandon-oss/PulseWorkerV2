@@ -326,6 +326,7 @@ export function computeAdjustment({ signal, baseline_p_up, predictionTs, coin, h
   if (!allowFlip && baseline_p_up !== mid && (baseline_p_up - mid) * (final - mid) < 0) { final = mid; flipCapped = true; }
   const r6 = (x) => Math.round(x * 1e6) / 1e6;
   const reason = signal.eligibility !== 'ELIGIBLE' ? 'candidate_not_applied' : cap <= 0 ? 'shadow_cap_0' : flipCapped ? 'applied_no_flip_capped' : 'applied';
+  // raw_term: the GLM term before clamp and no-flip, used by the QUI-16 lane composition (glm/lanes.js composeLanes).
   return { baseline_p_up, would_apply: r6(would), applied: r6(final - baseline_p_up), cap, final_p_up: r6(final),
-    signal_status: signal.eligibility, reason };
+    signal_status: signal.eligibility, reason, raw_term: r6(applied) };
 }

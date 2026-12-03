@@ -15,6 +15,7 @@ on:
           - 0033_glm_decision_outcomes.sql
           - 0034_cmc_market_intelligence.sql
           - 0035_sentiment_v3_results.sql
+          - 0036_glm_adjustment_lanes.sql
 
 permissions:
   contents: read

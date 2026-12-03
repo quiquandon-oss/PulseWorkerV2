@@ -67,6 +67,7 @@ describe('Foufi lane (fail-closed)', () => {
     ['no digest', null, 'no_digest'],
     ['older than 30 h', digest({ row: { published_ts: T - 31 * H, fetched_ts: T - 30 * H } }), 'older_than_30h'],
     ['summary generated after the tick', digest({ row: { fetched_ts: T + H } }), 'not_available_at_tick'],
+    ['no first-available time (fetched_ts missing)', digest({ row: { fetched_ts: null } }), 'no_first_available_ts'],
     ['status not ok', digest({ row: { transcript_status: 'unstructured' } }), 'status_unstructured'],
     ['unparsable summary', digest({ row: { summary_json: '{' } }), 'summary_unparsable'],
     ['BTC not addressed', digest({ row: { summary_json: JSON.stringify({ coins: { BTC: { score: null } }, evidence: ev() }) } }), 'btc_not_addressed'],
@@ -94,6 +95,8 @@ describe('V1 source lanes', () => {
     expect(sourceLean(obs('macrogeo', 70, { status: 'error' }), 'macrogeo', T).rec.abstain_reason).toBe('status_error');
     expect(sourceLean(obs('macrogeo', 170), 'macrogeo', T).rec.abstain_reason).toBe('score_out_of_range');
     expect(sourceLean(null, 'macrogeo', T).rec.validity).toBe('missing');
+    expect(sourceLean(obs('macrogeo', 70, { fetched_at: null }), 'macrogeo', T).rec).toMatchObject({ validity: 'invalid', abstain_reason: 'no_first_available_ts', first_available_ts: null });
+    expect(sourceLean(obs('macrogeo', 70, { fetched_at: undefined }), 'macrogeo', T).lean).toBe(0);
   });
   it('funding is read contrarian', () => {
     expect(sourceLean(obs('funding', 70), 'funding', T, { invert: true }).lean).toBe(-1);

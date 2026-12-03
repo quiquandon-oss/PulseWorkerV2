@@ -50,11 +50,14 @@ export function foufiLane(row, tickTs, cap) {
   if (!(cap > 0)) return record('foufi', { ...base, validity: 'missing', abstain_reason: 'lane_off' });
   if (!row) return record('foufi', { ...base, validity: 'missing', abstain_reason: 'no_digest' });
   const pub = num(row.published_ts), fetched = num(row.fetched_ts);
-  const firstAvail = Number.isFinite(fetched) ? Math.max(pub, fetched) : pub;
+  // First availability = when V1 stored the summary (fetched_ts), never earlier than the video. No fetched_ts -> no proof
+  // the summary existed at the tick -> the lane abstains (strict point-in-time).
+  const firstAvail = Number.isFinite(fetched) && Number.isFinite(pub) ? Math.max(pub, fetched) : NaN;
   const o = { ...base, record_id: row.video_id ?? null, observed_ts: Number.isFinite(pub) ? pub : null,
     first_available_ts: Number.isFinite(firstAvail) ? firstAvail : null,
     age_h: Number.isFinite(pub) ? r6((tickTs - pub) / H) : null };
   if (!Number.isFinite(pub)) return record('foufi', { ...o, validity: 'invalid', abstain_reason: 'no_published_ts' });
+  if (!Number.isFinite(fetched)) return record('foufi', { ...o, validity: 'invalid', abstain_reason: 'no_first_available_ts' });
   if (firstAvail > tickTs) return record('foufi', { ...o, validity: 'invalid', abstain_reason: 'not_available_at_tick' });
   if (tickTs - pub > L.foufiMaxAgeMs) return record('foufi', { ...o, validity: 'stale', abstain_reason: 'older_than_30h' });
   if (row.transcript_status !== 'ok') return record('foufi', { ...o, validity: 'invalid', abstain_reason: 'status_' + String(row.transcript_status) });
@@ -81,10 +84,11 @@ export function sourceLean(obs, sourceId, tickTs, { invert = false } = {}) {
   if (!obs) return { lean: 0, rec: record(sourceId, { ...base, validity: 'missing', abstain_reason: 'no_observation' }) };
   const slot = num(obs.slot_ts), fetched = num(obs.fetched_at), score = num(obs.score);
   const o = { ...base, record_id: `${obs.slot_ts}:${sourceId}`, observed_ts: Number.isFinite(slot) ? slot : null,
-    first_available_ts: Number.isFinite(fetched) ? fetched : (Number.isFinite(slot) ? slot : null),
+    first_available_ts: Number.isFinite(fetched) ? fetched : null,   // no slot-time fallback: availability must be recorded
     age_h: Number.isFinite(slot) ? r6((tickTs - slot) / H) : null, raw_score: Number.isFinite(score) ? score : null };
   if (obs.status !== 'ok') return { lean: 0, rec: record(sourceId, { ...o, validity: 'invalid', abstain_reason: 'status_' + String(obs.status) }) };
-  if (!Number.isFinite(slot) || slot > tickTs || (o.first_available_ts != null && o.first_available_ts > tickTs)) return { lean: 0, rec: record(sourceId, { ...o, validity: 'invalid', abstain_reason: 'not_available_at_tick' }) };
+  if (!Number.isFinite(fetched)) return { lean: 0, rec: record(sourceId, { ...o, validity: 'invalid', abstain_reason: 'no_first_available_ts' }) };
+  if (!Number.isFinite(slot) || slot > tickTs || fetched > tickTs) return { lean: 0, rec: record(sourceId, { ...o, validity: 'invalid', abstain_reason: 'not_available_at_tick' }) };
   if (tickTs - slot > L.sourceMaxAgeMs) return { lean: 0, rec: record(sourceId, { ...o, validity: 'stale', abstain_reason: 'older_than_2h' }) };
   if (!Number.isFinite(score) || score < 0 || score > 100) return { lean: 0, rec: record(sourceId, { ...o, validity: 'invalid', abstain_reason: 'score_out_of_range' }) };
   let lean = score >= L.bullishAt ? 1 : score <= L.bearishAt ? -1 : 0;

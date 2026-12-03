@@ -7,6 +7,7 @@ import { glmTickAdjust, glmLaneInputs } from '../glm/runner.js';
 import { glmLaneFlags, foufiLane, sourceLean, macrogeoLane, positioningLane, composeLanes, GLM_LANES_VERSION } from '../glm/lanes.js';
 import { normV1SourceObs, normV1Foufi } from '../glm/adapters.js';
 import { familiesOf } from '../glm/signal.js';
+import { buildPackage } from '../glm/package.js';
 import { checkFile } from '../scripts/production-migration.mjs';
 
 const T = CUT + 2 * H;   // tick
@@ -229,6 +230,27 @@ describe('qualification families (qui16-fam-1)', () => {
     expect(on.content.evidence.quotes[0]).toEqual({ t: '03:12', fr: 'Je reste baissier' });
     expect(normV1Foufi([foufiRow(ev({ status: 'no_valid_quote', quotes: [] }))], CUT, { v1Families: true })[0].family).toBe('news');
     expect(normV1Foufi([foufiRow(ev())], CUT)[0].family).toBe('news');
+  });
+  it('flag off: no evidence, no family, no lean in the items (package unchanged, PR-B non-activating)', () => {
+    const off = normV1Foufi([foufiRow(ev())], CUT)[0];
+    expect(off.content).not.toHaveProperty('evidence');
+    expect(off).toEqual(normV1Foufi([foufiRow(undefined)], CUT)[0]);   // same item as a digest with no evidence at all
+    for (const i of normV1SourceObs(rows)) {
+      expect(i.content).not.toHaveProperty('qui16_family');
+      expect(i.content).not.toHaveProperty('lean');
+      expect(i.independence_key).toBe(`v1src:${i.content.source_id}`);
+    }
+  });
+  it('flag off: the GLM prompt is identical whether or not the digest has evidence (except the summary hash)', async () => {
+    const raw = (e) => ({ rows: { v1_foufi: [foufiRow(e)], v1_source_obs: rows }, errors: {} });
+    const strip = (p) => p.prompt.user.replace(/"content_id":"[^"]*"/g, '"content_id":"X"').replace(/"(input_hash|package_hash|prompt_hash)":"[^"]*"/g, '"$1":"X"');
+    const [a, b] = await Promise.all([buildPackage({ raw: raw(ev()), cutoffTs: CUT, chronosLedger: null, baseline: null }),
+      buildPackage({ raw: raw(undefined), cutoffTs: CUT, chronosLedger: null, baseline: null })]);
+    expect(a.prompt.user).not.toContain('Je reste baissier');
+    expect(a.prompt.user).not.toContain('qui16');
+    expect(strip(a)).toBe(strip(b));
+    const on = await buildPackage({ raw: raw(ev()), cutoffTs: CUT, chronosLedger: null, baseline: null, v1Families: true });
+    expect(on.prompt.user).toContain('Je reste baissier');
   });
   it('Foufi and macrogeo count as ONE family; positioning counts once', () => {
     const items = [...normV1SourceObs(rows, [], { v1Families: true }), ...normV1Foufi([foufiRow(ev())], CUT, { v1Families: true })];

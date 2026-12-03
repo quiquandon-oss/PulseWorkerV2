@@ -357,7 +357,8 @@ export function normV1Foufi(rows, cutoffTs, { keep = 3, v1Families = false } = {
       times: times({ published_ts: r.published_ts, retrieved_ts: r.fetched_ts }, ['published_ts']),
       content: { kind: 'video', host: host(r.url), title: sanitizeText(r.title, 160), video_type: r.video_type ?? null,
         transcript_available: false,
-        ...(ev ? { evidence: { version: ev.version ?? null, status: ev.status ?? null, horizon: ev.horizon ?? null,
+        // The quotes enter the package only with GLM_V1_FAMILIES = "1": with the flag off the package is byte-identical to before.
+        ...(v1Families && ev ? { evidence: { version: ev.version ?? null, status: ev.status ?? null, horizon: ev.horizon ?? null,
           quotes: (Array.isArray(ev.quotes) ? ev.quotes : []).slice(0, 3).map((q) => ({ t: q && q.t, fr: sanitizeText(q && q.fr, 300) })),
           price_levels: (Array.isArray(ev.price_levels) ? ev.price_levels : []).slice(0, 6) } } : {}) },
     }));

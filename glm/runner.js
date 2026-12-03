@@ -64,12 +64,13 @@ function techContext(technical) {
 
 // The information cutoff of a daily run: 07:00:00 UTC of the scheduled day (or of the previous day before 07:00).
 export const GLM_DAILY_HOUR_UTC = 7;   // the '0 7 * * *' cron
-// Owner decision 2026-11-22 (OD-23): up to 10 GLM analyses a day = the 07:00 daily run + 9 scheduled runs, each in its
+// Owner decision 2026-11-22 (OD-23), since extended (OD-25, OD-28): 14 possible GLM opportunities a day = the 07:00 daily
+// run + 13 scheduled hours (GLM_RUN_HOURS_DEFAULT), never past GLM_DAILY_NEURONS (owner rule 2026-12-02: at least 10). Each in its
 // own cron invocation (GLM_SCHEDULE_CRON), at hours that are not prediction ticks (divisible by 3). GLM_RUN_HOURS_UTC overrides
 // the list ("" = none). A scheduled run is the same function as the daily run at an hourly cutoff; an unchanged package
 // is never sent twice (package_hash), so a quiet hour costs no Neurons. Persistence still compares with the previous
 // day's signal (persistenceGapMs), so more runs per day do not make a direction eligible faster.
-// 2026-11-27 (OD-25 follow-up): 13, 16 and 20 added so the compact contract is measured on a full day (12 scheduled + the 07:00 run).
+// 2026-11-27 (OD-25 follow-up): 13, 16 and 20 added so the compact contract is measured on a full day (then 12 scheduled + the 07:00 run; 13 + 07:00 since OD-28 added 08).
 // OD-28 (2026-11-29): 08 added. TimesFM and Chronos-2 forecasts issued at 06:00 reach the Worker at about 07:45, after the
 // 07:00 daily run (whose package then held a forecast whose target had already passed); the 08:00 run is the first that sees
 // the day's forecasts. The cron already fires at 08 (OD-26), so no cron string changes.

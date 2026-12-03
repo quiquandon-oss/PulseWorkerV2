@@ -77,7 +77,8 @@ GLM_INFERENCE_ENABLED = "1"
 GLM_TICK_HOOK_ENABLED = "1"
 GLM_INFLUENCE_CAP = "0.03"
 GLM_ALLOW_FLIP = "0"
-# OD-23 (2026-11-22): up to 10 GLM analyses a day (07:00 + 9 scheduled hours, ~95 Neurons actual / ~205 reserved each).
+# OD-23 (2026-11-22), extended by OD-25/OD-28: 14 possible GLM opportunities a day (07:00 + 13 hours); worst-case reservation
+# 286.51 Neurons each, compact use ~45-70; the budget below is never passed (owner rule 2026-12-02). Plan: Workers Free.
 GLM_DAILY_NEURONS = "5000"
 # OD-25 (2026-11-27): compact GLM contract, ramped on half of the scheduled hours (the other hours keep the legacy contract, so
 # both are measured on the same day at no extra inference). Trigger accounting stays 'covered' until the ramp is read.

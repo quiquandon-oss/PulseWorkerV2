@@ -1,0 +1,21 @@
+{
+ "dataset_id": "rr_forward_store",
+ "files": [
+  {
+   "archive_path": "10_raw/prospective/rr_forward_store/snapshot=2026-12-03_git-61a3023f/risk_regime_forward/index.json",
+   "bytes": 26325,
+   "sha256": "3942f0c739fb3da60f0a8214d0396b2d965891a6796ee7f4fd96607df6b7f11e",
+   "source_path": "risk_regime_forward/index.json"
+  }
+ ],
+ "location": {
+  "commit": "61a3023ff8a49575f01803c5845f7b3cc69fa7d4",
+  "commit_time": "2026-12-03T12:51:08Z",
+  "kind": "git",
+  "ref": "origin/research-data/risk-regime-forward"
+ },
+ "provenance": "research-forward-schedule.yml (daily 10:40 UTC, pinned research commit) writes only to research-data/risk-regime-forward; public APIs",
+ "snapshot_id": "2026-12-03_git-61a3023f",
+ "status": "PROSPECTIVE_APPEND_ONLY",
+ "tool": "research-archive-increment-v1"
+}

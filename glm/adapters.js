@@ -3,6 +3,7 @@
 // and nothing touches V1 tables except SELECT. The normalizers turn rows into `glm-input-1` items: they never invent a
 // value, label every time with its basis, and mark interpretations (Gemini or other models) as such with derived_from.
 import { GLM_LIMITS, GLM_FAMILY_OF_CLASS } from './contract.js';
+import { servedCoreP } from '../served-p.js';
 
 const H = 3600e3;
 const DAY = 24 * H;
@@ -551,7 +552,13 @@ export function headlineBaseline(body) {
     }
     return null;
   }
-  if (Number.isFinite(Number(body.p_up))) return { baseline_p_up: Number(body.p_up), baseline_source: 'p_up', chosen_variant: sel?.chosen_variant ?? null };
+  // Original variant: the served core value (QUI-13 decision C, served-p.js): raw p_up of exactly 0 or 1 is replaced by
+  // calibrated_p_up. Computed from p_up and calibrated_p_up, so stored snapshot bodies from before the change agree.
+  if (Number.isFinite(Number(body.p_up)) && body.p_up !== null && body.p_up !== '') {
+    const sv = servedCoreP(Number(body.p_up), typeof body.calibrated_p_up === 'number' ? body.calibrated_p_up : null);
+    const source = sv.served_p_up_source === 'calibrated_extreme' ? 'calibrated_extreme' : 'p_up';
+    return { baseline_p_up: sv.served_p_up, baseline_source: source, chosen_variant: sel?.chosen_variant ?? null };
+  }
   return null;
 }
 

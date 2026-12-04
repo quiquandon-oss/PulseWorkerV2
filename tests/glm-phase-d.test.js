@@ -58,7 +58,7 @@ const writes = () => d1.log.filter((l) => !/^(SELECT|WITH)/i.test(l.sql));
 
 describe('flags and cutoff', () => {
   it('defaults are off/shadow; cap is clamped to the hard maximum', () => {
-    expect(glmFlags({})).toEqual({ signal: false, inference: false, tick: false, cap: 0, mode: 'shadow', allowFlip: false, technical: false, learning: false, contract: 'legacy', triggerMode: 'covered' });   // OD-25 defaults keep the legacy behaviour
+    expect(glmFlags({})).toEqual({ signal: false, inference: false, tick: false, cap: 0, mode: 'shadow', allowFlip: false, technical: false, learning: false, contract: 'legacy', triggerMode: 'covered', v1Families: false });   // OD-25 defaults; QUI-16 families off by default keep the legacy behaviour
     expect(glmFlags({ GLM_INFLUENCE_CAP: '0.5' }).cap).toBe(GLM_ADJUST.hardMaxCap);
     expect(glmFlags({ GLM_INFLUENCE_CAP: 'x' }).cap).toBe(0);
   });

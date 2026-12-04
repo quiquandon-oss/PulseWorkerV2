@@ -17,6 +17,7 @@ import { readGlmInputs, fetchChronosLedger, headlineBaseline, GLM_READ_ROWS_BOUN
 import { buildPackage } from './package.js';
 import { glmContractFor, glmTriggerMode, glmContractMode, glmCompactHours, compactPackage, validateCompactOutput, classifyInvalid } from './compact.js';
 import { validateGlmOutput, qualifySignal, computeAdjustment } from './signal.js';
+import { glmLaneFlags, foufiLane, macrogeoLane, positioningLane, composeLanes, GLM_LANES_VERSION } from './lanes.js';
 
 const H = 3600e3;
 
@@ -34,6 +35,8 @@ export function glmFlags(env) {
     learning: String(env.GLM_LEARNING_ENABLED ?? '0') === '1',
     // OD-25 (2026-11-27): contract (legacy | compact | ramp) and trigger accounting (covered | per_forecast). Defaults keep the legacy behaviour.
     contract: glmContractMode(env), triggerMode: glmTriggerMode(env),
+    // QUI-16 (2026-12-03): narrative / positioning qualification families. "0" = package built exactly as before.
+    v1Families: String(env.GLM_V1_FAMILIES ?? '0') === '1',
   };
 }
 
@@ -210,7 +213,7 @@ export async function glmDailySignalRun(env, deps = {}, opts = {}) {
       raw.learning_requested = true;
     }
     const triggerRef = flags.triggerMode === 'per_forecast' && trigger ? trigger.ref : null;   // trigger identity is part of the hash only then
-    let pkg = await buildPackage({ raw, cutoffTs: cutoff, chronosLedger: chron.ledger, baseline, technical, learning, triggerRef });
+    let pkg = await buildPackage({ raw, cutoffTs: cutoff, chronosLedger: chron.ledger, baseline, technical, learning, triggerRef, v1Families: flags.v1Families });
     let contract = 'legacy', contractNote = null;
     if (glmContractFor(env, { hour: new Date(cutoff).getUTCHours() }) === 'compact') {
       const cp = await compactPackage(pkg, { triggerRef });
@@ -542,22 +545,72 @@ export async function glmTickAdjust(env, { coin, horizon, predictResult, selecti
        WHERE asset = ? AND horizon_hours = ? AND decision_cutoff_ts <= ? ORDER BY decision_cutoff_ts DESC LIMIT 1`,
     ).bind(coin, horizon, predictionTs).all();
     const sig = (sigRes && sigRes.results && sigRes.results[0]) || null;
-    const r = computeAdjustment({ signal: sig, baseline_p_up: base.baseline_p_up, predictionTs, coin, horizonHours: horizon, influenceCap: flags.cap, allowFlip: flags.allowFlip });
+    const r0 = computeAdjustment({ signal: sig, baseline_p_up: base.baseline_p_up, predictionTs, coin, horizonHours: horizon, influenceCap: flags.cap, allowFlip: flags.allowFlip });
+    // QUI-16 direct lanes (owner-selected weights, not validated; design doc d8753b798dd7 R3). Off unless GLM_TOTAL_CAP and a
+    // lane cap are > 0: then this tick is exactly as before. Lane inputs are read point-in-time; an input or code failure
+    // makes that lane contribute 0 and never blocks the GLM term.
+    const lf = glmLaneFlags(env);
+    let r = r0, lanes = null;
+    if (lf.enabled) {
+      const inputs = await glmLaneInputs(db, predictionTs);
+      const recs = [
+        foufiLane(inputs.foufi, predictionTs, lf.foufiCap),
+        macrogeoLane(inputs.obs.macrogeo, predictionTs, lf.sourceCap),
+        positioningLane(inputs.obs.hypefunding, inputs.obs.funding, predictionTs, lf.sourceCap),
+      ];
+      const c = composeLanes({ baseline_p_up: base.baseline_p_up, g: r0.raw_term || 0, lanes: recs, totalCap: lf.totalCap, allowFlip: flags.allowFlip });
+      lanes = { version: GLM_LANES_VERSION, weights: 'owner-selected 2026-12-03, not validated',
+        caps: { foufi: lf.foufiCap, source: lf.sourceCap, total: c.total_cap, glm: r0.cap }, glm: { raw_term: r0.raw_term || 0, reason: r0.reason },
+        lanes: recs, terms: c.terms, raw: c.raw, total: c.total, flip_capped: c.flip_capped, total_capped: c.total_capped, reason: c.reason,
+        read_errors: inputs.errors.length ? inputs.errors : undefined };
+      // reason stays one code the existing UI knows: the GLM reason when no lane moved p_up, otherwise the composition reason
+      // (applied | applied_total_capped | applied_no_flip_capped). The GLM reason is always kept in lanes.glm.reason.
+      r = { ...r0, applied: c.applied, final_p_up: c.final_p_up, reason: c.reason === 'no_lane_input' ? r0.reason : c.reason };
+    }
     // Why: the model's own rationale and its top findings for the signal in force (one PK read, only when a signal applies).
     let explanation = null;
     if (sig && r.signal_status !== 'NO_SIGNAL') explanation = await glmExplanation(db, sig);
+    const vals = [coin, horizon, predictionTs, base.baseline_p_up, base.baseline_source, base.chosen_variant ?? null,
+      r.signal_status === 'NO_SIGNAL' ? null : (sig ? sig.signal_id : null), r.signal_status, r.would_apply, r.applied, r.cap,
+      r.final_p_up, flags.mode, r.reason, GLM_RULE_VERSION, now];
     await db.prepare(
       `INSERT OR IGNORE INTO glm_adjustments (coin, horizon_hours, prediction_ts, baseline_p_up, baseline_source, chosen_variant, signal_id,
         signal_status, would_apply, applied, cap, final_p_up, mode, reason, rule_version, created_ts) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    ).bind(coin, horizon, predictionTs, base.baseline_p_up, base.baseline_source, base.chosen_variant ?? null,
-      r.signal_status === 'NO_SIGNAL' ? null : (sig ? sig.signal_id : null), r.signal_status, r.would_apply, r.applied, r.cap,
-      r.final_p_up, flags.mode, r.reason, GLM_RULE_VERSION, now).run();
+    ).bind(...vals).run();
+    if (lanes) {
+      // Per-lane audit (migration 0036, one row per tick, same key as glm_adjustments). An audit write failure (for example the
+      // table is not created yet) never changes the adjustment: the ledger row above already holds baseline, applied and final.
+      try {
+        await db.prepare('INSERT OR IGNORE INTO glm_adjustment_lanes (coin, horizon_hours, prediction_ts, lanes_version, lanes_json, created_ts) VALUES (?,?,?,?,?,?)')
+          .bind(coin, horizon, predictionTs, GLM_LANES_VERSION, JSON.stringify(lanes), now).run();
+      } catch (e) {
+        lanes.audit = /no such table/i.test(errText(e)) ? 'lanes_table_missing' : 'lanes_write_failed: ' + errText(e).slice(0, 120);
+      }
+    }
     return { ...common, signal_id: sig && r.signal_status !== 'NO_SIGNAL' ? sig.signal_id : null, signal_status: r.signal_status,
       direction: r.signal_status !== 'NO_SIGNAL' && sig ? sig.direction : null, strength: r.signal_status !== 'NO_SIGNAL' && sig ? sig.strength : null,
-      adjustment: r.applied, would_apply_adjustment: r.would_apply, cap: r.cap, final_p_up: r.final_p_up, reason: r.reason, explanation };
+      adjustment: r.applied, would_apply_adjustment: r.would_apply, cap: r.cap, final_p_up: r.final_p_up, reason: r.reason, explanation,
+      ...(lanes ? { lanes } : {}) };
   } catch (e) {
     return { mode: flags.mode, signal_status: 'NO_SIGNAL', adjustment: 0, error: errText(e) };
   }
+}
+
+// QUI-16 lane inputs at the tick (point-in-time, 2 bounded reads). Never throws: a failed read leaves that input null,
+// so the lane abstains (fail-closed) and the error is kept in the audit record.
+export async function glmLaneInputs(db, tickTs) {
+  const out = { foufi: null, obs: { macrogeo: null, hypefunding: null, funding: null }, errors: [] };
+  try {
+    out.foufi = await db.prepare('SELECT video_id, published_ts, fetched_ts, transcript_status, summary_json FROM foufi_digest ' +
+      'WHERE published_ts IS NOT NULL AND published_ts <= ? ORDER BY published_ts DESC LIMIT 1').bind(tickTs).first() || null;
+  } catch (e) { out.errors.push('foufi:' + errText(e).slice(0, 120)); }
+  try {
+    const res = await db.prepare('SELECT slot_ts, source_id, status, score, observed_at, fetched_at FROM server_source_observations ' +
+      "WHERE source_id IN ('macrogeo', 'hypefunding', 'funding') AND slot_ts <= ? AND slot_ts > ? ORDER BY slot_ts DESC LIMIT 9")
+      .bind(tickTs, tickTs - 3 * H).all();
+    for (const row of (res && res.results) || []) if (out.obs[row.source_id] === null) out.obs[row.source_id] = row;
+  } catch (e) { out.errors.push('v1_sources:' + errText(e).slice(0, 120)); }
+  return out;
 }
 
 // The explanation shown with an applied/candidate signal: rationale + up to 3 findings (claim, type, refs) and the

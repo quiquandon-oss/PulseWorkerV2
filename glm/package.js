@@ -5,7 +5,7 @@ import {
   GLM_LIMITS, GLM_INPUT_VERSION, GLM_PROMPT_VERSION, GLM_SCHEMA_VERSION, GLM_MODEL, GLM_CLASSES,
 } from './contract.js';
 import {
-  normV1Composite, normV1SourceObs, normV1History, normV1Technical, normV1RiskRegime, normV1Foufi, normV1Catalysts,
+  QUI16_FAMILIES_VERSION, normV1Composite, normV1SourceObs, normV1History, normV1Technical, normV1RiskRegime, normV1Foufi, normV1Catalysts,
   summarizeGeminiDaily, normGeminiDaily, glmReadErrorClass, v1SourceStatusSummary, normCollector, normEvents, normMarket, normV2Track, normV2Sentiment, normTimesfm, normChronos,
   normTechnical, normLearning,
 } from './adapters.js';
@@ -71,11 +71,11 @@ export function buildItems(raw, cutoffTs, chronosLedger, extra = {}) {
     // glm-input-2: the newest composite carries the full per-source list; one more (oldest in 24 h) gives the trend.
     // Per-source V1 scores come from server_source_observations (each its own citable, keyed item).
     ...pickNewestAndOldest(normV1Composite(rows.v1_composite || [])),
-    ...normV1SourceObs(rows.v1_source_obs || [], rows.v1_foufi || []),
+    ...normV1SourceObs(rows.v1_source_obs || [], rows.v1_foufi || [], { v1Families: !!extra.v1Families }),
     ...normV1History(rows.v1_history || []).slice(0, 2),
     ...normV1Technical(rows.v1_technical || []),
     ...normV1RiskRegime(rows.v1_risk_regime || []),
-    ...normV1Foufi(rows.v1_foufi || [], cutoffTs),
+    ...normV1Foufi(rows.v1_foufi || [], cutoffTs, { v1Families: !!extra.v1Families }),
     ...normV1Catalysts(rows.v1_catalysts || [], cutoffTs),
     ...normCollector(rows.collector || []),
     ...normEvents(rows.events || []),
@@ -234,8 +234,8 @@ export function inputQuality({ raw, kept, trimmedItems, excluded, forecasts, v1S
 }
 
 // Builds the bounded package and prompt. Items are trimmed (lowest priority last) until the prompt fits.
-export async function buildPackage({ raw, cutoffTs, chronosLedger, baseline, technical = null, learning = null, triggerRef = null }) {
-  const built = buildItems(raw, cutoffTs, chronosLedger, { technical: technical ? technical.snapshots : [], learning: learning && learning.context });
+export async function buildPackage({ raw, cutoffTs, chronosLedger, baseline, technical = null, learning = null, triggerRef = null, v1Families = false }) {
+  const built = buildItems(raw, cutoffTs, chronosLedger, { technical: technical ? technical.snapshots : [], learning: learning && learning.context, v1Families });
   let items = built.items.slice(0, GLM_LIMITS.maxItems);
   const header = {
     input_version: GLM_INPUT_VERSION, decision_cutoff_utc: new Date(cutoffTs).toISOString(), asset: 'BTC', horizon_hours: 24,
@@ -258,6 +258,7 @@ export async function buildPackage({ raw, cutoffTs, chronosLedger, baseline, tec
       primary_status: p ? p.status : 'unavailable', snapshot_hash: p ? p.hash : null,
       note: 'deterministic indicators from closed candles; directional (EMA/MACD/momentum, one correlated group) vs risk (ATR, volatility) qualifiers' };
   }
+  if (v1Families) header.families = { version: QUI16_FAMILIES_VERSION, note: 'macrogeo and Foufi with verified quotes = narrative (one family); hypefunding + funding = positioning (one family; funding read contrarian). Labels do not prove independence.' };
   if (learning) header.decision_history = learning.available && learning.context ? { sample: learning.context.sample } : { sample: 'unavailable' };
   // Each item is serialised once; the kept prefix (priority order) is chosen by cumulative byte size, then the prompt
   // is serialised once. O(items), no repeated stringify/hash passes (Workers Free CPU budget).

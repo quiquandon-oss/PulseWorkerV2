@@ -245,7 +245,21 @@ export function normV1Composite(rows) {
 // observed_ts with that caveat, never relabelled as a publication time.
 // foufiRows (optional): the foufi_digest rows read for this package, used to tie a Gemini-derived V1 score to the
 // video it came from (V1 records the video's published_ts as observed_at). Unmatched -> its own Gemini chain key.
-export function normV1SourceObs(rows, foufiRows = []) {
+// QUI-16 qualification families (flag GLM_V1_FAMILIES = "1"; owner decision 2026-12-03, design d8753b798dd7 R3.3).
+// Family labels do not prove statistical independence. macrogeo and Foufi (with verified quotes) share 'narrative'
+// (counted once); hypefunding and funding come from one Hyperliquid call, so they share one independence key per slot.
+// Leans are deterministic (|score - 50| >= 5); funding is read contrarian (provisional, RT-5: 17 signal days).
+export const QUI16_FAMILIES_VERSION = 'qui16-fam-1';
+export const V1_QUI16_FAMILY = Object.freeze({ macrogeo: 'narrative', hypefunding: 'positioning', funding: 'positioning' });
+function v1Lean(sourceId, score) {
+  const sc = Number(score);
+  if (!Number.isFinite(sc)) return null;
+  let l = sc >= 55 ? 'bullish' : sc <= 45 ? 'bearish' : 'neutral';
+  if (sourceId === 'funding' && l !== 'neutral') l = l === 'bullish' ? 'bearish' : 'bullish';
+  return l;
+}
+
+export function normV1SourceObs(rows, foufiRows = [], { v1Families = false } = {}) {
   const byPublished = new Map((foufiRows || []).filter((f) => validTs(f.published_ts) != null).map((f) => [Number(f.published_ts), f.video_id]));
   return rows.filter((r) => r.status === 'ok' && r.score != null).map((r) => {
     const gem = V1_GEMINI_DERIVED_SOURCES[r.source_id];
@@ -258,15 +272,18 @@ export function normV1SourceObs(rows, foufiRows = []) {
     if (age != null && age < -60e3) issues.push('observed_after_fetch');
     if (status === 'valid' && age != null && age > GLM_LIMITS.v1SourceStaleMs) { status = 'stale'; issues.push('observation_older_than_36h'); }
     if (status === 'valid' && issues.length) status = 'degraded';
+    const fam = v1Families && !gem ? V1_QUI16_FAMILY[r.source_id] : undefined;
     return item(`v1s:${r.slot_ts}:${r.source_id}`, 'v1_aggregate', {
       quality: { status, issues },
-      family: gem ? 'news' : undefined,
+      family: gem ? 'news' : fam,
       origin: 'sentiment-ff75', table: 'server_source_observations', record_id: `${r.slot_ts}:${r.source_id}`,
-      independence_key: gem ? (vid ? `src:youtube:${vid}` : `gemini:${r.source_id}:${r.observed_at}`) : `v1src:${r.source_id}`, asset_scope: ['*'],
+      independence_key: gem ? (vid ? `src:youtube:${vid}` : `gemini:${r.source_id}:${r.observed_at}`)
+        : fam === 'positioning' ? `hl:${r.slot_ts}` : `v1src:${r.source_id}`, asset_scope: ['*'],
       derived_from: gem && vid ? [`gem:foufi:${vid}`] : [],
       times: times({ retrieved_ts: r.fetched_at, event_ts: r.observed_at }, ['retrieved_ts']),
       content: { kind: 'v1_source_score', source_id: String(r.source_id), score: Number(r.score),
         observed_ts_semantics: 'publisher_time_if_given_else_fetch_time',
+        ...(fam ? { qui16_family: fam, lean: v1Lean(r.source_id, r.score), lean_rule: r.source_id === 'funding' ? 'contrarian: score >= 55 bearish, <= 45 bullish' : 'score >= 55 bullish, <= 45 bearish' } : {}),
         ...(gem ? { ai_derived: gem, verification: vid ? 'derived_from_listed_gemini_summary' : 'gemini_summary_not_in_package' } : {}) },
     });
   });
@@ -319,7 +336,7 @@ export function v1SourceStatusSummary(rows) {
 
 // Foufi: the Gemini summary is an interpretation; the video itself is the original source (metadata only: there is no
 // stored transcript, so none is claimed). Both share one independence key: one confirmation, not two.
-export function normV1Foufi(rows, cutoffTs, { keep = 3 } = {}) {
+export function normV1Foufi(rows, cutoffTs, { keep = 3, v1Families = false } = {}) {
   const out = [];
   // The newest `keep` videos are considered whatever the state of their summary, so a failed or malformed Gemini summary
   // is reported (as an invalid item, excluded with its reason) instead of silently disappearing.
@@ -330,11 +347,20 @@ export function normV1Foufi(rows, cutoffTs, { keep = 3 } = {}) {
   for (const r of usable) {
     const key = `src:youtube:${r.video_id}`;
     const orig = `src:youtube:${r.video_id}`;
+    const s0 = safeJson(r.summary_json);
+    const ev = s0 && s0.evidence && typeof s0.evidence === 'object' ? s0.evidence : null;
+    const verified = !!(ev && ev.status === 'ok' && Array.isArray(ev.quotes) && ev.quotes.length > 0);
     out.push(item(orig, 'original_source', {
+      // QUI-16: a video with WP1 verbatim quotes (timestamped, checkable) is family 'narrative'; otherwise 'news' as before.
+      family: v1Families && verified ? 'narrative' : undefined,
       origin: 'youtube', table: 'foufi_digest', record_id: r.video_id, independence_key: key, asset_scope: ['*'],
       times: times({ published_ts: r.published_ts, retrieved_ts: r.fetched_ts }, ['published_ts']),
       content: { kind: 'video', host: host(r.url), title: sanitizeText(r.title, 160), video_type: r.video_type ?? null,
-        transcript_available: false },
+        transcript_available: false,
+        // The quotes enter the package only with GLM_V1_FAMILIES = "1": with the flag off the package is byte-identical to before.
+        ...(v1Families && ev ? { evidence: { version: ev.version ?? null, status: ev.status ?? null, horizon: ev.horizon ?? null,
+          quotes: (Array.isArray(ev.quotes) ? ev.quotes : []).slice(0, 3).map((q) => ({ t: q && q.t, fr: sanitizeText(q && q.fr, 300) })),
+          price_levels: (Array.isArray(ev.price_levels) ? ev.price_levels : []).slice(0, 6) } } : {}) },
     }));
     const s = safeJson(r.summary_json);
     const btc = s && s.coins && s.coins.BTC ? s.coins.BTC : null;

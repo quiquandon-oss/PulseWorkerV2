@@ -77,6 +77,18 @@ GLM_INFERENCE_ENABLED = "1"
 GLM_TICK_HOOK_ENABLED = "1"
 GLM_INFLUENCE_CAP = "0.03"
 GLM_ALLOW_FLIP = "0"
+# QUI-16 direct lanes (glm/lanes.js, glm-lanes-1; design Linear doc d8753b798dd7 R3, agreed by Claude and ChatGPT).
+# Weights are OWNER-SELECTED (Olivier, 2026-12-03), NOT validated: Foufi BTC score +-1 -> +-0.03, +-2 -> +-0.06; macrogeo
+# +-0.02; positioning (hypefunding + funding read contrarian) +-0.02 (+-0.01 if one component). Total with the GLM term is
+# hard-clamped at GLM_TOTAL_CAP (never above the 0.10 code maximum); no-flip and the 0.02/0.98 clamp still apply.
+# Kill switch: GLM_TOTAL_CAP = "0" (or a lane cap "0") -> the tick is exactly as before. Stop rules: design R3.5.
+# GLM_V1_FAMILIES "1": macrogeo + Foufi with verified quotes = family narrative, hypefunding + funding = positioning (qualification).
+# OWNER DECISION 2026-12-03 (option B): this release ships NON-ACTIVATING. Activation (0.06 / 0.02 / 0.10, families "1") is a
+# separate one-line config PR after WP2 passes and migration 0036 evidence is recorded.
+GLM_FOUFI_LANE_CAP = "0"
+GLM_SOURCE_LANE_CAP = "0"
+GLM_TOTAL_CAP = "0"
+GLM_V1_FAMILIES = "0"
 # OD-23 (2026-11-22): up to 10 GLM analyses a day (07:00 + 9 scheduled hours, ~95 Neurons actual / ~205 reserved each).
 GLM_DAILY_NEURONS = "5000"
 # OD-25 (2026-11-27): compact GLM contract, ramped on half of the scheduled hours (the other hours keep the legacy contract, so

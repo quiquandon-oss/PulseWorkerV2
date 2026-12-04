@@ -14,7 +14,7 @@ describe('production migration helper', () => {
     expect(() => checkFile('0031_glm_signal.sql', 'CREATE TABLE x (a)')).toThrow(/allow-list/);
     expect(() => checkFile('0033_glm_decision_outcomes.sql', SQL + '\nDROP TABLE glm_runs;')).toThrow(/additive/);
     expect(() => checkFile('0033_glm_decision_outcomes.sql', 'CREATE TABLE IF NOT EXISTS other (a INTEGER);')).toThrow(/expected/);
-    expect(Object.keys(PRODUCTION_ALLOWED)).toEqual(['0033_glm_decision_outcomes.sql', '0034_cmc_market_intelligence.sql', '0035_sentiment_v3_results.sql']);
+    expect(Object.keys(PRODUCTION_ALLOWED)).toEqual(['0033_glm_decision_outcomes.sql', '0034_cmc_market_intelligence.sql', '0035_sentiment_v3_results.sql', '0036_glm_adjustment_lanes.sql']);
   });
   it('evidence: new objects must exist after, existing tables may not lose rows', () => {
     const spec = PRODUCTION_ALLOWED['0033_glm_decision_outcomes.sql'];

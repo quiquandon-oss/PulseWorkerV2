@@ -1,4 +1,4 @@
-// QUI-16 regime lane (glm-regime-1). OWNER DECISION 2026-12-04 (Linear QUI-16, comment 61925cfe): go to production with a
+// QUI-16 regime lane (glm-regime-2; v1 was glm-regime-1). OWNER DECISION 2026-12-04 (Linear QUI-16, comment 61925cfe): go to production with a
 // visible trend prior, then learn from data and correct. NOT validated: the prior is a design choice, not evidence.
 //
 // Pure functions only (no I/O).
@@ -18,8 +18,18 @@
 //   bullish/bearish + 4 h not ok            -> conflict_unknown (abstain: a missing 4 h cannot confirm "no conflict")
 //   neutral / mixed (any 4 h)               -> neutral / mixed (term 0)
 //   1 d not ok, unavailable or unclassified -> ineligible (abstain)
+//   1 d label outside GLM_REGIME_TREND_LABELS -> ineligible, reason trend_1d_unknown_label (v2, fail closed)
+//   4 h label outside GLM_REGIME_TREND_LABELS -> conflict_unknown, reason trend_4h_unknown_label (v2, fail closed)
+//
+// v2 (2026-12-04, QUI-16 KPI v4, agreed with ChatGPT 5425aa76 / c3d4a293 / 452e37ab): explicit label allow-list (fail
+// closed), and the daily origin is the fixed 09:00 UTC slot (runner.js glmRegimeWrite). v1 rows never train v2.
 
-export const GLM_REGIME_VERSION = 'glm-regime-1';
+export const GLM_REGIME_VERSION = 'glm-regime-2';
+// The only trend labels technical/snapshot.js emits (contract test: tests/glm-regime.test.js). Anything else fails closed.
+export const GLM_REGIME_TREND_LABELS = Object.freeze(['bullish', 'bearish', 'neutral', 'mixed']);
+// Fixed daily origin (KPI v4): the first BTC 24 h tick written in [09:00, 10:00) UTC, in any state. Learning uses it only
+// when its state is directional.
+export const GLM_REGIME_ORIGIN = Object.freeze({ slotStartH: 9, slotEndH: 10 });
 export const GLM_REGIME_PRIOR = Object.freeze({ up: 0.25, down: -0.25, tau: 0.25, tauCell: 0.125 });
 // Below this many resolved origins in a direction, the coefficient is reported as prior-dominated (operator status).
 export const GLM_REGIME_DATA_MIN = 30;
@@ -58,11 +68,13 @@ export function regimeState(s1d, s4h) {
   const d1 = out.d1;
   const v = s1d.interpretation && s1d.interpretation.volatility ? s1d.interpretation.volatility.regime : null;
   if (!d1 || d1 === 'unavailable') return { ...out, reason: 'trend_1d_unavailable' };
+  if (!GLM_REGIME_TREND_LABELS.includes(d1)) return { ...out, reason: 'trend_1d_unknown_label' };
   if (!['low', 'moderate', 'elevated'].includes(v)) return { ...out, reason: 'volatility_unclassified' };
   if (d1 === 'neutral' || d1 === 'mixed') return { ...out, state: d1, v };
   const d = d1 === 'bullish' ? 'up' : 'down';
   const h4 = out.h4;
   if (h4 === 'not_ok' || h4 === 'unavailable' || h4 == null) return { ...out, state: 'conflict_unknown', d, v, reason: 'snapshot_4h_not_ok' };
+  if (!GLM_REGIME_TREND_LABELS.includes(h4)) return { ...out, state: 'conflict_unknown', d, v, reason: 'trend_4h_unknown_label' };
   if ((d === 'up' && h4 === 'bearish') || (d === 'down' && h4 === 'bullish')) return { ...out, state: 'transition', d, v };
   return { ...out, state: 'directional', d, v, cell: `${d}:${v}`, h4: h4 === 'neutral' || h4 === 'mixed' ? 'no_trend' : h4 };
 }

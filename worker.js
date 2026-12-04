@@ -12526,7 +12526,39 @@ async function dispatchStalenessAlert(env, fetchImpl = fetch) {
 // unaffected. Unset = enabled (unchanged behaviour).
 function researchFundingDispatchEnabled(env) { return String((env && env.RESEARCH_FUNDING_DISPATCH_ENABLED) ?? '1') !== '0'; }
 
-async function dispatchResearchCollection(env, fetchImpl = fetch, url = RESEARCH_DISPATCH.url) {
+// QUI-16 option (b) (owner decision 2026-12-04): the hourly Worker cron starts exp004-timesfm.yml at 03:00, 04:00, 05:00
+// and 06:00 UTC until today's BTC 24 h TimesFM forecast exists, so the 07:00 GLM decision run has a live forecast.
+// GitHub's own schedule (best-effort) stays as a fallback. Chronos-2 follows through its workflow_run trigger.
+// Same token as above (RESEARCH_DISPATCH_TOKEN). One bounded D1 read (indexed, LIMIT 1) per due hour. If that read
+// fails, the Worker dispatches anyway: an extra research forecast is harmless, a missing one is the failure we fix.
+// Switch: TIMESFM_DISPATCH_ENABLED = "0" turns it off. Never throws.
+const TIMESFM_DISPATCH_URL = 'https://api.github.com/repos/quiquandon-oss/PulseWorkerV2/actions/workflows/exp004-timesfm.yml/dispatches';
+const TIMESFM_DISPATCH_HOURS = [3, 4, 5, 6];
+
+function timesfmDispatchDue(scheduledTime) {
+  return Number.isFinite(scheduledTime) && TIMESFM_DISPATCH_HOURS.includes(new Date(scheduledTime).getUTCHours());
+}
+
+async function dispatchTimesfmIfMissing(env, scheduledTime, fetchImpl = fetch) {
+  if (!scheduledResearchEnabled(env, 'TIMESFM_DISPATCH_ENABLED')) return { dispatched: false, reason: 'disabled' };
+  if (!env || !env.RESEARCH_DISPATCH_TOKEN) return { dispatched: false, reason: 'no_token' };
+  const dayStart = Math.floor(scheduledTime / 86400000) * 86400000;
+  let exists = null;
+  try {
+    const r = await env.DB.prepare('SELECT 1 AS x FROM experiment_4_timesfm WHERE coin = ? AND horizon_hours = ? AND ts >= ? LIMIT 1')
+      .bind('BTC', 24, dayStart).all();   // all(), not first(): D1 usage accounting records rows_read from its meta
+    exists = !!(r && r.results && r.results.length);
+  } catch (err) {
+    logBounded('error', '', ({ evt: 'timesfm_dispatch_check', ok: false, error_message: String(err && err.message || err) }));
+  }
+  if (exists) return { dispatched: false, reason: 'forecast_exists' };
+  // only_if_missing (PR #240 workflow input): the run re-checks after the workflow's concurrency queue, so a scheduled
+  // run that wrote first makes this one skip (review 59fdc24a). Needs PR #240's workflow on main first.
+  const r = await dispatchResearchCollection(env, fetchImpl, TIMESFM_DISPATCH_URL, { only_if_missing: true });
+  return { ...r, check: exists === null ? 'check_failed' : 'missing' };
+}
+
+async function dispatchResearchCollection(env, fetchImpl = fetch, url = RESEARCH_DISPATCH.url, inputs = null) {
   if (!env || !env.RESEARCH_DISPATCH_TOKEN) return { dispatched: false, reason: 'no_token' };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), RESEARCH_DISPATCH.timeoutMs);
@@ -12540,7 +12572,7 @@ async function dispatchResearchCollection(env, fetchImpl = fetch, url = RESEARCH
         'User-Agent': 'pulseworker-v2-research-dispatch',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ ref: RESEARCH_DISPATCH.ref }),
+      body: JSON.stringify(inputs ? { ref: RESEARCH_DISPATCH.ref, inputs } : { ref: RESEARCH_DISPATCH.ref }),
       signal: controller.signal,
     });
     const ok = res.status === 204;
@@ -14151,6 +14183,8 @@ export default {
       if (stalenessAlertDue(event.scheduledTime)) ctx.waitUntil(dispatchStalenessAlert(env));
     }
     let scheduledEnv = withD1Usage(env, usage);
+    // QUI-16 (b): metered DB (scheduled D1 usage counts the read) and tracked, so usage is recorded after it settles.
+    if (event && event.cron === '0 * * * *' && timesfmDispatchDue(event.scheduledTime)) trackingCtx.waitUntil(dispatchTimesfmIfMissing(scheduledEnv, event.scheduledTime)); // never throws
     let memo = null;
     if (scheduledEnv && scheduledEnv.DB && env.TICK_READ_MEMO !== '0') {
       memo = makeTickReadMemo(scheduledEnv.DB);

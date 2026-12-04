@@ -136,6 +136,9 @@ SV3_GLM_DAILY_NEURONS = "400"
 # EXP-023 paused (owner decision 2026-11-17): no hourly dispatch of the EXP-023 intraday funding collector
 # (worker.js researchFundingDispatchEnabled). The staleness-alert dispatch is unaffected. "1" resumes.
 RESEARCH_FUNDING_DISPATCH_ENABLED = "0"
+# QUI-16 option (b) (owner decision 2026-12-04): the hourly cron starts exp004-timesfm.yml at 03-06 UTC until today's
+# BTC 24 h TimesFM forecast exists (worker.js dispatchTimesfmIfMissing). "0" turns it off.
+TIMESFM_DISPATCH_ENABLED = "1"
 
 [[d1_databases]]
 binding = "DB"

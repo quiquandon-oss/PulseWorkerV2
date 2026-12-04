@@ -90,6 +90,7 @@ describe('production wrangler.toml: GLM is OFF; the collector is ON behind its s
         SV2_COLLECTOR_ENABLED: '1',         // collector on (2026-11-15), behind the daily D1 stop
         SV2_SOURCES_DISABLED: 'bitcoinmagazine', // feed redirects to plain http
         RESEARCH_FUNDING_DISPATCH_ENABLED: '0', // EXP-023 intraday funding dispatch paused (2026-11-17)
+        TIMESFM_DISPATCH_ENABLED: '1', // QUI-16 (b): hourly cron starts exp004-timesfm.yml at 03-06 UTC until today's forecast exists (2026-12-04)
         V1_ARCHIVE_SYNC_ENABLED: '1',
         CHALLENGER_ENABLED: '1',                // challenger pause switch, ON until the owner activates the pause
         KNN_V2_SHADOW_ENABLED: '0',             // knn-core-v2 shadow (OD-18): OFF until Worker CPU per cron is measured

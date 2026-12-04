@@ -36,7 +36,7 @@ describe('dispatchTimesfmIfMissing', () => {
     expect(seen.sql).toMatch(/FROM experiment_4_timesfm WHERE coin = \? AND horizon_hours = \? AND ts >= \? LIMIT 1/);
     expect(seen.args).toEqual(['BTC', 24, DAY]);
     expect(call.url).toBe('https://api.github.com/repos/quiquandon-oss/PulseWorkerV2/actions/workflows/exp004-timesfm.yml/dispatches');
-    expect(JSON.parse(call.init.body)).toEqual({ ref: 'main' });
+    expect(JSON.parse(call.init.body)).toEqual({ ref: 'main', inputs: { only_if_missing: true } });
     expect(call.init.headers.Authorization).toBe('Bearer t0k');
   });
   it('does not dispatch when today already has a forecast', async () => {

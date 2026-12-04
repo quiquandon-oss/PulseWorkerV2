@@ -12552,11 +12552,13 @@ async function dispatchTimesfmIfMissing(env, scheduledTime, fetchImpl = fetch) {
     logBounded('error', '', ({ evt: 'timesfm_dispatch_check', ok: false, error_message: String(err && err.message || err) }));
   }
   if (exists) return { dispatched: false, reason: 'forecast_exists' };
-  const r = await dispatchResearchCollection(env, fetchImpl, TIMESFM_DISPATCH_URL);
+  // only_if_missing (PR #240 workflow input): the run re-checks after the workflow's concurrency queue, so a scheduled
+  // run that wrote first makes this one skip (review 59fdc24a). Needs PR #240's workflow on main first.
+  const r = await dispatchResearchCollection(env, fetchImpl, TIMESFM_DISPATCH_URL, { only_if_missing: true });
   return { ...r, check: exists === null ? 'check_failed' : 'missing' };
 }
 
-async function dispatchResearchCollection(env, fetchImpl = fetch, url = RESEARCH_DISPATCH.url) {
+async function dispatchResearchCollection(env, fetchImpl = fetch, url = RESEARCH_DISPATCH.url, inputs = null) {
   if (!env || !env.RESEARCH_DISPATCH_TOKEN) return { dispatched: false, reason: 'no_token' };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), RESEARCH_DISPATCH.timeoutMs);
@@ -12570,7 +12572,7 @@ async function dispatchResearchCollection(env, fetchImpl = fetch, url = RESEARCH
         'User-Agent': 'pulseworker-v2-research-dispatch',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ ref: RESEARCH_DISPATCH.ref }),
+      body: JSON.stringify(inputs ? { ref: RESEARCH_DISPATCH.ref, inputs } : { ref: RESEARCH_DISPATCH.ref }),
       signal: controller.signal,
     });
     const ok = res.status === 204;

@@ -625,9 +625,11 @@ export async function glmRegimeInputs(db, tickTs, p0, cap, now = Date.now(), fet
 }
 
 // One glm_regime row per tick (migration 0037). origin = 1 for the fixed daily origin (KPI v4): the first row of this regime
-// version written in the 09:00-10:00 UTC slot, in ANY state. Ticks are written in time order, so it is the slot's earliest
-// prediction_ts; a retry or later row in the slot never takes it. It is a learning sample only when its state is directional
-// (the learning read filters on state). A write failure never changes the adjustment.
+// version with the EARLIEST prediction_ts in the 09:00-10:00 UTC slot, in ANY state. DB-enforced (review c2a13224): after a
+// write in the slot, one UPDATE sets origin = 1 on the slot's minimum prediction_ts and 0 on the others, so the result does not
+// depend on write order (a delayed earlier row takes the origin back; a later row never takes it). Slot rows resolve 24 h
+// later, so the move never touches a row that has trained anything. It is a learning sample only when its state is
+// directional (the learning read filters on state). A write failure never changes the adjustment.
 export async function glmRegimeWrite(db, { coin, horizon, predictionTs, p0, baselineSource = null, chosenVariant = null, regime, now, lanes }) {
   const D = 24 * H, day = Math.floor(predictionTs / D) * D;
   const s0 = day + GLM_REGIME_ORIGIN.slotStartH * H, s1 = day + GLM_REGIME_ORIGIN.slotEndH * H;
@@ -641,6 +643,11 @@ export async function glmRegimeWrite(db, { coin, horizon, predictionTs, p0, base
       "VALUES (?,?,?,?, CASE WHEN ? = 1 AND NOT EXISTS (SELECT 1 FROM glm_regime WHERE coin = ? AND horizon_hours = ? AND regime_version = ? AND prediction_ts >= ? AND prediction_ts < ?) THEN 1 ELSE 0 END, ?,?,?,?,?,?,?,?)")
       .bind(coin, horizon, predictionTs, GLM_REGIME_VERSION, canOrigin, coin, horizon, GLM_REGIME_VERSION, s0, s1, st.state ?? null, st.cell ?? null, p0,
         l.b ?? null, l.term ?? 0, l.train_n ?? null, JSON.stringify(detail), now).run();
+    if (canOrigin) {
+      const slot = 'coin = ? AND horizon_hours = ? AND regime_version = ? AND prediction_ts >= ? AND prediction_ts < ?';
+      await db.prepare(`UPDATE glm_regime SET origin = CASE WHEN prediction_ts = (SELECT MIN(prediction_ts) FROM glm_regime WHERE ${slot}) THEN 1 ELSE 0 END WHERE ${slot}`)
+        .bind(coin, horizon, GLM_REGIME_VERSION, s0, s1, coin, horizon, GLM_REGIME_VERSION, s0, s1).run();
+    }
   } catch (e) {
     lanes.regime_audit = /no such table/i.test(errText(e)) ? 'regime_table_missing' : 'regime_write_failed: ' + errText(e).slice(0, 120);
   }

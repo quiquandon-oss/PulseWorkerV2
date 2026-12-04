@@ -246,6 +246,19 @@ describe('tick integration (regime lane)', () => {
     expect(Object.values(r.fit).reduce((a, c) => a + c.n, 0)).toBe(0);   // neither row is a learning sample
   });
 
+  it('v2 slot determinism, out of order: a later row written first loses the origin to the earlier row written after', async () => {
+    const f = fetchFor(-0.002, -0.002);
+    d1.db.prepare('INSERT INTO glm_regime (coin, horizon_hours, prediction_ts, regime_version, origin, state, cell, p0, b, term, train_n, detail_json, created_ts) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run('BTC', 24, T - 60000 + H, 'glm-regime-1', 1, 'directional', 'down:moderate', 0.45, -0.25, -0.06, 0, '{}', T);   // other version, in slot
+    await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr({ ts: T + 30 * 60000 }), selection: sel, now: T + 30 * 60000, fetchImpl: f });
+    expect(d1.db.prepare('SELECT origin FROM glm_regime WHERE prediction_ts = ?').get(T + 30 * 60000).origin).toBe(1);
+    await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr(), selection: sel, now: T + 31 * 60000, fetchImpl: f });
+    const rows = d1.db.prepare('SELECT prediction_ts, origin FROM glm_regime WHERE regime_version = ? ORDER BY prediction_ts').all(GLM_REGIME_VERSION);
+    expect(rows).toEqual([{ prediction_ts: T, origin: 1 }, { prediction_ts: T + 30 * 60000, origin: 0 }]);
+    // a row of another regime version in the same slot is never touched
+    expect(d1.db.prepare("SELECT origin FROM glm_regime WHERE regime_version = 'glm-regime-1'").get().origin).toBe(1);
+  });
+
   it('v2 slot determinism: two rows in one slot -> the first written (earliest prediction_ts) is the origin', async () => {
     const f = fetchFor(-0.002, -0.002);
     await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr(), selection: sel, now: T, fetchImpl: f });

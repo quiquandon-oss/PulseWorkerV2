@@ -9,9 +9,10 @@ Agreed with ChatGPT on QUI-16 (48a75bb7, 5425aa76, c3d4a293, 452e37ab). Everythi
   labels `technical/snapshot.js` emits (a contract test compares the two). An unknown 1 d label → `ineligible`
   (`trend_1d_unknown_label`). An unknown 4 h label → `conflict_unknown` (`trend_4h_unknown_label`). An unknown label never
   becomes bearish and never passes the 4 h veto.
-- **Fixed daily origin:** the first row written in the **09:00:00–09:59:59 UTC** slot, in **any** state. Ticks are written in
-  time order, so this is the slot's earliest `prediction_ts`; its `prediction_ts` is the origin ID. A retry or later row in the
-  slot never replaces it. No row in the slot → the day is `no_tick`.
+- **Fixed daily origin:** the row with the **earliest `prediction_ts`** in the **09:00:00–09:59:59 UTC** slot, in **any**
+  state; its `prediction_ts` is the origin ID. DB-enforced: after each write in the slot, one UPDATE sets origin = 1 on the
+  slot's minimum `prediction_ts` and 0 on the others (same version only), so write order does not matter. A later row never
+  takes it. No row in the slot → the day is `no_tick`.
 - **Learning:** only from that origin, and only when its state is `directional`. A non-directional origin trains nothing and
   stays visible as a coverage outcome. Learning and the KPI use the same unit, so 24 h outcomes never overlap.
 - **Version:** v1 rows (`glm-regime-1`) never train v2. The v1 learning sample (one prior-only row, 2026-12-04 15:00) is dropped.

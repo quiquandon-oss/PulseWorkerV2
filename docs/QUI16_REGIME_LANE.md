@@ -91,7 +91,7 @@ The weekly record has 5 items:
 - **Visibility:** each lane record carries `guard` (n, baseline Brier, regime Brier, difference, off). The weekly review
   reports it, and a switch-off is reported on QUI-16 when it happens.
 
-## KPI contract v4 (frozen 2026-12-04; ChatGPT ACCEPT c3d4a293)
+## KPI contract v4 (frozen 2026-12-04; ChatGPT ACCEPT c3d4a293; coverage rule: OWNER DECISION Olivier 2026-12-04)
 Start: 2026-12-05. 2026-12-04 is excluded (pre-deploy partial day).
 
 1. **Unit:** one BTC 24 h origin per UTC day = the fixed 09:00 slot row above, in any state. Missing → `no_tick`.
@@ -100,17 +100,19 @@ Start: 2026-12-05. 2026-12-04 is excluded (pre-deploy partial day).
    coverage = resolved days with served p ≠ 0.5 / resolved days.
 3. **Three estimands, never mixed:** (a) baseline `glm_adjustments.baseline_p_up`; (b) regime-only `detail_json.lane.p_a`;
    (c) final served `glm_adjustments.final_p_up`. Value claims use (c) vs (a) on the same matched dates.
-4. **Metrics:** conditional hit rate (hits / directional days) and unconditional hit rate (hits / resolved days; abstention =
-   no hit). Brier and log loss on all resolved days, abstentions included (p = 0.5 is scored). Paired differences (c − a),
+4. **Metrics:** **decision hit rate** (owner decision, closes selective abstention, ChatGPT c2a13224): denominator = every
+   resolved day on which the unchanged baseline (a) takes a direction (p ≠ 0.5); a day on which the served (c) is exactly 0.5
+   counts as a **miss**. So skipping a hard day can never raise it. Also reported, never decisive: conditional hit rate
+   (hits / days on which (c) is directional) and unconditional hit rate (hits / resolved days). Brier and log loss on all resolved days, abstentions included (p = 0.5 is scored). Paired differences (c − a),
    (b − a). Calibration descriptive until 100 resolved days.
 5. **Uncertainty (pre-registered):** moving-block bootstrap, **7-day blocks primary**, 3 and 14 days sensitivity, 10 000
    resamples, fixed seed recorded. Blocks are drawn over the **full calendar series of fixed-origin days** (every scheduled
-   day, whatever its status), so the resample keeps the real calendar dependence. A replicate whose directional denominator is
+   day, whatever its status), so the resample keeps the real calendar dependence. A replicate whose decision denominator is
    0 gives no hit rate: it is **counted** (reported as `zero_denominator_replicates`) and **excluded** from the percentile, never
    imputed. The lower bound = 5th percentile (one-sided 95 %). Wilson 90 % is reported as an IID reference only.
 6. **Slices:** by the regime direction recorded at the origin (`up`/`down`, directional state only), then by cell. Controls
    (neutral, mixed, transition, conflict_unknown, ineligible, direction_switched_off) are always shown.
-7. **60 % target ("reached"):** primary 7-day bootstrap lower bound of the conditional hit rate of (c) ≥ 0.60 **and**, for each
+7. **60 % target ("reached"):** primary 7-day bootstrap lower bound of the **decision hit rate** of (c) ≥ 0.60 **and**, for each
    direction, the upper bound of the 7-day block-bootstrap 90 % interval of paired Brier (c − a) ≤ 0. Each direction needs
    ≥ 30 resolved directional days in ≥ 8 distinct 7-day blocks; below that it is "not yet demonstrated", and so is the target.
    About 247 days (exact Wilson) and about 583 days (80 % power, 60 % vs 65 %) are illustrative IID figures only.

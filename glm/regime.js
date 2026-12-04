@@ -4,8 +4,12 @@
 // Pure functions only (no I/O).
 //   state  : 1 d technical snapshot direction x volatility band, with the 4 h snapshot as a veto (C6 table below)
 //   mapping: logit(pA) = logit(p0) + b[cell]; lane term = clamp(pA - p0, -cap, +cap)
-//   b      : posterior mode of a 1-parameter logistic regression per cell, offset logit(p0), prior N(mu_D, tau^2).
+//   b      : two-stage partial pooling (empirical Bayes posterior modes), b[cell] = b_D + u_cell: direction effect with
+//            prior N(mu_D, 0.25^2), then the volatility-cell deviation with prior N(0, 0.125^2). Not six independent fits.
 //            With no data, b = mu_D (+0.25 bullish, -0.25 bearish): the trend shows from day 1. With data, b moves to the data.
+//   v1 contract: ONLY 1 d direction x 1 d volatility band, 4 h as a veto. Trend strength, momentum and ATR are recorded as
+//            diagnostics and do not move p_up. Reversal risk is not modelled in v1. Learning rule fixed in code; any change
+//            of prior, caps or rule = new GLM_REGIME_VERSION (old rows then stop training the new version).
 //
 // State table (1 d label, 4 h label -> state):
 //   bullish/bearish + same direction        -> directional (b fitted)
@@ -27,13 +31,24 @@ const logit = (p) => Math.log(p / (1 - p));
 const sigmoid = (z) => 1 / (1 + Math.exp(-z));
 const dirOf = (s) => (s && s.status === 'ok' && s.interpretation && s.interpretation.trend ? s.interpretation.trend.direction : null);
 
+// Origin-time diagnostics (review T2). RECORDED ONLY, never used in the v1 mapping: strength, momentum and ATR come from
+// the same closes as the trend direction (one evidence group, not separate votes). No reversal label uses data after the tick.
+const diag = (s) => {
+  const i = s && s.interpretation;
+  if (!i) return null;
+  return { trend_strength: i.trend ? i.trend.strength ?? null : null, ema_spread_atr: i.trend ? i.trend.ema_spread_atr ?? null : null,
+    momentum: i.momentum ? i.momentum.state ?? null : null, momentum10_sign: i.momentum ? i.momentum.momentum10_sign ?? null : null,
+    rv20_percentile: i.volatility ? i.volatility.rv20_percentile ?? null : null, atr_movement_risk: i.atr ? i.atr.movement_risk ?? null : null };
+};
+
 // Point-in-time state from the two snapshots built at the tick (closed candles only).
 export function regimeState(s1d, s4h) {
   const prov = (s) => (s ? { hash: s.hash ?? null, status: s.status ?? null, latest_close_ts: s.latest_close_ts ?? null,
     calculated_ts: s.calculated_ts ?? null, freshness: s.quality ? s.quality.freshness ?? null : null, age_ms: s.quality ? s.quality.latest_close_age_ms ?? null : null,
     calc_version: s.calc_version ?? null, rules_version: s.rules_version ?? null } : null);
   const out = { state: 'ineligible', cell: null, d: null, v: null, d1: dirOf(s1d), h4: dirOf(s4h) ?? 'not_ok',
-    snap_1d: s1d ? s1d.hash ?? null : null, snap_4h: s4h ? s4h.hash ?? null : null, prov_1d: prov(s1d), prov_4h: prov(s4h), reason: null };
+    snap_1d: s1d ? s1d.hash ?? null : null, snap_4h: s4h ? s4h.hash ?? null : null, prov_1d: prov(s1d), prov_4h: prov(s4h),
+    diagnostics: { d1: diag(s1d), h4: diag(s4h) }, reason: null };
   if (!s1d || s1d.status !== 'ok') return { ...out, reason: 'snapshot_1d_' + (s1d ? s1d.status : 'missing') };
   const d1 = out.d1;
   const v = s1d.interpretation && s1d.interpretation.volatility ? s1d.interpretation.volatility.regime : null;
@@ -85,10 +100,13 @@ export function fitRegime(rows, prior = GLM_REGIME_PRIOR) {
 
 // Lane record in the glm/lanes.js shape. Only a directional state with a fitted cell moves p_up.
 export function regimeLane(st, p0, fit, cap, tickTs = null) {
-  // observed / first available = close of the latest closed 1 d candle (the feature cannot exist before it closes).
+  // observed_ts = close of the latest closed 1 d candle (market time of the feature). first_available_ts = when this Worker
+  // calculated the snapshot from the fetched candles (system availability, review T1); never earlier than the close.
   const close1d = st && st.prov_1d ? st.prov_1d.latest_close_ts : null;
+  const calc1d = st && st.prov_1d ? st.prov_1d.calculated_ts : null;
   const base = { lane: 'regime', source_id: 'technical_1d_4h', record_id: st ? st.snap_1d : null, observed_ts: close1d,
-    first_available_ts: close1d, age_h: null, freshness_limit_h: 24.25, raw_score: null, direction: 'NONE', term: 0,
+    first_available_ts: calc1d, age_h: null, freshness_limit_h: 24.25, raw_score: null, direction: 'NONE', term: 0,
+    diagnostics: st ? st.diagnostics ?? null : null,
     prov_1d: st ? st.prov_1d ?? null : null, prov_4h: st ? st.prov_4h ?? null : null,
     version: GLM_REGIME_VERSION, state: st ? st.state : null, cell: st ? st.cell : null, d1: st ? st.d1 : null, h4: st ? st.h4 : null };
   if (Number.isFinite(tickTs) && Number.isFinite(close1d)) base.age_h = r6((tickTs - close1d) / 3600e3);

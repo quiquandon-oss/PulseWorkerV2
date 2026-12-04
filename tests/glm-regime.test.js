@@ -128,6 +128,11 @@ describe('tick integration (regime lane)', () => {
     expect(g.final_p_up).toBeCloseTo(0.45 + lane.term, 6);
     expect(g.final_p_up).toBeLessThan(0.45);
     expect(lane.observed_ts).toBe(lane.prov_1d.latest_close_ts);
+    expect(lane.first_available_ts).toBe(T);                      // calculated at the tick (now = T), not the close
+    expect(lane.first_available_ts).toBeGreaterThanOrEqual(lane.observed_ts);
+    expect(lane.diagnostics.d1).toHaveProperty('trend_strength');
+    expect(lane.diagnostics.d1).toHaveProperty('momentum');
+    expect(lane.diagnostics.h4).toHaveProperty('atr_movement_risk');
     expect(lane.age_h).toBeGreaterThan(0);
     expect(lane.age_h).toBeLessThanOrEqual(24.25);
     expect(lane.prov_4h).toMatchObject({ status: 'ok', freshness: 'fresh' });
@@ -137,6 +142,26 @@ describe('tick integration (regime lane)', () => {
     const r = d1.db.prepare('SELECT regime_version, origin, state, cell, p0, b, term FROM glm_regime').get();
     expect(r).toMatchObject({ regime_version: GLM_REGIME_VERSION, origin: 1, state: 'directional', p0: 0.45, b: -0.25, term: lane.term });
     expect(d1.db.prepare('SELECT final_p_up FROM glm_adjustments').get().final_p_up).toBe(g.final_p_up);
+  });
+
+  it('non-original selected variant (T4): the selected headline is p0, served, stored and used by the learning fit', async () => {
+    const sel2 = { ok: true, chosen_variant: 'challenger_flat', cycle_p_up: 0.62, chosen_p_up: 0.6 };
+    const g = await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr({ p_up: 0.45 }), selection: sel2, now: T, fetchImpl: fetchFor(-0.002, -0.002) });
+    expect(g.baseline_p_up).toBe(0.62);
+    const lane = g.lanes.lanes.find((l) => l.lane === 'regime');
+    expect(lane.p_a).toBeCloseTo(1 / (1 + Math.exp(-(Math.log(0.62 / 0.38) - 0.25))), 6);
+    expect(g.final_p_up).toBeCloseTo(0.62 + lane.term, 6);
+    const row = d1.db.prepare('SELECT p0, detail_json FROM glm_regime').get();
+    expect(row.p0).toBe(0.62);
+    expect(JSON.parse(row.detail_json).baseline).toEqual({ p0: 0.62, source: 'cycle_p_up', chosen_variant: 'challenger_flat' });
+    expect(d1.db.prepare('SELECT baseline_p_up, chosen_variant FROM glm_adjustments').get()).toEqual({ baseline_p_up: 0.62, chosen_variant: 'challenger_flat' });
+    // resolved next day: the fit reads p0 = 0.62 (not predictions.p_up = 0.45)
+    d1.db.prepare('INSERT INTO predictions (ts, target_ts, p_up, horizon_hours, realized_up, resolved_ts) VALUES (?,?,?,?,?,?)').run(T, T + D, 0.45, 24, 0, T + D + H);
+    const r = await glmRegimeInputs(d1.binding, T + 2 * D, 0.5, 0.06, T + 2 * D, fetchFor(-0.002, -0.002));
+    expect(r.fit[row.detail_json ? JSON.parse(row.detail_json).state.cell : 'x'].n).toBe(1);
+    const spy = { prepare: (sql) => { const st = d1.binding.prepare(sql); return { bind: (...a) => ({ all: async () => { const res = await st.bind(...a).all(); spy.rows = res.results; return res; } }) }; } };
+    await glmRegimeInputs(spy, T + 2 * D, 0.5, 0.06, T + 2 * D, fetchFor(-0.002, -0.002));
+    expect(spy.rows).toEqual([{ cell: JSON.parse(row.detail_json).state.cell, p0: 0.62, y: 0 }]);
   });
 
   it('second tick the same day is not an origin; a tick before 07:00 is never an origin', async () => {

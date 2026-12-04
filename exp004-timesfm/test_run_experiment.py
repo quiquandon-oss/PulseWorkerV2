@@ -35,10 +35,13 @@ def test_no_separate_eth_or_link_workflow_exists():
     assert len(exp004_workflows) == 1, f"expected exactly one Experiment 4 workflow file, found {exp004_workflows}"
     with open(os.path.join(workflows_dir, exp004_workflows[0])) as f:
         content = f.read()
-    # Only one `on: schedule:` cron entry -- proves there isn't a
+    # One workflow, one BTC-only job: the cron entries are daily retry slots for the same run (QUI-16, owner
+    # decision 2026-12-04: forecast before 07:00 UTC; later slots skip once today's forecast exists), never a
     # separate scheduled trigger per coin.
-    cron_lines = re.findall(r"- cron:", content)
-    assert len(cron_lines) == 1
+    crons = re.findall(r"- cron: '([^']+)'", content)
+    assert crons == ["17 3 * * *", "17 4 * * *", "17 5 * * *", "17 6 * * *", "30 7 * * *"]
+    assert "Skip if today's forecast exists" in content
+    assert not re.search(r"\b(ETH|LINK)\b", content)
 
 
 def test_workflow_does_not_touch_cloudflare_cron_triggers():

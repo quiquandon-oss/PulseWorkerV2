@@ -19,13 +19,35 @@ name: Experiment 4 - TimesFM Challenger (BTC only, research only)
 # Offset 30 minutes from the existing 07:00 UTC daily cron to avoid
 # coinciding with it, though the two are otherwise unrelated (different
 # infrastructure entirely).
+#
+# QUI-16 (owner decision 2026-12-04): the GLM 07:00 UTC decision run must see a live TimesFM/Chronos-2 forecast.
+# GitHub starts scheduled runs late or drops them (the 07:30 slot started 09:15-20:25 UTC, two days skipped,
+# 2026-11-18..12-03), so four early slots after the 03:00 UTC tick try in turn. The first that runs forecasts;
+# the later ones see today's BTC 24 h row and stop before installing anything ("Skip if today's forecast exists").
+# 07:30 stays as the late fallback. A manual run (workflow_dispatch) always forecasts, unless it sets
+# only_if_missing: the Worker's 03-06 UTC dispatch (PR #241) sets it, so it skips like a scheduled run.
 on:
   schedule:
+    - cron: '17 3 * * *'
+    - cron: '17 4 * * *'
+    - cron: '17 5 * * *'
+    - cron: '17 6 * * *'
     - cron: '30 7 * * *'
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      only_if_missing:
+        description: "Skip when today's BTC 24 h forecast already exists (set by the Worker; leave false for a manual run)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+
+# Review 59fdc24a: a Worker dispatch and a scheduled run can start close together. Runs are serialised (never
+# cancelled once running), so the second one checks the guard only after the first has written today's row.
+concurrency:
+  group: exp004-timesfm
+  cancel-in-progress: false
 
 jobs:
   exp004:
@@ -40,7 +62,28 @@ jobs:
       - name: Install wrangler
         run: npm install -g wrangler
 
+      # Read-only: one COUNT over experiment_4_timesfm. Scheduled runs and only_if_missing dispatches; a failed check
+      # runs the experiment. A plain manual run always forecasts.
+      - name: Skip if today's forecast exists
+        id: guard
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GUARDED: ${{ github.event_name == 'schedule' || inputs.only_if_missing == true }}
+        run: |
+          set +e
+          run=true
+          if [ "$GUARDED" = "true" ]; then
+            day_ms=$(( $(date -u -d "$(date -u +%F)" +%s) * 1000 ))
+            n=$(wrangler d1 execute sentiment-history --remote --json --command \
+              "SELECT COUNT(*) AS n FROM experiment_4_timesfm WHERE coin='BTC' AND horizon_hours=24 AND ts >= $day_ms" \
+              | jq -r '.[0].results[0].n' 2>/dev/null)
+            if [ "$n" -ge 1 ] 2>/dev/null; then run=false; fi
+            echo "today's BTC 24 h forecasts: ${n:-check failed}; run=$run" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-python@v5
+        if: steps.guard.outputs.run == 'true'
         with:
           python-version: '3.11'
 
@@ -51,11 +94,13 @@ jobs:
       # loads the TimesFM 2.5 checkpoint google/timesfm-2.5-200m-pytorch (MODEL_VERSION timesfm-2.5-200m). Unpinned, a
       # new timesfm/torch/numpy release could change forecasts mid-experiment without any code change.
       - name: Install TimesFM (CPU, pinned)
+        if: steps.guard.outputs.run == 'true'
         run: |
           pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
           pip install "timesfm[torch]==3.0.2" numpy==2.4.6 huggingface_hub==2.4.0 safetensors==0.8.0
 
       - name: Run Experiment 4 (forecast + resolve)
+        if: steps.guard.outputs.run == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: /usr/bin/time -v -o "$RUNNER_TEMP/exp004-time.txt" python exp004-timesfm/run_experiment.py

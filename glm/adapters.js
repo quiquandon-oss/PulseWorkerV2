@@ -32,9 +32,12 @@ export const GLM_READ_QUERIES = Object.freeze([
     'SELECT video_id, published_ts, title, url, transcript_status, summary_json, overall_lean, fetched_ts, video_type, special_edition, error_message ' +
     // QUI-16 point-in-time: only rows published AND fetched (first available to the system) at or before the cutoff can
     // take one of the slots; deterministic order (publication time, then video_id).
-    'FROM foufi_digest WHERE published_ts IS NOT NULL AND fetched_ts IS NOT NULL AND published_ts <= ? AND fetched_ts <= ? ' +
+    // Both timestamps must also be in the validTs() domain [minTs, maxTs] before the LIMIT, so an invalid value can never
+    // take a read slot (fail-closed; NULL excluded).
+    'FROM foufi_digest WHERE published_ts IS NOT NULL AND fetched_ts IS NOT NULL ' +
+    'AND published_ts >= ? AND fetched_ts >= ? AND published_ts <= ? AND fetched_ts <= ? ' +
     'ORDER BY published_ts DESC, video_id DESC LIMIT 10',
-    args: (c) => [c, c] },
+    args: (c) => { const hi = Math.min(c, GLM_LIMITS.maxTs); return [GLM_LIMITS.minTs, GLM_LIMITS.minTs, hi, hi]; } },
   { key: 'v1_catalysts', rowsBound: 20, sql:
     'SELECT id, ts, coin, price_move_pct, headline_matched, headline_source, extracted_reason, verdict, category, direction, ' +
     'source_url, discovery_timestamp, confidence, first_public_timestamp, investigation_id, source_grounded, timestamp_source ' +
@@ -349,7 +352,8 @@ export function normV1Foufi(rows, cutoffTs, { keep = 3, v1Families = false } = {
   // The newest `keep` videos are considered whatever the state of their summary, so a failed or malformed Gemini summary
   // is reported (as an invalid item, excluded with its reason) instead of silently disappearing.
   const usable = rows
-    .filter((r) => validTs(r.published_ts) != null)
+    // Both times valid BEFORE the top-N selection, so an invalid fetch time cannot displace a valid video.
+    .filter((r) => validTs(r.published_ts) != null && validTs(r.fetched_ts) != null)
     .sort((a, b) => b.published_ts - a.published_ts || binaryDesc(a.video_id, b.video_id))
     .slice(0, keep);
   for (const r of usable) {

@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { makeD1 } from './replay/d1-sqlite.mjs';
 import { CUT, H, V1_DDL, V2_DDL, seed, LEDGER } from './helpers/glm-fixture.js';
 import { readGlmInputs, normV1Foufi } from '../glm/adapters.js';
+import { GLM_LIMITS } from '../glm/contract.js';
 import { buildPackage, buildItems } from '../glm/package.js';
 
 let d1;
@@ -62,6 +63,36 @@ describe('Foufi tie order: SQLite BINARY parity (review 6184324789)', () => {
     expect(normV1Foufi(shuffled, CUT, { keep: ids.length }).filter((i) => i.provenance_class === 'original_source').map((i) => i.record_id)).toEqual(sqlOrder);
     // the default top 3 match the first 3 of the query
     expect(keptVideos(raw)).toEqual(sqlOrder.slice(0, 3));
+  });
+});
+
+describe('invalid timestamps cannot take a slot (review 6184389168)', () => {
+  const LOW = GLM_LIMITS.minTs - 1;
+  const valid3 = () => { for (let i = 0; i < 3; i++) put('e' + i, CUT - (20 + i) * H, CUT - (19 + i) * H); };
+  it.each([
+    ['invalid-low publication time', (id) => put(id, LOW, CUT - H)],
+    ['invalid-low fetch time', (id) => put(id, CUT - H, LOW)],
+    ['zero fetch time', (id) => put(id, CUT - H, 0)],
+    ['negative publication time', (id) => put(id, -5, CUT - H)],
+  ])('%s: not read, valid rows kept', async (_n, add) => {
+    valid3(); for (let i = 0; i < 8; i++) add('bad' + i);
+    const raw = await readGlmInputs(d1.binding, CUT);
+    expect(raw.rows.v1_foufi.map((r) => r.video_id)).toEqual(['e0', 'e1', 'e2']);
+    expect(keptVideos(raw)).toEqual(['e0', 'e1', 'e2']);
+  });
+  it('invalid-high timestamps with a cutoff beyond maxTs: not read (upper bound is min(cutoff, maxTs))', async () => {
+    const FAR = GLM_LIMITS.maxTs + 10 * H;
+    put('ok', CUT - 2 * H, CUT - H); put('hiPub', GLM_LIMITS.maxTs + H, CUT - H); put('hiFetch', CUT - H, GLM_LIMITS.maxTs + H);
+    const rows = (await readGlmInputs(d1.binding, FAR)).rows.v1_foufi.map((r) => r.video_id);
+    expect(rows).toEqual(['ok']);
+  });
+  it('normaliser also rejects an invalid fetch time before the top 3 (rows given directly, bypassing SQL)', () => {
+    const rows = [
+      { video_id: 'bad', published_ts: CUT - H, fetched_ts: LOW },
+      { video_id: 'nul', published_ts: CUT - H, fetched_ts: null },
+      ...[0, 1, 2].map((i) => ({ video_id: 'e' + i, published_ts: CUT - (20 + i) * H, fetched_ts: CUT - (19 + i) * H })),
+    ];
+    expect(normV1Foufi(rows, CUT).filter((i) => i.provenance_class === 'original_source').map((i) => i.record_id)).toEqual(['e0', 'e1', 'e2']);
   });
 });
 

@@ -627,14 +627,17 @@ export async function glmRegimeInputs(db, tickTs, p0, cap, now = Date.now(), fet
 // row is a learning sample once its outcome resolves. A write failure never changes the adjustment.
 export async function glmRegimeWrite(db, { coin, horizon, predictionTs, p0, baselineSource = null, chosenVariant = null, regime, now, lanes }) {
   const D = 24 * H, o7 = Math.floor(predictionTs / D) * D + 7 * H;
-  const canOrigin = predictionTs >= o7 ? 1 : 0;   // a tick before 07:00 UTC is never an origin
+  // Learning origin (review R9): the first DIRECTIONAL tick at or after 07:00 UTC per UTC day and regime version. A tick
+  // before 07:00 or in any other state is kept for coverage but never consumes the day's origin.
+  const st0 = regime.state || {};
+  const canOrigin = predictionTs >= o7 && st0.state === 'directional' ? 1 : 0;
   const l = regime.lane, st = regime.state || {};
   // Baseline provenance (review R5): p0 is the served headline baseline of this tick (same value and key as glm_adjustments).
   const detail = { version: GLM_REGIME_VERSION, baseline: { p0, source: baselineSource, chosen_variant: chosenVariant }, state: st, lane: l, fit: regime.fit };
   try {
     await db.prepare('INSERT OR IGNORE INTO glm_regime (coin, horizon_hours, prediction_ts, regime_version, origin, state, cell, p0, b, term, train_n, detail_json, created_ts) ' +
-      'VALUES (?,?,?,?, CASE WHEN ? = 1 AND NOT EXISTS (SELECT 1 FROM glm_regime WHERE coin = ? AND horizon_hours = ? AND origin = 1 AND prediction_ts >= ? AND prediction_ts < ?) THEN 1 ELSE 0 END, ?,?,?,?,?,?,?,?)')
-      .bind(coin, horizon, predictionTs, GLM_REGIME_VERSION, canOrigin, coin, horizon, o7, o7 + D, st.state ?? null, st.cell ?? null, p0,
+      "VALUES (?,?,?,?, CASE WHEN ? = 1 AND NOT EXISTS (SELECT 1 FROM glm_regime WHERE coin = ? AND horizon_hours = ? AND origin = 1 AND state = 'directional' AND regime_version = ? AND prediction_ts >= ? AND prediction_ts < ?) THEN 1 ELSE 0 END, ?,?,?,?,?,?,?,?)")
+      .bind(coin, horizon, predictionTs, GLM_REGIME_VERSION, canOrigin, coin, horizon, GLM_REGIME_VERSION, o7, o7 + D, st.state ?? null, st.cell ?? null, p0,
         l.b ?? null, l.term ?? 0, l.train_n ?? null, JSON.stringify(detail), now).run();
   } catch (e) {
     lanes.regime_audit = /no such table/i.test(errText(e)) ? 'regime_table_missing' : 'regime_write_failed: ' + errText(e).slice(0, 120);

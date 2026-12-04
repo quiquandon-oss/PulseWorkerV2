@@ -16,8 +16,10 @@ visible trend prior, then it learns from resolved outcomes and is reviewed and c
 - **Learning:** two-stage partial pooling (empirical Bayes posterior modes):
   - b_D has prior N(+0.25 or −0.25, 0.25²);
   - u_cell has prior N(0, 0.125²).
-  - The fit is recomputed at each tick from origin rows (the first tick ≥ 07:00 UTC per day) of the same `regime_version`,
-    with outcomes resolved before the tick.
+  - The fit is recomputed at each tick from origin rows of the same `regime_version`, with outcomes resolved before the tick.
+    **Origin** = the first `directional` tick at or after 07:00 UTC, per UTC day and per regime version. A tick in any other
+    state (neutral, mixed, transition, conflict_unknown, ineligible) is written for coverage but never takes the day's origin.
+    An origin of another regime version does not block the current version.
   - `basis` is `prior_dominated` until a direction has 30 resolved origins, then `data`.
 - **Not used in v1:** trend strength, momentum and ATR. They are recorded in `diagnostics` only. They come from the same closes,
   so they are not independent votes. Reversal risk is not modelled. No label uses data after the tick.

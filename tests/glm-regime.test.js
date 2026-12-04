@@ -174,6 +174,22 @@ describe('tick integration (regime lane)', () => {
     expect(rows.map((r) => r.origin)).toEqual([1, 0, 0, 1]);
   });
 
+  it('R9: a first non-directional tick does not consume the origin; the first directional tick does', async () => {
+    await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr(), selection: sel, now: T, fetchImpl: fetchFor(-0.002, -0.002, { '4h': true }) });
+    await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr({ ts: T + H }), selection: sel, now: T + H, fetchImpl: fetchFor(0.002, -0.002) });
+    await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr({ ts: T + 2 * H }), selection: sel, now: T + 2 * H, fetchImpl: fetchFor(-0.002, -0.002) });
+    await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr({ ts: T + 3 * H }), selection: sel, now: T + 3 * H, fetchImpl: fetchFor(-0.002, -0.002) });
+    const rows = d1.db.prepare('SELECT state, origin FROM glm_regime ORDER BY prediction_ts').all();
+    expect(rows).toEqual([{ state: 'conflict_unknown', origin: 0 }, { state: 'transition', origin: 0 }, { state: 'directional', origin: 1 }, { state: 'directional', origin: 0 }]);
+  });
+
+  it('R9: an origin of an older regime version does not block the current version on the same day', async () => {
+    d1.db.prepare('INSERT INTO glm_regime (coin, horizon_hours, prediction_ts, regime_version, origin, state, cell, p0, b, term, train_n, detail_json, created_ts) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run('BTC', 24, T - H, 'glm-regime-0', 1, 'directional', 'down:moderate', 0.45, -0.25, -0.06, 0, '{}', T - H);
+    await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr(), selection: sel, now: T, fetchImpl: fetchFor(-0.002, -0.002) });
+    expect(d1.db.prepare('SELECT origin FROM glm_regime WHERE prediction_ts = ?').get(T).origin).toBe(1);
+  });
+
   it('4 h candles fail: the lane abstains (conflict_unknown), p_up unchanged', async () => {
     const g = await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr(), selection: sel, now: T, fetchImpl: fetchFor(-0.002, -0.002, { '4h': true }) });
     expect(g.lanes.lanes.find((l) => l.lane === 'regime')).toMatchObject({ state: 'conflict_unknown', validity: 'invalid', term: 0 });

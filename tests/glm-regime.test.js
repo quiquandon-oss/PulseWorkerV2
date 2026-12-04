@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { makeD1 } from './replay/d1-sqlite.mjs';
 import { H, CUT, V1_DDL, V2_DDL, seed, mig } from './helpers/glm-fixture.js';
 import { glmTickAdjust, glmRegimeInputs } from '../glm/runner.js';
-import { regimeState, fitRegime, regimeLane, GLM_REGIME_PRIOR, GLM_REGIME_VERSION } from '../glm/regime.js';
+import { regimeState, fitRegime, regimeLane, directionGuard, GLM_REGIME_PRIOR, GLM_REGIME_VERSION } from '../glm/regime.js';
 import { glmLaneFlags } from '../glm/lanes.js';
 import { checkFile } from '../scripts/production-migration.mjs';
 
@@ -78,6 +78,46 @@ describe('regimeLane', () => {
     expect(regimeLane(regimeState(snap('bullish'), null), 0.5, fit, 0.06)).toMatchObject({ validity: 'invalid', term: 0, abstain_reason: 'snapshot_4h_not_ok' });
     expect(regimeLane(regimeState(snap('bullish'), snap('bullish')), NaN, fit, 0.06)).toMatchObject({ validity: 'invalid', abstain_reason: 'no_baseline' });
     expect(regimeLane(regimeState(snap('bullish'), snap('bullish')), 0.5, fit, 0)).toMatchObject({ validity: 'missing', abstain_reason: 'lane_off' });
+  });
+});
+
+describe('per-direction switch-off (owner option B, 2026-12-04)', () => {
+  // Worked example given to Olivier: baseline 0.50, bearish adjustment to 0.44 (b = -0.25, capped at -0.06).
+  const days = (right, wrong, d = 'down') => [
+    ...Array.from({ length: right }, () => ({ cell: d + ':moderate', p0: 0.5, b: d === 'down' ? -0.25 : 0.25, y: d === 'down' ? 0 : 1 })),
+    ...Array.from({ length: wrong }, () => ({ cell: d + ':moderate', p0: 0.5, b: d === 'down' ? -0.25 : 0.25, y: d === 'down' ? 1 : 0 })),
+  ];
+  it('14 right / 16 wrong: worse by 0.0076 > 0.005 -> that direction off', () => {
+    const g = directionGuard(days(14, 16), 0.06);
+    expect(g.down).toMatchObject({ n: 30, off: true });
+    expect(g.down.diff).toBeCloseTo(0.0076, 4);
+    expect(g.up).toMatchObject({ n: 0, off: false });
+  });
+  it('15 / 15: worse by 0.0036, within tolerance -> stays on; 18 / 12 better -> on', () => {
+    expect(directionGuard(days(15, 15), 0.06).down).toMatchObject({ off: false });
+    expect(directionGuard(days(15, 15), 0.06).down.diff).toBeCloseTo(0.0036, 4);
+    expect(directionGuard(days(18, 12), 0.06).down.diff).toBeLessThan(0);
+  });
+  it('fewer than 30 resolved days: never off, however bad', () => {
+    expect(directionGuard(days(0, 29), 0.06).down.off).toBe(false);
+  });
+  it('only the failing direction is off; the other still adjusts', () => {
+    const guard = directionGuard([...days(12, 18, 'up'), ...days(20, 10, 'down')], 0.06);
+    expect(guard.up.off).toBe(true);
+    expect(guard.down.off).toBe(false);
+    const fit = fitRegime([]);
+    const up = regimeLane(regimeState(snap('bullish'), snap('bullish')), 0.5, fit, 0.06, null, { guard });
+    const down = regimeLane(regimeState(snap('bearish'), snap('bearish')), 0.5, fit, 0.06, null, { guard });
+    expect(up).toMatchObject({ validity: 'valid', term: 0, abstain_reason: 'direction_switched_off', would_term: 0.06, b: 0.25 });
+    expect(up.guard).toMatchObject({ n: 30, off: true });
+    expect(down).toMatchObject({ term: -0.06, direction: 'DOWN' });
+  });
+  it('manual switch GLM_REGIME_DIRECTIONS: "up" disables bearish only', () => {
+    expect(glmLaneFlags({ GLM_REGIME_DIRECTIONS: 'up' }).regimeDirections).toEqual(['up']);
+    expect(glmLaneFlags({}).regimeDirections).toEqual(['up', 'down']);
+    expect(glmLaneFlags({ GLM_REGIME_DIRECTIONS: '' }).regimeDirections).toEqual([]);
+    const l = regimeLane(regimeState(snap('bearish'), snap('bearish')), 0.5, fitRegime([]), 0.06, null, { enabled: ['up'] });
+    expect(l).toMatchObject({ term: 0, abstain_reason: 'direction_disabled_config', would_term: -0.06 });
   });
 });
 
@@ -161,7 +201,7 @@ describe('tick integration (regime lane)', () => {
     expect(r.fit[row.detail_json ? JSON.parse(row.detail_json).state.cell : 'x'].n).toBe(1);
     const spy = { prepare: (sql) => { const st = d1.binding.prepare(sql); return { bind: (...a) => ({ all: async () => { const res = await st.bind(...a).all(); spy.rows = res.results; return res; } }) }; } };
     await glmRegimeInputs(spy, T + 2 * D, 0.5, 0.06, T + 2 * D, fetchFor(-0.002, -0.002));
-    expect(spy.rows).toEqual([{ cell: JSON.parse(row.detail_json).state.cell, p0: 0.62, y: 0 }]);
+    expect(spy.rows).toEqual([{ cell: JSON.parse(row.detail_json).state.cell, p0: 0.62, b: -0.25, y: 0 }]);
   });
 
   it('second tick the same day is not an origin; a tick before 07:00 is never an origin', async () => {
@@ -212,6 +252,25 @@ describe('tick integration (regime lane)', () => {
     const r = await glmRegimeInputs(d1.binding, T, 0.45, 0.06, T, fetchFor(-0.002, -0.002));
     expect(r.fit['down:moderate'].n).toBe(120);
     expect(r.fit['down:moderate'].b).toBeGreaterThan(0);
+  });
+
+  it('tick: a bearish direction switched off by its record serves the baseline, b still stored for scoring', async () => {
+    const ins = d1.db.prepare('INSERT INTO glm_regime (coin, horizon_hours, prediction_ts, regime_version, origin, state, cell, p0, b, term, train_n, detail_json, created_ts) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
+    const insP = d1.db.prepare('INSERT INTO predictions (ts, target_ts, p_up, horizon_hours, realized_up, resolved_ts) VALUES (?,?,?,?,?,?)');
+    for (let k = 1; k <= 30; k++) {
+      const ts = T - (k + 1) * D;
+      ins.run('BTC', 24, ts, GLM_REGIME_VERSION, 1, 'directional', 'down:moderate', 0.5, -0.25, -0.06, 0, '{}', ts);
+      insP.run(ts, ts + D, 0.5, 24, k <= 18 ? 1 : 0, ts + D + H);   // bearish call right on only 12 of 30 days
+    }
+    const g = await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr(), selection: sel, now: T, fetchImpl: fetchFor(-0.002, -0.002) });
+    const lane = g.lanes.lanes.find((l) => l.lane === 'regime');
+    expect(lane).toMatchObject({ abstain_reason: 'direction_switched_off', term: 0 });
+    expect(lane.guard).toMatchObject({ n: 30, off: true });
+    expect(g.final_p_up).toBe(0.45);
+    const row = d1.db.prepare('SELECT b, term, origin FROM glm_regime WHERE prediction_ts = ?').get(T);
+    expect(row.term).toBe(0);
+    expect(Number.isFinite(row.b)).toBe(true);
+    expect(row.origin).toBe(1);
   });
 
   it('regime table missing (migration 0037 not applied): prior only, adjustment still served, failure recorded', async () => {

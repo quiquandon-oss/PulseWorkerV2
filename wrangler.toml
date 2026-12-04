@@ -94,7 +94,10 @@ GLM_TOTAL_CAP = "0.10"
 # resolved daily origins in glm_regime (migration 0037). Term capped at GLM_REGIME_LANE_CAP; total with the other lanes capped at
 # GLM_TOTAL_CAP; no-flip and 0.02/0.98 still apply. Kill switch: GLM_REGIME_LANE_CAP = "0" (tick exactly as before when the
 # Foufi and source lane caps are also "0").
+# Per-direction switch-off (owner option B, 2026-12-04): automatic in code (>= 30 resolved days in a direction and regime-only
+# Brier worse than baseline by > 0.005 -> only that direction stops). Manual override: GLM_REGIME_DIRECTIONS = "up" | "down" | "".
 GLM_REGIME_LANE_CAP = "0.06"
+GLM_REGIME_DIRECTIONS = "up,down"
 GLM_V1_FAMILIES = "0"
 # OD-23 (2026-11-22): up to 10 GLM analyses a day (07:00 + 9 scheduled hours, ~95 Neurons actual / ~205 reserved each).
 GLM_DAILY_NEURONS = "5000"

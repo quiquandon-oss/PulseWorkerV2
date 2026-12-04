@@ -23,6 +23,11 @@ export const GLM_REGIME_VERSION = 'glm-regime-1';
 export const GLM_REGIME_PRIOR = Object.freeze({ up: 0.25, down: -0.25, tau: 0.25, tauCell: 0.125 });
 // Below this many resolved origins in a direction, the coefficient is reported as prior-dominated (operator status).
 export const GLM_REGIME_DATA_MIN = 30;
+// Per-direction switch-off (OWNER DECISION Olivier 2026-12-04, option B: only the failing direction). A direction is off
+// while, over its resolved origins (at least minN), the regime-only Brier is worse than the baseline Brier by more than
+// maxWorse. Evaluated at every tick on what the adjustment WOULD have served at each origin (b in force then), so a
+// switched-off direction comes back by itself if its would-be record recovers. Manual override: GLM_REGIME_DIRECTIONS.
+export const GLM_REGIME_GUARD = Object.freeze({ minN: 30, maxWorse: 0.005 });
 export const GLM_REGIME_LIMITS = Object.freeze({ trainRows: 400, newtonIter: 25, pClamp: 1e-6 });
 export const GLM_REGIME_CELLS = Object.freeze(['up:low', 'up:moderate', 'up:elevated', 'down:low', 'down:moderate', 'down:elevated']);
 
@@ -98,8 +103,29 @@ export function fitRegime(rows, prior = GLM_REGIME_PRIOR) {
   return out;
 }
 
+// Per-direction guard. rows: [{ cell, p0, b, y }] resolved origins (b = coefficient used at that origin). Returns
+// { up: { n, brier_baseline, brier_regime, diff, off }, down: {...} }.
+export function directionGuard(rows, cap, guard = GLM_REGIME_GUARD) {
+  const out = {};
+  for (const d of ['up', 'down']) {
+    const rs = (rows || []).filter((r) => r && typeof r.cell === 'string' && r.cell.startsWith(d + ':') && Number.isFinite(r.b)
+      && r.p0 > 0 && r.p0 < 1 && (r.y === 0 || r.y === 1));
+    let sb = 0, sr = 0;
+    for (const r of rs) {
+      const t = Math.max(-cap, Math.min(cap, sigmoid(logit(r.p0) + r.b) - r.p0));
+      const pr = Math.min(0.98, Math.max(0.02, r.p0 + t));
+      sb += (r.p0 - r.y) ** 2; sr += (pr - r.y) ** 2;
+    }
+    const n = rs.length;
+    const diff = n ? (sr - sb) / n : null;
+    out[d] = { n, brier_baseline: n ? r6(sb / n) : null, brier_regime: n ? r6(sr / n) : null, diff: diff == null ? null : r6(diff),
+      off: n >= guard.minN && diff > guard.maxWorse };
+  }
+  return out;
+}
+
 // Lane record in the glm/lanes.js shape. Only a directional state with a fitted cell moves p_up.
-export function regimeLane(st, p0, fit, cap, tickTs = null) {
+export function regimeLane(st, p0, fit, cap, tickTs = null, { guard = null, enabled = ['up', 'down'] } = {}) {
   // observed_ts = close of the latest closed 1 d candle (market time of the feature). first_available_ts = when this Worker
   // calculated the snapshot from the fetched candles (system availability, review T1); never earlier than the close.
   const close1d = st && st.prov_1d ? st.prov_1d.latest_close_ts : null;
@@ -117,7 +143,12 @@ export function regimeLane(st, p0, fit, cap, tickTs = null) {
   const f = fit && fit[st.cell];
   if (!f) return { ...base, validity: 'invalid', abstain_reason: 'no_fit' };
   const pA = sigmoid(logit(p0) + f.b);
-  const term = r6(Math.max(-cap, Math.min(cap, pA - p0)));
-  return { ...base, validity: 'valid', direction: term > 0 ? 'UP' : term < 0 ? 'DOWN' : 'NONE', term, abstain_reason: term ? null : 'zero_term',
-    b: f.b, b_dir: f.b_dir, train_n: f.n, train_n_dir: f.n_dir, basis: f.basis, p_a: r6(pA) };
+  const would = r6(Math.max(-cap, Math.min(cap, pA - p0)));
+  const fitInfo = { b: f.b, b_dir: f.b_dir, train_n: f.n, train_n_dir: f.n_dir, basis: f.basis, p_a: r6(pA), would_term: would,
+    guard: guard ? guard[st.d] ?? null : null };
+  // Direction switched off: valid record, term 0, b kept (the guard keeps scoring what it would have done).
+  if (!enabled.includes(st.d)) return { ...base, ...fitInfo, validity: 'valid', term: 0, abstain_reason: 'direction_disabled_config' };
+  if (guard && guard[st.d] && guard[st.d].off) return { ...base, ...fitInfo, validity: 'valid', term: 0, abstain_reason: 'direction_switched_off' };
+  return { ...base, ...fitInfo, validity: 'valid', direction: would > 0 ? 'UP' : would < 0 ? 'DOWN' : 'NONE', term: would,
+    abstain_reason: would ? null : 'zero_term' };
 }

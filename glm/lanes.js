@@ -41,7 +41,10 @@ export function glmLaneFlags(env) {
   const sourceCap = cap('GLM_SOURCE_LANE_CAP');
   const totalCap = cap('GLM_TOTAL_CAP');
   const regimeCap = cap('GLM_REGIME_LANE_CAP');   // QUI-16 regime lane (glm/regime.js), owner decision 2026-12-04
-  return { foufiCap, sourceCap, regimeCap, totalCap, enabled: totalCap > 0 && (foufiCap > 0 || sourceCap > 0 || regimeCap > 0) };
+  // Manual per-direction switch for the regime lane: "up,down" (default), "up", "down" or "" (both off).
+  const rd = env.GLM_REGIME_DIRECTIONS;
+  const regimeDirections = rd === undefined || rd === null ? ['up', 'down'] : String(rd).split(',').map((x) => x.trim()).filter((x) => x === 'up' || x === 'down');
+  return { foufiCap, sourceCap, regimeCap, regimeDirections, totalCap, enabled: totalCap > 0 && (foufiCap > 0 || sourceCap > 0 || regimeCap > 0) };
 }
 
 // Foufi lane: BTC score +-1 -> +-cap/2, +-2 -> +-cap. Needs WP1 evidence (at least one verbatim quote with timestamp).

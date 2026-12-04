@@ -62,5 +62,18 @@ The weekly record has 5 items:
 - errors;
 - the proposed action: none, or a recommendation to Olivier.
 
-**Rollback proposal (owner decision pending):** set `GLM_REGIME_LANE_CAP = "0"` if, after 30 or more resolved directional
-origins in a direction, the regime-only Brier is worse than the baseline Brier by more than 0.005 in that direction.
+## Per-direction switch-off (OWNER DECISION Olivier 2026-12-04, option B)
+- **Rule, automatic in code (`directionGuard`):** bullish and bearish are scored separately at every tick. The score uses the
+  resolved origins of that direction, with the b in force at each origin, as regime-only vs baseline Brier. If a direction has
+  30 or more resolved origins and its regime-only Brier is worse than the baseline Brier by more than 0.005, **only that
+  direction** stops moving p_up (term 0, `abstain_reason = direction_switched_off`). The other direction continues.
+- **Coming back:** a switched-off direction keeps its b and its would-be term (`would_term`) in each record. The guard keeps
+  scoring what it would have served. If its record recovers to within 0.005, it switches back on by itself.
+- **Worked example** (baseline 0.50, bearish adjustment to 0.44, 30 resolved bearish days):
+  - right on 14 of 30 → average Brier worse by 0.0076 → bearish off;
+  - right on 15 of 30 → worse by 0.0036 → stays on;
+  - right on 18 of 30 → better → on.
+- **Manual override:** `GLM_REGIME_DIRECTIONS = "up"` (bullish only), `"down"` (bearish only) or `""` (both off).
+  The default is both. `GLM_REGIME_LANE_CAP = "0"` stops the whole lane.
+- **Visibility:** each lane record carries `guard` (n, baseline Brier, regime Brier, difference, off). The weekly review
+  reports it, and a switch-off is reported on QUI-16 when it happens.

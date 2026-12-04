@@ -103,6 +103,7 @@ describe('production wrangler.toml: GLM is OFF; the collector is ON behind its s
         GLM_SOURCE_LANE_CAP: '0',               // after WP2 and migration 0036 evidence (approved weights 0.06 / 0.02 / 0.10)
         GLM_TOTAL_CAP: '0.10',                  // total cap with the regime lane on (owner decision 2026-12-04)
         GLM_REGIME_LANE_CAP: '0.06',            // QUI-16 regime lane, prior +-0.25 logit, learns from glm_regime (0037)
+        GLM_REGIME_DIRECTIONS: 'up,down',       // owner option B: per-direction switch-off (automatic guard + manual override)
         GLM_V1_FAMILIES: '0',                   // narrative / positioning qualification families, off until activation
         GLM_DAILY_NEURONS: '5000',              // OD-23: GLM's own Neuron cap (up to 10 analyses a day), shared atomic ledger
         GLM_CONTRACT: 'compact',                // OD-25: compact contract on every run (ramp measured 2026-11-27)

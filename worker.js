@@ -15,6 +15,7 @@ import { handleQui11StatusRoute } from './qui11/status.js';
 import { handleTechnicalRoute } from './technical/api.js';
 import { glmDailySignalRun, glmTickAdjust, handleGlmRoutes, glmTickProbe, glmStagingProbesEnabled, glmForecastTrigger, glmRecordCoveredByDaily, glmScheduledRun, glmRunHours, GLM_SCHEDULE_CRON } from './glm/runner.js';
 import { fetchChronosLedger } from './glm/adapters.js';
+import { servedCoreP } from './served-p.js';
 import { getOpsHealth } from './observability/ops-health.js';
 import { handleCmcRoutes } from './cmc/api.js';
 import { sv2fModelSource, sv2fForecastSource, sv2fGlm, sv2ForecastResearch, SV2F_EVAL_WINDOW_MS, SV2F_VERSION } from './sentiment-v2/forecast-family.js';
@@ -805,6 +806,7 @@ async function runPrediction(env, horizonHours = 24, { persist = true, claimToke
     horizon_hours: horizonHours,
     p_up: Number(pUp.toFixed(3)),
     calibrated_p_up: Number(calibratedPUp.toFixed(3)),
+    ...servedCoreP(Number(pUp.toFixed(3)), Number(calibratedPUp.toFixed(3))),
     calibrated_conditional_p_up: calibratedConditionalPUp != null ? Number(calibratedConditionalPUp.toFixed(3)) : null,
     conditional_calibration_n_neighbors: conditionalResult ? conditionalResult.n_neighbors : null,
     trend_strength: Number(trend.toFixed(3)),
@@ -991,7 +993,7 @@ async function runEthPrediction(env, horizonHours = 24, { persist = true, claimT
 
   return {
     ok: true, status: 'ok', prediction_id: insert ? insert.meta.last_row_id : null, persisted: persist, ts: nowTs, horizon_hours: horizonHours,
-    p_up: Number(pUp.toFixed(3)), calibrated_p_up: Number(calibratedPUp.toFixed(3)), trend_strength: Number(trend.toFixed(3)),
+    p_up: Number(pUp.toFixed(3)), calibrated_p_up: Number(calibratedPUp.toFixed(3)), ...servedCoreP(Number(pUp.toFixed(3)), Number(calibratedPUp.toFixed(3))), trend_strength: Number(trend.toFixed(3)),
     n_analogs: resolved.length, median_analog_return_pct: Number(median.toFixed(2)),
     return_range_pct: [Number(p25.toFixed(2)), Number(p75.toFixed(2))], eth_price_now: today.eth_price, features,
     top_analogs: resolved.slice(0, 5).map(r => ({ date: new Date(r.analog_ts).toISOString().slice(0, 10), return_pct: Number(r.return_pct.toFixed(2)) })),
@@ -5990,7 +5992,7 @@ async function runLinkPrediction(env, horizonHours = 24, { persist = true, claim
 
   return {
     ok: true, status: 'ok', prediction_id: insert ? insert.meta.last_row_id : null, persisted: persist, ts: nowTs, horizon_hours: horizonHours,
-    p_up: Number(pUp.toFixed(3)), calibrated_p_up: Number(calibratedPUp.toFixed(3)), trend_strength: Number(trend.toFixed(3)),
+    p_up: Number(pUp.toFixed(3)), calibrated_p_up: Number(calibratedPUp.toFixed(3)), ...servedCoreP(Number(pUp.toFixed(3)), Number(calibratedPUp.toFixed(3))), trend_strength: Number(trend.toFixed(3)),
     n_analogs: resolved.length,
     median_analog_return_pct: Number(median.toFixed(2)),
     return_range_pct: [Number(p25.toFixed(2)), Number(p75.toFixed(2))],

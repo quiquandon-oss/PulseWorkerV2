@@ -30,8 +30,11 @@ export const GLM_READ_QUERIES = Object.freeze([
     args: (c) => [c] },
   { key: 'v1_foufi', rowsBound: 10, sql:
     'SELECT video_id, published_ts, title, url, transcript_status, summary_json, overall_lean, fetched_ts, video_type, special_edition, error_message ' +
-    'FROM foufi_digest ORDER BY rowid DESC LIMIT 10',
-    args: () => [] },
+    // QUI-16 point-in-time: only rows published AND fetched (first available to the system) at or before the cutoff can
+    // take one of the slots; deterministic order (publication time, then video_id).
+    'FROM foufi_digest WHERE published_ts IS NOT NULL AND fetched_ts IS NOT NULL AND published_ts <= ? AND fetched_ts <= ? ' +
+    'ORDER BY published_ts DESC, video_id DESC LIMIT 10',
+    args: (c) => [c, c] },
   { key: 'v1_catalysts', rowsBound: 20, sql:
     'SELECT id, ts, coin, price_move_pct, headline_matched, headline_source, extracted_reason, verdict, category, direction, ' +
     'source_url, discovery_timestamp, confidence, first_public_timestamp, investigation_id, source_grounded, timestamp_source ' +
@@ -342,7 +345,7 @@ export function normV1Foufi(rows, cutoffTs, { keep = 3, v1Families = false } = {
   // is reported (as an invalid item, excluded with its reason) instead of silently disappearing.
   const usable = rows
     .filter((r) => validTs(r.published_ts) != null)
-    .sort((a, b) => b.published_ts - a.published_ts)
+    .sort((a, b) => b.published_ts - a.published_ts || String(b.video_id).localeCompare(String(a.video_id)))
     .slice(0, keep);
   for (const r of usable) {
     const key = `src:youtube:${r.video_id}`;
@@ -354,7 +357,9 @@ export function normV1Foufi(rows, cutoffTs, { keep = 3, v1Families = false } = {
       // QUI-16: a video with WP1 verbatim quotes (timestamped, checkable) is family 'narrative'; otherwise 'news' as before.
       family: v1Families && verified ? 'narrative' : undefined,
       origin: 'youtube', table: 'foufi_digest', record_id: r.video_id, independence_key: key, asset_scope: ['*'],
-      times: times({ published_ts: r.published_ts, retrieved_ts: r.fetched_ts }, ['published_ts']),
+      // Operational first availability = when V1 fetched the video (fetched_ts), never the publication time: no fallback.
+      // published_ts stays in times.published_ts (public time, a separately labelled estimand).
+      times: times({ published_ts: r.published_ts, retrieved_ts: r.fetched_ts }, ['retrieved_ts']),
       content: { kind: 'video', host: host(r.url), title: sanitizeText(r.title, 160), video_type: r.video_type ?? null,
         transcript_available: false,
         // The quotes enter the package only with GLM_V1_FAMILIES = "1": with the flag off the package is byte-identical to before.

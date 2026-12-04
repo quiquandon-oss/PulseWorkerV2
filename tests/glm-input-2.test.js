@@ -73,7 +73,9 @@ describe('Gemini evidence chains', () => {
     expect(items.find((i) => i.provenance_class === 'gemini_interpretation').times.first_available_ts).toBe(CUT + 2 * H);
     expect(kept.some((i) => i.provenance_class === 'gemini_interpretation')).toBe(false);
     expect(excluded.some((e) => e.ref === 'gem:foufi:v' && e.reason === 'after_cutoff')).toBe(true);
-    expect(kept.some((i) => i.ref === 'src:youtube:v')).toBe(true);   // the video itself was public
+    // QUI-16 operational availability: the video metadata is also first available at fetch time, not publication.
+    expect(kept.some((i) => i.ref === 'src:youtube:v')).toBe(false);
+    expect(items.find((i) => i.ref === 'src:youtube:v').times.published_ts).toBe(CUT - 5 * H);   // public time kept, labelled
   });
 
   it('every Gemini-derived package item carries content identity, model note and verification status in its lineage', async () => {

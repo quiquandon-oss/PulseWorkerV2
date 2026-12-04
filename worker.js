@@ -12526,6 +12526,36 @@ async function dispatchStalenessAlert(env, fetchImpl = fetch) {
 // unaffected. Unset = enabled (unchanged behaviour).
 function researchFundingDispatchEnabled(env) { return String((env && env.RESEARCH_FUNDING_DISPATCH_ENABLED) ?? '1') !== '0'; }
 
+// QUI-16 option (b) (owner decision 2026-12-04): the hourly Worker cron starts exp004-timesfm.yml at 03:00, 04:00, 05:00
+// and 06:00 UTC until today's BTC 24 h TimesFM forecast exists, so the 07:00 GLM decision run has a live forecast.
+// GitHub's own schedule (best-effort) stays as a fallback. Chronos-2 follows through its workflow_run trigger.
+// Same token as above (RESEARCH_DISPATCH_TOKEN). One bounded D1 read (indexed, LIMIT 1) per due hour. If that read
+// fails, the Worker dispatches anyway: an extra research forecast is harmless, a missing one is the failure we fix.
+// Switch: TIMESFM_DISPATCH_ENABLED = "0" turns it off. Never throws.
+const TIMESFM_DISPATCH_URL = 'https://api.github.com/repos/quiquandon-oss/PulseWorkerV2/actions/workflows/exp004-timesfm.yml/dispatches';
+const TIMESFM_DISPATCH_HOURS = [3, 4, 5, 6];
+
+function timesfmDispatchDue(scheduledTime) {
+  return Number.isFinite(scheduledTime) && TIMESFM_DISPATCH_HOURS.includes(new Date(scheduledTime).getUTCHours());
+}
+
+async function dispatchTimesfmIfMissing(env, scheduledTime, fetchImpl = fetch) {
+  if (!scheduledResearchEnabled(env, 'TIMESFM_DISPATCH_ENABLED')) return { dispatched: false, reason: 'disabled' };
+  if (!env || !env.RESEARCH_DISPATCH_TOKEN) return { dispatched: false, reason: 'no_token' };
+  const dayStart = Math.floor(scheduledTime / 86400000) * 86400000;
+  let exists = null;
+  try {
+    const row = await env.DB.prepare('SELECT 1 AS x FROM experiment_4_timesfm WHERE coin = ? AND horizon_hours = ? AND ts >= ? LIMIT 1')
+      .bind('BTC', 24, dayStart).first();
+    exists = !!row;
+  } catch (err) {
+    logBounded('error', '', ({ evt: 'timesfm_dispatch_check', ok: false, error_message: String(err && err.message || err) }));
+  }
+  if (exists) return { dispatched: false, reason: 'forecast_exists' };
+  const r = await dispatchResearchCollection(env, fetchImpl, TIMESFM_DISPATCH_URL);
+  return { ...r, check: exists === null ? 'check_failed' : 'missing' };
+}
+
 async function dispatchResearchCollection(env, fetchImpl = fetch, url = RESEARCH_DISPATCH.url) {
   if (!env || !env.RESEARCH_DISPATCH_TOKEN) return { dispatched: false, reason: 'no_token' };
   const controller = new AbortController();
@@ -14149,6 +14179,7 @@ export default {
     if (event && event.cron === '0 * * * *') {
       if (researchFundingDispatchEnabled(env)) ctx.waitUntil(dispatchResearchCollection(env)); // independent of the tick's work; never throws
       if (stalenessAlertDue(event.scheduledTime)) ctx.waitUntil(dispatchStalenessAlert(env));
+      if (timesfmDispatchDue(event.scheduledTime)) ctx.waitUntil(dispatchTimesfmIfMissing(env, event.scheduledTime)); // QUI-16 (b); never throws
     }
     let scheduledEnv = withD1Usage(env, usage);
     let memo = null;

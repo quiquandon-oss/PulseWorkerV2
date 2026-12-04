@@ -9,11 +9,13 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = readFileSync(join(ROOT, 'worker.js'), 'utf8');
 const scope = evalInScope(
   extractConstants('RESEARCH_DISPATCH', 'TIMESFM_DISPATCH_URL', 'TIMESFM_DISPATCH_HOURS') + '\n' +
-  extractFunctions('dispatchResearchCollection', 'scheduledResearchEnabled', 'timesfmDispatchDue', 'dispatchTimesfmIfMissing'), {});
+  extractFunctions('dispatchResearchCollection', 'scheduledResearchEnabled', 'timesfmDispatchDue', 'dispatchTimesfmIfMissing',
+    'newD1Usage', 'd1Sig', 'noteD1Sig', 'noteD1Result', 'instrumentD1Statement', 'instrumentD1', 'withD1Usage'), {});
 const quiet = () => { const l = console.log, e = console.error; console.log = () => {}; console.error = () => {}; return () => { console.log = l; console.error = e; }; };
 const T = Date.UTC(2026, 11, 5, 3, 0, 0);
 const DAY = Date.UTC(2026, 11, 5);
-const db = (row, seen = {}) => ({ prepare(sql) { seen.sql = sql; return { bind(...a) { seen.args = a; return { first: async () => { if (row instanceof Error) throw row; return row; } }; } }; } });
+// Mock D1: all() returns { results, meta } like the real binding.
+const db = (row, seen = {}) => ({ prepare(sql) { seen.sql = sql; return { bind(...a) { seen.args = a; return { all: async () => { if (row instanceof Error) throw row; return { results: row ? [row] : [], meta: { rows_read: 1, rows_written: 0 } }; } }; } }; } });
 
 describe('timesfmDispatchDue', () => {
   it('is due at 03, 04, 05 and 06 UTC only', () => {
@@ -60,8 +62,26 @@ describe('dispatchTimesfmIfMissing', () => {
       expect(await scope.dispatchTimesfmIfMissing({ RESEARCH_DISPATCH_TOKEN: 't', DB: db(null) }, T, async () => { throw new Error('down'); })).toEqual({ dispatched: false, reason: 'error', check: 'missing' });
     } finally { restore(); }
   });
-  it('production ships it on, wired to the hourly cron', () => {
+  it('the existence read is counted in scheduled D1 usage (metered DB)', async () => {
+    const usage = scope.newD1Usage();
+    const env = scope.withD1Usage({ RESEARCH_DISPATCH_TOKEN: 't', DB: db({ x: 1 }) }, usage);
+    const r = await scope.dispatchTimesfmIfMissing(env, T, async () => { throw new Error('must not be called'); });
+    expect(r).toEqual({ dispatched: false, reason: 'forecast_exists' });
+    expect(usage.statements).toBe(1);
+    expect(usage.rows_read).toBe(1);
+    expect(usage.without_meta).toBe(0);
+    expect([...usage.bySig.keys()][0]).toMatch(/^SELECT 1 AS x FROM experiment_4_timesfm/);
+  });
+  it('production ships it on, wired to the hourly cron with the metered env and the tracked context', () => {
     expect(readFileSync(join(ROOT, 'wrangler.toml'), 'utf8')).toMatch(/^TIMESFM_DISPATCH_ENABLED = "1"$/m);
-    expect(SRC).toMatch(/\n\s*if \(timesfmDispatchDue\(event\.scheduledTime\)\) ctx\.waitUntil\(dispatchTimesfmIfMissing\(env, event\.scheduledTime\)\);/);
+    const start = SRC.indexOf('async scheduled(event, env, ctx) {', SRC.indexOf('export default {'));
+    const body = SRC.slice(start, SRC.indexOf('\n  },\n', start));
+    const call = "trackingCtx.waitUntil(dispatchTimesfmIfMissing(scheduledEnv, event.scheduledTime))";
+    expect(body).toContain("if (event && event.cron === '0 * * * *' && timesfmDispatchDue(event.scheduledTime)) " + call);
+    // after the metered env exists, before the tick runs, and before the usage report waits on `pending`
+    expect(body.indexOf('let scheduledEnv = withD1Usage(env, usage);')).toBeLessThan(body.indexOf(call));
+    expect(body.indexOf(call)).toBeLessThan(body.indexOf('Promise.allSettled(pending)'));
+    expect(body).not.toContain('dispatchTimesfmIfMissing(env,');   // never the raw, unmetered env
+    expect(body.split('dispatchTimesfmIfMissing(').length - 1).toBe(1);   // one call site only
   });
 });

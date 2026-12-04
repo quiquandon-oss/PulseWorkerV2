@@ -57,7 +57,7 @@ describe('dispatchResearchCollection', () => {
   it('is wired to the hourly cron only, outside the tick handlers', () => {
     const start = SRC.indexOf('async scheduled(event, env, ctx) {', SRC.indexOf('export default {'));
     const body = SRC.slice(start, SRC.indexOf('\n  },\n', start));
-    expect(body).toMatch(/if \(event && event\.cron === '0 \* \* \* \*'\) \{\s*if \(researchFundingDispatchEnabled\(env\)\) ctx\.waitUntil\(dispatchResearchCollection\(env\)\);[^\n]*\n\s*if \(stalenessAlertDue\(event\.scheduledTime\)\) ctx\.waitUntil\(dispatchStalenessAlert\(env\)\);\s*if \(timesfmDispatchDue\(event\.scheduledTime\)\) ctx\.waitUntil\(dispatchTimesfmIfMissing\(env, event\.scheduledTime\)\);[^\n]*\n\s*\}/);
+    expect(body).toMatch(/if \(event && event\.cron === '0 \* \* \* \*'\) \{\s*if \(researchFundingDispatchEnabled\(env\)\) ctx\.waitUntil\(dispatchResearchCollection\(env\)\);[^\n]*\n\s*if \(stalenessAlertDue\(event\.scheduledTime\)\) ctx\.waitUntil\(dispatchStalenessAlert\(env\)\);\s*\}/);
   });
 });
 

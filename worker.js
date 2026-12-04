@@ -12545,9 +12545,9 @@ async function dispatchTimesfmIfMissing(env, scheduledTime, fetchImpl = fetch) {
   const dayStart = Math.floor(scheduledTime / 86400000) * 86400000;
   let exists = null;
   try {
-    const row = await env.DB.prepare('SELECT 1 AS x FROM experiment_4_timesfm WHERE coin = ? AND horizon_hours = ? AND ts >= ? LIMIT 1')
-      .bind('BTC', 24, dayStart).first();
-    exists = !!row;
+    const r = await env.DB.prepare('SELECT 1 AS x FROM experiment_4_timesfm WHERE coin = ? AND horizon_hours = ? AND ts >= ? LIMIT 1')
+      .bind('BTC', 24, dayStart).all();   // all(), not first(): D1 usage accounting records rows_read from its meta
+    exists = !!(r && r.results && r.results.length);
   } catch (err) {
     logBounded('error', '', ({ evt: 'timesfm_dispatch_check', ok: false, error_message: String(err && err.message || err) }));
   }
@@ -14179,9 +14179,10 @@ export default {
     if (event && event.cron === '0 * * * *') {
       if (researchFundingDispatchEnabled(env)) ctx.waitUntil(dispatchResearchCollection(env)); // independent of the tick's work; never throws
       if (stalenessAlertDue(event.scheduledTime)) ctx.waitUntil(dispatchStalenessAlert(env));
-      if (timesfmDispatchDue(event.scheduledTime)) ctx.waitUntil(dispatchTimesfmIfMissing(env, event.scheduledTime)); // QUI-16 (b); never throws
     }
     let scheduledEnv = withD1Usage(env, usage);
+    // QUI-16 (b): metered DB (scheduled D1 usage counts the read) and tracked, so usage is recorded after it settles.
+    if (event && event.cron === '0 * * * *' && timesfmDispatchDue(event.scheduledTime)) trackingCtx.waitUntil(dispatchTimesfmIfMissing(scheduledEnv, event.scheduledTime)); // never throws
     let memo = null;
     if (scheduledEnv && scheduledEnv.DB && env.TICK_READ_MEMO !== '0') {
       memo = makeTickReadMemo(scheduledEnv.DB);

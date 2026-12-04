@@ -36,7 +36,7 @@ describe('regimeState (C6 table)', () => {
 describe('fitRegime (prior + data)', () => {
   it('no data: b = prior mean (the trend shows from day 1)', () => {
     const f = fitRegime([]);
-    expect(f['up:low']).toEqual({ b: GLM_REGIME_PRIOR.up, n: 0, prior: 0.25 });
+    expect(f['up:low']).toMatchObject({ b: GLM_REGIME_PRIOR.up, b_dir: 0.25, u: 0, n: 0, n_dir: 0, prior: 0.25, basis: 'prior_dominated' });
     expect(f['down:elevated'].b).toBe(-0.25);
   });
   it('data moves b away from the prior, more data moves it further', () => {
@@ -50,6 +50,15 @@ describe('fitRegime (prior + data)', () => {
   it('balanced outcomes around a correct baseline pull b toward 0', () => {
     const rows = Array.from({ length: 400 }, (_, i) => ({ cell: 'up:moderate', p0: 0.5, y: i % 2 }));
     expect(Math.abs(fitRegime(rows)['up:moderate'].b)).toBeLessThan(0.05);
+  });
+  it('partial pooling (R2): a sparse cell follows its direction; one row cannot move a cell far', () => {
+    const many = Array.from({ length: 200 }, () => ({ cell: 'up:moderate', p0: 0.5, y: 0 }));
+    const f = fitRegime([...many, { cell: 'up:low', p0: 0.5, y: 1 }]);
+    expect(f['up:moderate'].b).toBeLessThan(0);                       // data reversed the bullish prior
+    expect(f['up:elevated'].b).toBe(f['up:moderate'].b_dir);           // no own data: direction effect only
+    expect(Math.abs(f['up:low'].u)).toBeLessThan(0.02);                // one row: tiny deviation
+    expect(f['up:moderate'].basis).toBe('data');
+    expect(f['down:low']).toMatchObject({ b: -0.25, basis: 'prior_dominated' });   // other direction untouched
   });
   it('invalid rows are ignored', () => {
     expect(fitRegime([{ cell: 'up:low', p0: 0, y: 1 }, { cell: 'up:low', p0: 0.5, y: null }, null])['up:low'].n).toBe(0);
@@ -118,6 +127,13 @@ describe('tick integration (regime lane)', () => {
     expect(g.lanes.terms.regime).toBe(lane.term);
     expect(g.final_p_up).toBeCloseTo(0.45 + lane.term, 6);
     expect(g.final_p_up).toBeLessThan(0.45);
+    expect(lane.observed_ts).toBe(lane.prov_1d.latest_close_ts);
+    expect(lane.age_h).toBeGreaterThan(0);
+    expect(lane.age_h).toBeLessThanOrEqual(24.25);
+    expect(lane.prov_4h).toMatchObject({ status: 'ok', freshness: 'fresh' });
+    expect(lane.basis).toBe('prior_dominated');
+    const det = JSON.parse(d1.db.prepare('SELECT detail_json FROM glm_regime').get().detail_json);
+    expect(det.baseline).toEqual({ p0: 0.45, source: expect.any(String), chosen_variant: 'original' });
     const r = d1.db.prepare('SELECT regime_version, origin, state, cell, p0, b, term FROM glm_regime').get();
     expect(r).toMatchObject({ regime_version: GLM_REGIME_VERSION, origin: 1, state: 'directional', p0: 0.45, b: -0.25, term: lane.term });
     expect(d1.db.prepare('SELECT final_p_up FROM glm_adjustments').get().final_p_up).toBe(g.final_p_up);
@@ -147,7 +163,9 @@ describe('tick integration (regime lane)', () => {
       ins.run('BTC', 24, ts, GLM_REGIME_VERSION, 1, 'directional', 'down:moderate', 0.45, -0.25, -0.06, 0, '{}', ts);
       insP.run(ts, ts + D, 0.45, 24, 1, ts + D + H);
     }
-    // not a learning sample: resolved after the tick, not an origin, not directional
+    // not learning samples: another mapping version; resolved after the tick
+    insP.run(T - 200 * D, T - 199 * D, 0.45, 24, 1, T - 198 * D);
+    ins.run('BTC', 24, T - 200 * D, 'glm-regime-0', 1, 'directional', 'down:moderate', 0.45, -0.25, -0.06, 0, '{}', T);
     insP.run(T - D + H, T + H, 0.45, 24, 1, T + 2 * H);
     ins.run('BTC', 24, T - D + H, GLM_REGIME_VERSION, 1, 'directional', 'down:moderate', 0.45, -0.25, -0.06, 0, '{}', T);
     const r = await glmRegimeInputs(d1.binding, T, 0.45, 0.06, T, fetchFor(-0.002, -0.002));

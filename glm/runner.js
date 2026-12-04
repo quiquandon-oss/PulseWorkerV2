@@ -566,7 +566,7 @@ export async function glmTickAdjust(env, { coin, horizon, predictResult, selecti
         caps: { foufi: lf.foufiCap, source: lf.sourceCap, total: c.total_cap, glm: r0.cap }, glm: { raw_term: r0.raw_term || 0, reason: r0.reason },
         lanes: recs, terms: c.terms, raw: c.raw, total: c.total, flip_capped: c.flip_capped, total_capped: c.total_capped, reason: c.reason,
         read_errors: inputs.errors.length ? inputs.errors : undefined };
-      if (regime) await glmRegimeWrite(db, { coin, horizon, predictionTs, p0: base.baseline_p_up, regime, now, lanes });
+      if (regime) await glmRegimeWrite(db, { coin, horizon, predictionTs, p0: base.baseline_p_up, baselineSource: base.baseline_source, chosenVariant: base.chosen_variant ?? null, regime, now, lanes });
       // reason stays one code the existing UI knows: the GLM reason when no lane moved p_up, otherwise the composition reason
       // (applied | applied_total_capped | applied_no_flip_capped). The GLM reason is always kept in lanes.glm.reason.
       r = { ...r0, applied: c.applied, final_p_up: c.final_p_up, reason: c.reason === 'no_lane_input' ? r0.reason : c.reason };
@@ -613,22 +613,24 @@ export async function glmRegimeInputs(db, tickTs, p0, cap, now = Date.now(), fet
   } catch (e) { st = { state: 'ineligible', reason: 'snapshot_error: ' + errText(e).slice(0, 80) }; }
   try {
     const res = await db.prepare('SELECT r.cell AS cell, r.p0 AS p0, p.realized_up AS y FROM glm_regime r JOIN predictions p ON p.ts = r.prediction_ts AND p.horizon_hours = r.horizon_hours ' +
-      "WHERE r.coin = 'BTC' AND r.horizon_hours = 24 AND r.origin = 1 AND r.state = 'directional' AND p.realized_up IS NOT NULL AND p.resolved_ts < ? " +
-      'ORDER BY r.prediction_ts DESC LIMIT ' + GLM_REGIME_LIMITS.trainRows).bind(tickTs).all();
+      "WHERE r.coin = 'BTC' AND r.horizon_hours = 24 AND r.origin = 1 AND r.state = 'directional' AND r.regime_version = ? " +
+      'AND r.prediction_ts < ? AND p.realized_up IS NOT NULL AND p.resolved_ts < ? ' +
+      'ORDER BY r.prediction_ts DESC LIMIT ' + GLM_REGIME_LIMITS.trainRows).bind(GLM_REGIME_VERSION, tickTs, tickTs).all();
     rows = ((res && res.results) || []).map((r) => ({ cell: r.cell, p0: Number(r.p0), y: Number(r.y) }));
   } catch (e) { trainError = /no such table/i.test(errText(e)) ? 'regime_table_missing' : 'train_read_failed: ' + errText(e).slice(0, 120); }
   fit = fitRegime(rows);
-  const lane = regimeLane(st, p0, fit, cap);
+  const lane = regimeLane(st, p0, fit, cap, tickTs);
   return { lane: trainError ? { ...lane, train_error: trainError } : lane, state: st, fit };
 }
 
 // One glm_regime row per tick (migration 0037). origin = 1 for the first tick at or after 07:00 UTC in its 24 h window: that
 // row is a learning sample once its outcome resolves. A write failure never changes the adjustment.
-export async function glmRegimeWrite(db, { coin, horizon, predictionTs, p0, regime, now, lanes }) {
+export async function glmRegimeWrite(db, { coin, horizon, predictionTs, p0, baselineSource = null, chosenVariant = null, regime, now, lanes }) {
   const D = 24 * H, o7 = Math.floor(predictionTs / D) * D + 7 * H;
   const canOrigin = predictionTs >= o7 ? 1 : 0;   // a tick before 07:00 UTC is never an origin
   const l = regime.lane, st = regime.state || {};
-  const detail = { version: GLM_REGIME_VERSION, state: st, lane: l, fit: regime.fit };
+  // Baseline provenance (review R5): p0 is the served headline baseline of this tick (same value and key as glm_adjustments).
+  const detail = { version: GLM_REGIME_VERSION, baseline: { p0, source: baselineSource, chosen_variant: chosenVariant }, state: st, lane: l, fit: regime.fit };
   try {
     await db.prepare('INSERT OR IGNORE INTO glm_regime (coin, horizon_hours, prediction_ts, regime_version, origin, state, cell, p0, b, term, train_n, detail_json, created_ts) ' +
       'VALUES (?,?,?,?, CASE WHEN ? = 1 AND NOT EXISTS (SELECT 1 FROM glm_regime WHERE coin = ? AND horizon_hours = ? AND origin = 1 AND prediction_ts >= ? AND prediction_ts < ?) THEN 1 ELSE 0 END, ?,?,?,?,?,?,?,?)')

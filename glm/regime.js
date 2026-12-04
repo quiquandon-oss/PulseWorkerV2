@@ -16,7 +16,9 @@
 //   1 d not ok, unavailable or unclassified -> ineligible (abstain)
 
 export const GLM_REGIME_VERSION = 'glm-regime-1';
-export const GLM_REGIME_PRIOR = Object.freeze({ up: 0.25, down: -0.25, tau: 0.25 });
+export const GLM_REGIME_PRIOR = Object.freeze({ up: 0.25, down: -0.25, tau: 0.25, tauCell: 0.125 });
+// Below this many resolved origins in a direction, the coefficient is reported as prior-dominated (operator status).
+export const GLM_REGIME_DATA_MIN = 30;
 export const GLM_REGIME_LIMITS = Object.freeze({ trainRows: 400, newtonIter: 25, pClamp: 1e-6 });
 export const GLM_REGIME_CELLS = Object.freeze(['up:low', 'up:moderate', 'up:elevated', 'down:low', 'down:moderate', 'down:elevated']);
 
@@ -27,8 +29,11 @@ const dirOf = (s) => (s && s.status === 'ok' && s.interpretation && s.interpreta
 
 // Point-in-time state from the two snapshots built at the tick (closed candles only).
 export function regimeState(s1d, s4h) {
+  const prov = (s) => (s ? { hash: s.hash ?? null, status: s.status ?? null, latest_close_ts: s.latest_close_ts ?? null,
+    calculated_ts: s.calculated_ts ?? null, freshness: s.quality ? s.quality.freshness ?? null : null, age_ms: s.quality ? s.quality.latest_close_age_ms ?? null : null,
+    calc_version: s.calc_version ?? null, rules_version: s.rules_version ?? null } : null);
   const out = { state: 'ineligible', cell: null, d: null, v: null, d1: dirOf(s1d), h4: dirOf(s4h) ?? 'not_ok',
-    snap_1d: s1d ? s1d.hash ?? null : null, snap_4h: s4h ? s4h.hash ?? null : null, reason: null };
+    snap_1d: s1d ? s1d.hash ?? null : null, snap_4h: s4h ? s4h.hash ?? null : null, prov_1d: prov(s1d), prov_4h: prov(s4h), reason: null };
   if (!s1d || s1d.status !== 'ok') return { ...out, reason: 'snapshot_1d_' + (s1d ? s1d.status : 'missing') };
   const d1 = out.d1;
   const v = s1d.interpretation && s1d.interpretation.volatility ? s1d.interpretation.volatility.regime : null;
@@ -42,33 +47,51 @@ export function regimeState(s1d, s4h) {
   return { ...out, state: 'directional', d, v, cell: `${d}:${v}`, h4: h4 === 'neutral' || h4 === 'mixed' ? 'no_trend' : h4 };
 }
 
-// Posterior mode per cell. rows: [{ cell, p0, y }] (daily origins resolved before the tick). Newton on one parameter per
-// cell; the prior keeps it finite with any data, including none.
+// Two-level partial pooling (review R2): b[cell] = b_D + u_cell.
+//   b_D   : direction effect, fitted on all origins of that direction, prior N(mu_D, tau^2)
+//   u_cell: volatility deviation, fitted with offset logit(p0) + b_D, prior N(0, tauCell^2)
+// A sparse cell therefore follows its direction; it moves away only with its own evidence. With no data, b = mu_D.
+// rows: [{ cell, p0, y }] (daily origins resolved before the tick).
+const P_EPS = GLM_REGIME_LIMITS.pClamp;
+function mode1(data, extraOff, mu, tau) {
+  const prec = 1 / (tau * tau);
+  let b = mu;
+  for (let it = 0; it < GLM_REGIME_LIMITS.newtonIter; it++) {
+    let g = -(b - mu) * prec, h = -prec;
+    for (let i = 0; i < data.length; i++) { const p = sigmoid(data[i].off + extraOff + b); g += data[i].y - p; h -= p * (1 - p); }
+    const step = g / h;
+    b -= step;
+    if (Math.abs(step) < 1e-9) break;
+  }
+  return b;
+}
 export function fitRegime(rows, prior = GLM_REGIME_PRIOR) {
+  const clean = (rows || []).filter((r) => r && GLM_REGIME_CELLS.includes(r.cell) && (r.y === 0 || r.y === 1) && r.p0 > 0 && r.p0 < 1)
+    .map((r) => ({ cell: r.cell, y: r.y, off: logit(Math.min(1 - P_EPS, Math.max(P_EPS, r.p0))) }));
   const out = {};
-  for (const cell of GLM_REGIME_CELLS) {
-    const mu = cell.startsWith('up') ? prior.up : prior.down;
-    const prec = 1 / (prior.tau * prior.tau);
-    const data = (rows || []).filter((r) => r && r.cell === cell && (r.y === 0 || r.y === 1) && r.p0 > 0 && r.p0 < 1);
-    const off = data.map((r) => logit(Math.min(1 - GLM_REGIME_LIMITS.pClamp, Math.max(GLM_REGIME_LIMITS.pClamp, r.p0))));
-    let b = mu;
-    for (let it = 0; it < GLM_REGIME_LIMITS.newtonIter; it++) {
-      let g = -(b - mu) * prec, h = -prec;
-      for (let i = 0; i < data.length; i++) { const p = sigmoid(off[i] + b); g += data[i].y - p; h -= p * (1 - p); }
-      const step = g / h;
-      b -= step;
-      if (Math.abs(step) < 1e-9) break;
+  for (const d of ['up', 'down']) {
+    const mu = d === 'up' ? prior.up : prior.down;
+    const dd = clean.filter((r) => r.cell.startsWith(d + ':'));
+    const bD = mode1(dd, 0, mu, prior.tau);
+    for (const cell of GLM_REGIME_CELLS.filter((c) => c.startsWith(d + ':'))) {
+      const dc = dd.filter((r) => r.cell === cell);
+      const u = dc.length ? mode1(dc, bD, 0, prior.tauCell) : 0;
+      out[cell] = { b: r6(bD + u), b_dir: r6(bD), u: r6(u), n: dc.length, n_dir: dd.length, prior: mu,
+        basis: dd.length >= GLM_REGIME_DATA_MIN ? 'data' : 'prior_dominated' };
     }
-    out[cell] = { b: r6(b), n: data.length, prior: mu };
   }
   return out;
 }
 
 // Lane record in the glm/lanes.js shape. Only a directional state with a fitted cell moves p_up.
-export function regimeLane(st, p0, fit, cap) {
-  const base = { lane: 'regime', source_id: 'technical_1d_4h', record_id: st ? st.snap_1d : null, observed_ts: null,
-    first_available_ts: null, age_h: null, freshness_limit_h: null, raw_score: null, direction: 'NONE', term: 0,
+export function regimeLane(st, p0, fit, cap, tickTs = null) {
+  // observed / first available = close of the latest closed 1 d candle (the feature cannot exist before it closes).
+  const close1d = st && st.prov_1d ? st.prov_1d.latest_close_ts : null;
+  const base = { lane: 'regime', source_id: 'technical_1d_4h', record_id: st ? st.snap_1d : null, observed_ts: close1d,
+    first_available_ts: close1d, age_h: null, freshness_limit_h: 24.25, raw_score: null, direction: 'NONE', term: 0,
+    prov_1d: st ? st.prov_1d ?? null : null, prov_4h: st ? st.prov_4h ?? null : null,
     version: GLM_REGIME_VERSION, state: st ? st.state : null, cell: st ? st.cell : null, d1: st ? st.d1 : null, h4: st ? st.h4 : null };
+  if (Number.isFinite(tickTs) && Number.isFinite(close1d)) base.age_h = r6((tickTs - close1d) / 3600e3);
   if (!(cap > 0)) return { ...base, validity: 'missing', abstain_reason: 'lane_off' };
   if (!st || st.state === 'ineligible' || st.state === 'conflict_unknown') return { ...base, validity: 'invalid', abstain_reason: st ? (st.reason || st.state) : 'no_state' };
   if (!Number.isFinite(p0) || p0 <= 0 || p0 >= 1) return { ...base, validity: 'invalid', abstain_reason: 'no_baseline' };
@@ -78,5 +101,5 @@ export function regimeLane(st, p0, fit, cap) {
   const pA = sigmoid(logit(p0) + f.b);
   const term = r6(Math.max(-cap, Math.min(cap, pA - p0)));
   return { ...base, validity: 'valid', direction: term > 0 ? 'UP' : term < 0 ? 'DOWN' : 'NONE', term, abstain_reason: term ? null : 'zero_term',
-    b: f.b, train_n: f.n, p_a: r6(pA) };
+    b: f.b, b_dir: f.b_dir, train_n: f.n, train_n_dir: f.n_dir, basis: f.basis, p_a: r6(pA) };
 }

@@ -18,6 +18,7 @@ import { buildPackage } from './package.js';
 import { glmContractFor, glmTriggerMode, glmContractMode, glmCompactHours, compactPackage, validateCompactOutput, classifyInvalid } from './compact.js';
 import { validateGlmOutput, qualifySignal, computeAdjustment } from './signal.js';
 import { glmLaneFlags, foufiLane, macrogeoLane, positioningLane, composeLanes, GLM_LANES_VERSION } from './lanes.js';
+import { regimeState, fitRegime, regimeLane, directionGuard, GLM_REGIME_VERSION, GLM_REGIME_LIMITS } from './regime.js';
 
 const H = 3600e3;
 
@@ -525,7 +526,7 @@ async function sha256Hex(text) {
 }
 
 // Tick hook (BTC 24 h only reads the DB; other coin/horizons return NO_SIGNAL with zero queries). Never throws.
-export async function glmTickAdjust(env, { coin, horizon, predictResult, selection, now = Date.now() }) {
+export async function glmTickAdjust(env, { coin, horizon, predictResult, selection, now = Date.now(), fetchImpl = fetch }) {
   const flags = glmFlags(env);
   if (!flags.tick) return null;
   try {
@@ -558,11 +559,14 @@ export async function glmTickAdjust(env, { coin, horizon, predictResult, selecti
         macrogeoLane(inputs.obs.macrogeo, predictionTs, lf.sourceCap),
         positioningLane(inputs.obs.hypefunding, inputs.obs.funding, predictionTs, lf.sourceCap),
       ];
+      let regime = null;
+      if (lf.regimeCap > 0) { regime = await glmRegimeInputs(db, predictionTs, base.baseline_p_up, lf.regimeCap, now, fetchImpl, lf.regimeDirections); recs.push(regime.lane); }
       const c = composeLanes({ baseline_p_up: base.baseline_p_up, g: r0.raw_term || 0, lanes: recs, totalCap: lf.totalCap, allowFlip: flags.allowFlip });
       lanes = { version: GLM_LANES_VERSION, weights: 'owner-selected 2026-12-03, not validated',
         caps: { foufi: lf.foufiCap, source: lf.sourceCap, total: c.total_cap, glm: r0.cap }, glm: { raw_term: r0.raw_term || 0, reason: r0.reason },
         lanes: recs, terms: c.terms, raw: c.raw, total: c.total, flip_capped: c.flip_capped, total_capped: c.total_capped, reason: c.reason,
         read_errors: inputs.errors.length ? inputs.errors : undefined };
+      if (regime) await glmRegimeWrite(db, { coin, horizon, predictionTs, p0: base.baseline_p_up, baselineSource: base.baseline_source, chosenVariant: base.chosen_variant ?? null, regime, now, lanes });
       // reason stays one code the existing UI knows: the GLM reason when no lane moved p_up, otherwise the composition reason
       // (applied | applied_total_capped | applied_no_flip_capped). The GLM reason is always kept in lanes.glm.reason.
       r = { ...r0, applied: c.applied, final_p_up: c.final_p_up, reason: c.reason === 'no_lane_input' ? r0.reason : c.reason };
@@ -593,6 +597,51 @@ export async function glmTickAdjust(env, { coin, horizon, predictResult, selecti
       ...(lanes ? { lanes } : {}) };
   } catch (e) {
     return { mode: flags.mode, signal_status: 'NO_SIGNAL', adjustment: 0, error: errText(e) };
+  }
+}
+
+// QUI-16 regime lane inputs at the tick (glm/regime.js). Two snapshots (1 d, 4 h) at the tick time from the memoised public
+// candle source, then one bounded read of the learning rows: daily origins (origin = 1) in a directional state whose 24 h
+// outcome resolved before the tick. Never throws. A failed snapshot makes the lane abstain; a failed learning read leaves
+// the prior only (recorded in train_error).
+export async function glmRegimeInputs(db, tickTs, p0, cap, now = Date.now(), fetchImpl = fetch, enabled = ['up', 'down']) {
+  let st = null, fit = null, trainError = null, rows = [];
+  try {
+    const t = await glmTechnicalSnapshots(tickTs, fetchImpl, now);
+    const by = Object.fromEntries((t.snapshots || []).map((s) => [s.timeframe, s]));
+    st = regimeState(by['1d'] || null, by['4h'] || null);
+  } catch (e) { st = { state: 'ineligible', reason: 'snapshot_error: ' + errText(e).slice(0, 80) }; }
+  try {
+    const res = await db.prepare('SELECT r.cell AS cell, r.p0 AS p0, r.b AS b, p.realized_up AS y FROM glm_regime r JOIN predictions p ON p.ts = r.prediction_ts AND p.horizon_hours = r.horizon_hours ' +
+      "WHERE r.coin = 'BTC' AND r.horizon_hours = 24 AND r.origin = 1 AND r.state = 'directional' AND r.regime_version = ? " +
+      'AND r.prediction_ts < ? AND p.realized_up IS NOT NULL AND p.resolved_ts < ? ' +
+      'ORDER BY r.prediction_ts DESC LIMIT ' + GLM_REGIME_LIMITS.trainRows).bind(GLM_REGIME_VERSION, tickTs, tickTs).all();
+    rows = ((res && res.results) || []).map((r) => ({ cell: r.cell, p0: Number(r.p0), b: r.b == null ? NaN : Number(r.b), y: Number(r.y) }));
+  } catch (e) { trainError = /no such table/i.test(errText(e)) ? 'regime_table_missing' : 'train_read_failed: ' + errText(e).slice(0, 120); }
+  fit = fitRegime(rows);
+  const guard = directionGuard(rows, cap);
+  const lane = regimeLane(st, p0, fit, cap, tickTs, { guard, enabled });
+  return { lane: trainError ? { ...lane, train_error: trainError } : lane, state: st, fit, guard };
+}
+
+// One glm_regime row per tick (migration 0037). origin = 1 for the first tick at or after 07:00 UTC in its 24 h window: that
+// row is a learning sample once its outcome resolves. A write failure never changes the adjustment.
+export async function glmRegimeWrite(db, { coin, horizon, predictionTs, p0, baselineSource = null, chosenVariant = null, regime, now, lanes }) {
+  const D = 24 * H, o7 = Math.floor(predictionTs / D) * D + 7 * H;
+  // Learning origin (review R9): the first DIRECTIONAL tick at or after 07:00 UTC per UTC day and regime version. A tick
+  // before 07:00 or in any other state is kept for coverage but never consumes the day's origin.
+  const st0 = regime.state || {};
+  const canOrigin = predictionTs >= o7 && st0.state === 'directional' ? 1 : 0;
+  const l = regime.lane, st = regime.state || {};
+  // Baseline provenance (review R5): p0 is the served headline baseline of this tick (same value and key as glm_adjustments).
+  const detail = { version: GLM_REGIME_VERSION, baseline: { p0, source: baselineSource, chosen_variant: chosenVariant }, state: st, lane: l, fit: regime.fit, guard: regime.guard ?? null };
+  try {
+    await db.prepare('INSERT OR IGNORE INTO glm_regime (coin, horizon_hours, prediction_ts, regime_version, origin, state, cell, p0, b, term, train_n, detail_json, created_ts) ' +
+      "VALUES (?,?,?,?, CASE WHEN ? = 1 AND NOT EXISTS (SELECT 1 FROM glm_regime WHERE coin = ? AND horizon_hours = ? AND origin = 1 AND state = 'directional' AND regime_version = ? AND prediction_ts >= ? AND prediction_ts < ?) THEN 1 ELSE 0 END, ?,?,?,?,?,?,?,?)")
+      .bind(coin, horizon, predictionTs, GLM_REGIME_VERSION, canOrigin, coin, horizon, GLM_REGIME_VERSION, o7, o7 + D, st.state ?? null, st.cell ?? null, p0,
+        l.b ?? null, l.term ?? 0, l.train_n ?? null, JSON.stringify(detail), now).run();
+  } catch (e) {
+    lanes.regime_audit = /no such table/i.test(errText(e)) ? 'regime_table_missing' : 'regime_write_failed: ' + errText(e).slice(0, 120);
   }
 }
 

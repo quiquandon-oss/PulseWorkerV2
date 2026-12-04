@@ -14,6 +14,9 @@ export const PRODUCTION_ALLOWED = Object.freeze({
   '0035_sentiment_v3_results.sql': Object.freeze({ objects: ['sentiment_v3_results', 'idx_sv3_asset_version_ts'], preserved: ['sentiment_v2_results', 'predictions', 'cmc_snapshots'] }),
   // QUI-16 per-lane audit (owner approval 2026-12-03): one table, nothing else touched. Required before GLM_TOTAL_CAP > 0 for full audit.
   '0036_glm_adjustment_lanes.sql': Object.freeze({ objects: ['glm_adjustment_lanes'], preserved: ['glm_adjustments'] }),
+  // QUI-16 regime lane (owner decision 2026-12-04, recorded §12 delegation, comment 61925cfe): one table + one index. Required
+  // before GLM_REGIME_LANE_CAP > 0 for the audit and the learning data (without it the lane uses its prior only).
+  '0037_glm_regime.sql': Object.freeze({ objects: ['glm_regime', 'idx_glm_regime_origin'], preserved: ['glm_adjustments', 'predictions'] }),
 });
 const objectsOf = (spec) => (spec.objects ? [...spec.objects] : [spec.table, spec.index]);
 

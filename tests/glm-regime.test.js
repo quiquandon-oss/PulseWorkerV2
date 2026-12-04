@@ -1,10 +1,13 @@
-// QUI-16 regime lane (glm-regime-1). Owner decision 2026-12-04: production with a visible trend prior, learn from data.
+// QUI-16 regime lane (glm-regime-2; v1 glm-regime-1). Owner decision 2026-12-04: production with a visible trend prior, learn from data.
 // Real SQLite (node:sqlite) for the tick integration; synthetic Hyperliquid candles for the 1 d / 4 h snapshots.
 import { describe, it, expect, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import { makeD1 } from './replay/d1-sqlite.mjs';
 import { H, CUT, V1_DDL, V2_DDL, seed, mig } from './helpers/glm-fixture.js';
 import { glmTickAdjust, glmRegimeInputs } from '../glm/runner.js';
-import { regimeState, fitRegime, regimeLane, directionGuard, GLM_REGIME_PRIOR, GLM_REGIME_VERSION } from '../glm/regime.js';
+import { regimeState, fitRegime, regimeLane, directionGuard, GLM_REGIME_PRIOR, GLM_REGIME_VERSION, GLM_REGIME_TREND_LABELS } from '../glm/regime.js';
 import { glmLaneFlags } from '../glm/lanes.js';
 import { checkFile } from '../scripts/production-migration.mjs';
 
@@ -30,6 +33,26 @@ describe('regimeState (C6 table)', () => {
     expect(regimeState(null, snap('bullish'))).toMatchObject({ state: 'ineligible', reason: 'snapshot_1d_missing' });
     expect(regimeState(snap('unavailable'), snap('bullish'))).toMatchObject({ state: 'ineligible', reason: 'trend_1d_unavailable' });
     expect(regimeState(snap('bullish', 'unclassified'), snap('bullish'))).toMatchObject({ state: 'ineligible', reason: 'volatility_unclassified' });
+  });
+  it('v2 fail closed: an unknown, empty or null 1 d label is ineligible, never bearish', () => {
+    for (const lab of ['sideways', 'BEARISH', 'strong_bullish', 'unknown', 'conflicting']) {
+      expect(regimeState(snap(lab), snap('bearish'))).toMatchObject({ state: 'ineligible', cell: null, d: null, reason: 'trend_1d_unknown_label' });
+    }
+    expect(regimeState(snap(''), snap('bearish'))).toMatchObject({ state: 'ineligible', reason: 'trend_1d_unavailable' });
+    expect(regimeState(snap(null), snap('bearish'))).toMatchObject({ state: 'ineligible', reason: 'trend_1d_unavailable' });
+  });
+  it('v2 fail closed: an unknown or empty 4 h label is conflict_unknown, never a pass of the veto', () => {
+    for (const lab of ['sideways', 'Bullish', 'conflicting', '']) {
+      expect(regimeState(snap('bearish'), snap(lab))).toMatchObject({ state: 'conflict_unknown', cell: null, reason: 'trend_4h_unknown_label' });
+      expect(regimeState(snap('bullish'), snap(lab))).toMatchObject({ state: 'conflict_unknown', cell: null, reason: 'trend_4h_unknown_label' });
+    }
+    expect(regimeState(snap('bearish'), snap(null))).toMatchObject({ state: 'conflict_unknown', reason: 'snapshot_4h_not_ok' });
+  });
+  it('producer-consumer contract: the allow-list equals the labels technical/snapshot.js can emit', () => {
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'technical', 'snapshot.js'), 'utf8');
+    const expr = src.slice(src.indexOf('const dir = '), src.indexOf(';', src.indexOf('const dir = ')));
+    const emitted = [...new Set([...expr.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]))].sort();
+    expect(emitted).toEqual([...GLM_REGIME_TREND_LABELS].sort());
   });
 });
 
@@ -204,23 +227,44 @@ describe('tick integration (regime lane)', () => {
     expect(spy.rows).toEqual([{ cell: JSON.parse(row.detail_json).state.cell, p0: 0.62, b: -0.25, y: 0 }]);
   });
 
-  it('second tick the same day is not an origin; a tick before 07:00 is never an origin', async () => {
+  it('v2 fixed origin: only the 09:00-10:00 UTC slot; 08:00, 10:00, 12:00 and 07:00 are never origins', async () => {
     const f = fetchFor(0.002, 0.002);
-    await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr(), selection: sel, now: T, fetchImpl: f });
-    await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr({ ts: T + H }), selection: sel, now: T + H, fetchImpl: f });
-    await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr({ ts: CUT + D - 2 * H }), selection: sel, now: CUT + D - 2 * H, fetchImpl: f });
-    await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr({ ts: CUT + D }), selection: sel, now: CUT + D, fetchImpl: f });
+    for (const ts of [T - H, T, T + H, T + 3 * H, CUT + D, CUT + D + 2 * H]) {   // 08, 09, 10, 12; next day 07, 09
+      await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr({ ts }), selection: sel, now: ts, fetchImpl: f });
+    }
     const rows = d1.db.prepare('SELECT prediction_ts, origin FROM glm_regime ORDER BY prediction_ts').all();
-    expect(rows.map((r) => r.origin)).toEqual([1, 0, 0, 1]);
+    expect(rows.map((r) => r.origin)).toEqual([0, 1, 0, 0, 0, 1]);
   });
 
-  it('R9: a first non-directional tick does not consume the origin; the first directional tick does', async () => {
-    await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr(), selection: sel, now: T, fetchImpl: fetchFor(-0.002, -0.002, { '4h': true }) });
-    await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr({ ts: T + H }), selection: sel, now: T + H, fetchImpl: fetchFor(0.002, -0.002) });
-    await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr({ ts: T + 2 * H }), selection: sel, now: T + 2 * H, fetchImpl: fetchFor(-0.002, -0.002) });
+  it('v2: a non-directional 09:00 tick IS the origin (state kept); a later directional tick never replaces it; it does not train', async () => {
+    await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr(), selection: sel, now: T, fetchImpl: fetchFor(0.002, -0.002) });
     await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr({ ts: T + 3 * H }), selection: sel, now: T + 3 * H, fetchImpl: fetchFor(-0.002, -0.002) });
     const rows = d1.db.prepare('SELECT state, origin FROM glm_regime ORDER BY prediction_ts').all();
-    expect(rows).toEqual([{ state: 'conflict_unknown', origin: 0 }, { state: 'transition', origin: 0 }, { state: 'directional', origin: 1 }, { state: 'directional', origin: 0 }]);
+    expect(rows).toEqual([{ state: 'transition', origin: 1 }, { state: 'directional', origin: 0 }]);
+    for (const ts of [T, T + 3 * H]) d1.db.prepare('INSERT INTO predictions (ts, target_ts, p_up, horizon_hours, realized_up, resolved_ts) VALUES (?,?,?,?,?,?)').run(ts, ts + D, 0.45, 24, 1, ts + D + H);
+    const r = await glmRegimeInputs(d1.binding, T + 3 * D, 0.45, 0.06, T + 3 * D, fetchFor(-0.002, -0.002));
+    expect(Object.values(r.fit).reduce((a, c) => a + c.n, 0)).toBe(0);   // neither row is a learning sample
+  });
+
+  it('v2 slot determinism, out of order: a later row written first loses the origin to the earlier row written after', async () => {
+    const f = fetchFor(-0.002, -0.002);
+    d1.db.prepare('INSERT INTO glm_regime (coin, horizon_hours, prediction_ts, regime_version, origin, state, cell, p0, b, term, train_n, detail_json, created_ts) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run('BTC', 24, T - 60000 + H, 'glm-regime-1', 1, 'directional', 'down:moderate', 0.45, -0.25, -0.06, 0, '{}', T);   // other version, in slot
+    await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr({ ts: T + 30 * 60000 }), selection: sel, now: T + 30 * 60000, fetchImpl: f });
+    expect(d1.db.prepare('SELECT origin FROM glm_regime WHERE prediction_ts = ?').get(T + 30 * 60000).origin).toBe(1);
+    await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr(), selection: sel, now: T + 31 * 60000, fetchImpl: f });
+    const rows = d1.db.prepare('SELECT prediction_ts, origin FROM glm_regime WHERE regime_version = ? ORDER BY prediction_ts').all(GLM_REGIME_VERSION);
+    expect(rows).toEqual([{ prediction_ts: T, origin: 1 }, { prediction_ts: T + 30 * 60000, origin: 0 }]);
+    // a row of another regime version in the same slot is never touched
+    expect(d1.db.prepare("SELECT origin FROM glm_regime WHERE regime_version = 'glm-regime-1'").get().origin).toBe(1);
+  });
+
+  it('v2 slot determinism: two rows in one slot -> the first written (earliest prediction_ts) is the origin', async () => {
+    const f = fetchFor(-0.002, -0.002);
+    await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr(), selection: sel, now: T, fetchImpl: f });
+    await glmTickAdjust(env(), { coin: 'BTC', horizon: 24, predictResult: pr({ ts: T + 30 * 60000 }), selection: sel, now: T + 30 * 60000, fetchImpl: f });
+    const rows = d1.db.prepare('SELECT prediction_ts, origin FROM glm_regime ORDER BY prediction_ts').all();
+    expect(rows).toEqual([{ prediction_ts: T, origin: 1 }, { prediction_ts: T + 30 * 60000, origin: 0 }]);
   });
 
   it('R9: an origin of an older regime version does not block the current version on the same day', async () => {

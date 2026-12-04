@@ -40,7 +40,8 @@ export function glmLaneFlags(env) {
   const foufiCap = cap('GLM_FOUFI_LANE_CAP');
   const sourceCap = cap('GLM_SOURCE_LANE_CAP');
   const totalCap = cap('GLM_TOTAL_CAP');
-  return { foufiCap, sourceCap, totalCap, enabled: totalCap > 0 && (foufiCap > 0 || sourceCap > 0) };
+  const regimeCap = cap('GLM_REGIME_LANE_CAP');   // QUI-16 regime lane (glm/regime.js), owner decision 2026-12-04
+  return { foufiCap, sourceCap, regimeCap, totalCap, enabled: totalCap > 0 && (foufiCap > 0 || sourceCap > 0 || regimeCap > 0) };
 }
 
 // Foufi lane: BTC score +-1 -> +-cap/2, +-2 -> +-cap. Needs WP1 evidence (at least one verbatim quote with timestamp).

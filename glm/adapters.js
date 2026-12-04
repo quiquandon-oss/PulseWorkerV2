@@ -30,8 +30,14 @@ export const GLM_READ_QUERIES = Object.freeze([
     args: (c) => [c] },
   { key: 'v1_foufi', rowsBound: 10, sql:
     'SELECT video_id, published_ts, title, url, transcript_status, summary_json, overall_lean, fetched_ts, video_type, special_edition, error_message ' +
-    'FROM foufi_digest ORDER BY rowid DESC LIMIT 10',
-    args: () => [] },
+    // QUI-16 point-in-time: only rows published AND fetched (first available to the system) at or before the cutoff can
+    // take one of the slots; deterministic order (publication time, then video_id).
+    // Both timestamps must also be in the validTs() domain [minTs, maxTs] before the LIMIT, so an invalid value can never
+    // take a read slot (fail-closed; NULL excluded).
+    'FROM foufi_digest WHERE published_ts IS NOT NULL AND fetched_ts IS NOT NULL ' +
+    'AND published_ts >= ? AND fetched_ts >= ? AND published_ts <= ? AND fetched_ts <= ? ' +
+    'ORDER BY published_ts DESC, video_id DESC LIMIT 10',
+    args: (c) => { const hi = Math.min(c, GLM_LIMITS.maxTs); return [GLM_LIMITS.minTs, GLM_LIMITS.minTs, hi, hi]; } },
   { key: 'v1_catalysts', rowsBound: 20, sql:
     'SELECT id, ts, coin, price_move_pct, headline_matched, headline_source, extracted_reason, verdict, category, direction, ' +
     'source_url, discovery_timestamp, confidence, first_public_timestamp, investigation_id, source_grounded, timestamp_source ' +
@@ -336,13 +342,19 @@ export function v1SourceStatusSummary(rows) {
 
 // Foufi: the Gemini summary is an interpretation; the video itself is the original source (metadata only: there is no
 // stored transcript, so none is claimed). Both share one independence key: one confirmation, not two.
+// Same tie order as SQLite's default BINARY collation in the v1_foufi query (`video_id DESC`). JS `<` compares UTF-16 code
+// units; SQLite BINARY compares UTF-8 bytes. Both give the same order for YouTube IDs ([A-Za-z0-9_-], ASCII). Never
+// localeCompare: it is case-insensitive-first and would reorder mixed-case ties.
+function binaryDesc(x, y) { const a = String(x), b = String(y); return a < b ? 1 : a > b ? -1 : 0; }
+
 export function normV1Foufi(rows, cutoffTs, { keep = 3, v1Families = false } = {}) {
   const out = [];
   // The newest `keep` videos are considered whatever the state of their summary, so a failed or malformed Gemini summary
   // is reported (as an invalid item, excluded with its reason) instead of silently disappearing.
   const usable = rows
-    .filter((r) => validTs(r.published_ts) != null)
-    .sort((a, b) => b.published_ts - a.published_ts)
+    // Both times valid BEFORE the top-N selection, so an invalid fetch time cannot displace a valid video.
+    .filter((r) => validTs(r.published_ts) != null && validTs(r.fetched_ts) != null)
+    .sort((a, b) => b.published_ts - a.published_ts || binaryDesc(a.video_id, b.video_id))
     .slice(0, keep);
   for (const r of usable) {
     const key = `src:youtube:${r.video_id}`;
@@ -354,7 +366,9 @@ export function normV1Foufi(rows, cutoffTs, { keep = 3, v1Families = false } = {
       // QUI-16: a video with WP1 verbatim quotes (timestamped, checkable) is family 'narrative'; otherwise 'news' as before.
       family: v1Families && verified ? 'narrative' : undefined,
       origin: 'youtube', table: 'foufi_digest', record_id: r.video_id, independence_key: key, asset_scope: ['*'],
-      times: times({ published_ts: r.published_ts, retrieved_ts: r.fetched_ts }, ['published_ts']),
+      // Operational first availability = when V1 fetched the video (fetched_ts), never the publication time: no fallback.
+      // published_ts stays in times.published_ts (public time, a separately labelled estimand).
+      times: times({ published_ts: r.published_ts, retrieved_ts: r.fetched_ts }, ['retrieved_ts']),
       content: { kind: 'video', host: host(r.url), title: sanitizeText(r.title, 160), video_type: r.video_type ?? null,
         transcript_available: false,
         // The quotes enter the package only with GLM_V1_FAMILIES = "1": with the flag off the package is byte-identical to before.

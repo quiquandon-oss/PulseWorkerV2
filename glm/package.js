@@ -116,7 +116,12 @@ export function buildItems(raw, cutoffTs, chronosLedger, extra = {}) {
   uniq.sort((a, b) => a._rank - b._rank || (CLASS_PRIORITY[a.provenance_class] ?? 9) - (CLASS_PRIORITY[b.provenance_class] ?? 9)
     || (b.times.first_available_ts - a.times.first_available_ts));
   for (const it of uniq) delete it._rank;
+  // QUI-16: Foufi selection accounting. The query returns only rows eligible at the cutoff (bounded at 10); 3 videos are
+  // wanted. underfill = fewer than 3 videos kept. No completeness claim beyond the bounded, cutoff-eligible read.
+  const foufiKept = uniq.filter((it) => it.provenance_class === 'original_source' && it.table === 'foufi_digest').length;
+  const foufiSelection = { eligible_read: (rows.v1_foufi || []).length, kept: foufiKept, underfill: foufiKept < 3 };
   return {
+    foufi_selection: foufiSelection,
     items: uniq, excluded,
     forecasts: { timesfm: tfm.latest, chronos: chr.latest, chronos_error: chr.error || null, timesfm_track: tfm.track, chronos_track: chr.track },
     gemini_daily_track: summarizeGeminiDaily(rows.v2_gemini_daily || [], cutoffTs),
@@ -258,6 +263,7 @@ export async function buildPackage({ raw, cutoffTs, chronosLedger, baseline, tec
       primary_status: p ? p.status : 'unavailable', snapshot_hash: p ? p.hash : null,
       note: 'deterministic indicators from closed candles; directional (EMA/MACD/momentum, one correlated group) vs risk (ATR, volatility) qualifiers' };
   }
+  header.v1_foufi_selection = built.foufi_selection;
   if (v1Families) header.families = { version: QUI16_FAMILIES_VERSION, note: 'macrogeo and Foufi with verified quotes = narrative (one family); hypefunding + funding = positioning (one family; funding read contrarian). Labels do not prove independence.' };
   if (learning) header.decision_history = learning.available && learning.context ? { sample: learning.context.sample } : { sample: 'unavailable' };
   // Each item is serialised once; the kept prefix (priority order) is chosen by cumulative byte size, then the prompt

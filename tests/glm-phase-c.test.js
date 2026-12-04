@@ -92,7 +92,8 @@ describe('provenance: existing Gemini intelligence is used, labelled and tied to
     expect(orig.content.transcript_available).toBe(false);
     // summary available when V1 generated it, not when the video was published
     expect(gem.times.first_available_basis).toBe('retrieved_ts');
-    expect(orig.times.first_available_basis).toBe('published_ts');
+    // QUI-16: operational first availability of the video metadata is V1's fetch time too (no publication fallback)
+    expect(orig.times.first_available_basis).toBe('retrieved_ts');
   });
 
   it('malformed Gemini JSON is kept as an explicitly malformed item, never parsed into facts', () => {

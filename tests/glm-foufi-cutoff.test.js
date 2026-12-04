@@ -48,6 +48,23 @@ describe('Foufi selection: eligibility before the limit', () => {
   });
 });
 
+describe('Foufi tie order: SQLite BINARY parity (review 6184324789)', () => {
+  it('mixed-case IDs with equal publication time: query order and normalised order match', async () => {
+    const ids = ['a', 'A', 'b', 'B', '_', '-', '0', 'Z'];
+    for (const id of ids) put(id, CUT - 5 * H, CUT - 4 * H);
+    const raw = await readGlmInputs(d1.binding, CUT);
+    const sqlOrder = raw.rows.v1_foufi.map((r) => r.video_id);
+    const normOrder = normV1Foufi(raw.rows.v1_foufi, CUT, { keep: ids.length }).filter((i) => i.provenance_class === 'original_source').map((i) => i.record_id);
+    expect(normOrder).toEqual(sqlOrder);
+    expect(sqlOrder).toEqual(['b', 'a', '_', 'Z', 'B', 'A', '0', '-']);   // byte order, descending
+    // shuffled input gives the same normalised order (the normaliser does not rely on the query order)
+    const shuffled = [...raw.rows.v1_foufi].reverse();
+    expect(normV1Foufi(shuffled, CUT, { keep: ids.length }).filter((i) => i.provenance_class === 'original_source').map((i) => i.record_id)).toEqual(sqlOrder);
+    // the default top 3 match the first 3 of the query
+    expect(keptVideos(raw)).toEqual(sqlOrder.slice(0, 3));
+  });
+});
+
 describe('Foufi selection accounting in the package header', () => {
   it('3 eligible videos: no underfill', async () => {
     for (let i = 0; i < 4; i++) put('e' + i, CUT - (20 + i) * H, CUT - (19 + i) * H);

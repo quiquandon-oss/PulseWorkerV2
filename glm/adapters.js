@@ -339,13 +339,18 @@ export function v1SourceStatusSummary(rows) {
 
 // Foufi: the Gemini summary is an interpretation; the video itself is the original source (metadata only: there is no
 // stored transcript, so none is claimed). Both share one independence key: one confirmation, not two.
+// Same tie order as SQLite's default BINARY collation in the v1_foufi query (`video_id DESC`). JS `<` compares UTF-16 code
+// units; SQLite BINARY compares UTF-8 bytes. Both give the same order for YouTube IDs ([A-Za-z0-9_-], ASCII). Never
+// localeCompare: it is case-insensitive-first and would reorder mixed-case ties.
+function binaryDesc(x, y) { const a = String(x), b = String(y); return a < b ? 1 : a > b ? -1 : 0; }
+
 export function normV1Foufi(rows, cutoffTs, { keep = 3, v1Families = false } = {}) {
   const out = [];
   // The newest `keep` videos are considered whatever the state of their summary, so a failed or malformed Gemini summary
   // is reported (as an invalid item, excluded with its reason) instead of silently disappearing.
   const usable = rows
     .filter((r) => validTs(r.published_ts) != null)
-    .sort((a, b) => b.published_ts - a.published_ts || String(b.video_id).localeCompare(String(a.video_id)))
+    .sort((a, b) => b.published_ts - a.published_ts || binaryDesc(a.video_id, b.video_id))
     .slice(0, keep);
   for (const r of usable) {
     const key = `src:youtube:${r.video_id}`;

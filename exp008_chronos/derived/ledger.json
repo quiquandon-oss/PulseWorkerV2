@@ -1498,10 +1498,15 @@
    "timesfm_ts": 1796397141636
   },
   {
+   "absolute_error": 1.0048126028485505,
+   "actual_direction": "DOWN",
+   "actual_price": 42922.0,
+   "actual_return_pct": -2.577313737729104,
    "code_sha": "01e7c02fa62ad685b9c0f02daca236b4aef04112",
    "coin": "BTC",
    "context_length": 128,
    "context_sha256": "725b8d5850e9f9c090b7eb5eedd980b2de90e9f65e20fc96c07e817313a6806d",
+   "correct": 1,
    "direction": "DOWN",
    "forecast_file": "forecasts/BTC/12h/2026-12-05T030056Z.json",
    "forecast_horizon_steps": 4,
@@ -1518,6 +1523,7 @@
    "model_revision": "29ec3766d36d6f73f0696f85560a422f50e8498c",
    "model_revision_resolved": "29ec3766d36d6f73f0696f85560a422f50e8498c",
    "model_version": "chronos-2",
+   "persistence_correct": 1,
    "persistence_direction": "DOWN",
    "population": "prospective",
    "predicted_return_pct": -1.5725011348805538,
@@ -1527,7 +1533,11 @@
     0.5,
     0.9
    ],
-   "status": "pending",
+   "resolution_file": "resolutions/BTC/12h/2026-12-05T030056Z.json",
+   "resolution_price_ts": 1796482874941,
+   "resolved_ts": 1796484759139,
+   "signed_error": 1.0048126028485505,
+   "status": "resolved",
    "target_ts": 1796482856462,
    "timesfm_ts": 1796439709109
   },
@@ -2983,10 +2993,15 @@
    "timesfm_ts": 1796289424477
   },
   {
+   "absolute_error": 17.223321374182788,
+   "actual_direction": "DOWN",
+   "actual_price": 42922.0,
+   "actual_return_pct": -16.732302558829808,
    "code_sha": "6254ec68c0182e16fed8fc7e8cba2f07a772e2e9",
    "coin": "BTC",
    "context_length": 128,
    "context_sha256": "c4925a190120adc034e0f26aa00a8761f0c1d7bf8edd3dbf62d7a7adb226dbaf",
+   "correct": 0,
    "direction": "UP",
    "forecast_file": "forecasts/BTC/24h/2026-12-04T150114Z.json",
    "forecast_horizon_steps": 8,
@@ -3003,6 +3018,7 @@
    "model_revision": "29ec3766d36d6f73f0696f85560a422f50e8498c",
    "model_revision_resolved": "29ec3766d36d6f73f0696f85560a422f50e8498c",
    "model_version": "chronos-2",
+   "persistence_correct": 0,
    "persistence_direction": "UP",
    "population": "prospective",
    "predicted_return_pct": 0.4910188153529788,
@@ -3012,7 +3028,11 @@
     0.5,
     0.9
    ],
-   "status": "pending",
+   "resolution_file": "resolutions/BTC/24h/2026-12-04T150114Z.json",
+   "resolution_price_ts": 1796482874941,
+   "resolved_ts": 1796484759139,
+   "signed_error": 17.223321374182788,
+   "status": "resolved",
    "target_ts": 1796482874940,
    "timesfm_ts": 1796397141636
   },
@@ -3052,19 +3072,9 @@
   }
  ],
  "format": "exp008-chronos-ledger-v1",
- "generated_ts": 1796480886364,
+ "generated_ts": 1796484763189,
  "prospective_start_ts": 1793491200000,
  "recent_runs": [
-  {
-   "code_sha": "fabf7468a9b19c5e6c06ec0a55d03b28d8494324",
-   "errors": 0,
-   "file": "runs/2026-11-27T034706Z.json",
-   "forecasts_made": 0,
-   "pending": 1,
-   "resolved": 2,
-   "run_id": "45936055547",
-   "run_ts": 1795751226788
-  },
   {
    "code_sha": "b449f59cf1fab03531b5d3ab52a25c1dbee331a2",
    "errors": 0,
@@ -3254,6 +3264,16 @@
    "resolved": 0,
    "run_id": "47530591095",
    "run_ts": 1796480884533
+  },
+  {
+   "code_sha": "c6d17543865f3e0e66fd665ea67bea781104c4e5",
+   "errors": 0,
+   "file": "runs/2026-12-05T153239Z.json",
+   "forecasts_made": 0,
+   "pending": 1,
+   "resolved": 2,
+   "run_id": "47536701177",
+   "run_ts": 1796484759139
   }
  ],
  "seal_end_ts": 1791579600000,

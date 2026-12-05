@@ -34,8 +34,10 @@ describe('headlineBaseline uses the served value on the original variant', () =>
   it('raw 1 without selection -> calibrated', () => {
     expect(headlineBaseline({ p_up: 1, calibrated_p_up: 0.542 })).toEqual({ baseline_p_up: 0.542, baseline_source: 'calibrated_extreme', chosen_variant: null });
   });
-  it('raw 0 without calibrated keeps 0 (fail-closed: the regime lane still abstains with no_baseline)', () => {
-    expect(headlineBaseline({ p_up: 0 })).toEqual({ baseline_p_up: 0, baseline_source: 'p_up', chosen_variant: null });
+  it('raw 0 or 1 without a usable calibrated value keeps raw (fail-closed) and records p_up_extreme_uncalibrated', () => {
+    expect(headlineBaseline({ p_up: 0 })).toEqual({ baseline_p_up: 0, baseline_source: 'p_up_extreme_uncalibrated', chosen_variant: null });
+    expect(headlineBaseline({ p_up: 1, calibrated_p_up: 1, selection: { ok: true, chosen_variant: 'original' } }))
+      .toEqual({ baseline_p_up: 1, baseline_source: 'p_up_extreme_uncalibrated', chosen_variant: 'original' });
   });
   it('a normal raw value is unchanged', () => {
     expect(headlineBaseline({ p_up: 0.667, calibrated_p_up: 0.55 })).toEqual({ baseline_p_up: 0.667, baseline_source: 'p_up', chosen_variant: null });

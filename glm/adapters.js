@@ -556,7 +556,8 @@ export function headlineBaseline(body) {
   // calibrated_p_up. Computed from p_up and calibrated_p_up, so stored snapshot bodies from before the change agree.
   if (Number.isFinite(Number(body.p_up)) && body.p_up !== null && body.p_up !== '') {
     const sv = servedCoreP(Number(body.p_up), typeof body.calibrated_p_up === 'number' ? body.calibrated_p_up : null);
-    const source = sv.served_p_up_source === 'calibrated_extreme' ? 'calibrated_extreme' : 'p_up';
+    // Keep the served source as baseline provenance (ChatGPT P2 on #243): 'p_up' | 'calibrated_extreme' | 'p_up_extreme_uncalibrated'.
+    const source = sv.served_p_up_source;
     return { baseline_p_up: sv.served_p_up, baseline_source: source, chosen_variant: sel?.chosen_variant ?? null };
   }
   return null;

@@ -1542,6 +1542,40 @@
    "timesfm_ts": 1796439709109
   },
   {
+   "code_sha": "f2b12bd39a1cb50acb95ef9a68a956f6dc28e408",
+   "coin": "BTC",
+   "context_length": 128,
+   "context_sha256": "ffde5715683e86833982177aef7a9ac44e4b45b1a219f7fe3822c389af30286d",
+   "direction": "DOWN",
+   "forecast_file": "forecasts/BTC/12h/2026-12-06T030055Z.json",
+   "forecast_horizon_steps": 4,
+   "forecast_median": 43347.50390625,
+   "forecast_q10": 41138.30078125,
+   "forecast_q90": 45682.20703125,
+   "horizon_hours": 12,
+   "id": "BTC_12h_2026-12-06T030055Z",
+   "inference_backend": "torch-cpu",
+   "input_end_ts": 1796526055990,
+   "issued_ts": 1796526189000,
+   "last_tick_return_pct": 1.3939787540010204,
+   "model_id": "amazon/chronos-2",
+   "model_revision": "29ec3766d36d6f73f0696f85560a422f50e8498c",
+   "model_revision_resolved": "29ec3766d36d6f73f0696f85560a422f50e8498c",
+   "model_version": "chronos-2",
+   "persistence_direction": "UP",
+   "population": "prospective",
+   "predicted_return_pct": -0.8406636023104198,
+   "price_at_prediction": 43715.0,
+   "quantile_levels": [
+    0.1,
+    0.5,
+    0.9
+   ],
+   "status": "pending",
+   "target_ts": 1796569255990,
+   "timesfm_ts": 1796526100170
+  },
+  {
    "absolute_error": 0.4503000989817176,
    "actual_direction": "UP",
    "actual_price": 77576.0,
@@ -3069,22 +3103,46 @@
    "status": "pending",
    "target_ts": 1796526056462,
    "timesfm_ts": 1796439709109
+  },
+  {
+   "code_sha": "f2b12bd39a1cb50acb95ef9a68a956f6dc28e408",
+   "coin": "BTC",
+   "context_length": 128,
+   "context_sha256": "ffde5715683e86833982177aef7a9ac44e4b45b1a219f7fe3822c389af30286d",
+   "direction": "DOWN",
+   "forecast_file": "forecasts/BTC/24h/2026-12-06T030055Z.json",
+   "forecast_horizon_steps": 8,
+   "forecast_median": 43235.9375,
+   "forecast_q10": 40148.00390625,
+   "forecast_q90": 46448.9921875,
+   "horizon_hours": 24,
+   "id": "BTC_24h_2026-12-06T030055Z",
+   "inference_backend": "torch-cpu",
+   "input_end_ts": 1796526055990,
+   "issued_ts": 1796526189000,
+   "last_tick_return_pct": 1.3939787540010204,
+   "model_id": "amazon/chronos-2",
+   "model_revision": "29ec3766d36d6f73f0696f85560a422f50e8498c",
+   "model_revision_resolved": "29ec3766d36d6f73f0696f85560a422f50e8498c",
+   "model_version": "chronos-2",
+   "persistence_direction": "UP",
+   "population": "prospective",
+   "predicted_return_pct": -1.0958767013610888,
+   "price_at_prediction": 43715.0,
+   "quantile_levels": [
+    0.1,
+    0.5,
+    0.9
+   ],
+   "status": "pending",
+   "target_ts": 1796612455990,
+   "timesfm_ts": 1796526100170
   }
  ],
  "format": "exp008-chronos-ledger-v1",
- "generated_ts": 1796525163578,
+ "generated_ts": 1796526197348,
  "prospective_start_ts": 1793491200000,
  "recent_runs": [
-  {
-   "code_sha": "7872b58a2938b45eb98a851289fe0073c37b96f0",
-   "errors": 0,
-   "file": "runs/2026-11-29T074513Z.json",
-   "forecasts_made": 2,
-   "pending": 0,
-   "resolved": 1,
-   "run_id": "46239335767",
-   "run_ts": 1795938313177
-  },
   {
    "code_sha": "86fdf6a02c1a70b3f61a4c20bd63522cbabdcc4b",
    "errors": 0,
@@ -3274,6 +3332,16 @@
    "resolved": 0,
    "run_id": "47599792069",
    "run_ts": 1796525161717
+  },
+  {
+   "code_sha": "f2b12bd39a1cb50acb95ef9a68a956f6dc28e408",
+   "errors": 0,
+   "file": "runs/2026-12-06T030309Z.json",
+   "forecasts_made": 2,
+   "pending": 1,
+   "resolved": 0,
+   "run_id": "47601168973",
+   "run_ts": 1796526189000
   }
  ],
  "seal_end_ts": 1791579600000,

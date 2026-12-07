@@ -217,7 +217,23 @@ def glm_funnel(rows):
     for r in preds:
         if r["exclusion_reason"]:
             exclusions[r["exclusion_reason"]] = exclusions.get(r["exclusion_reason"], 0) + 1
+    reason_counts = {"yes": 0, "no": 0, "not_recorded": 0}
+    shift = {"reason_yes_nonzero_shift": 0, "reason_yes_zero_shift": 0, "reason_yes_shift_missing": 0,
+             "reason_no_nonzero_shift": 0}
+    for r in preds:
+        ra = r.get("recorded_reason_applied")
+        reason_counts[ra or "not_recorded"] += 1
+        sh = r.get("recorded_applied_shift")
+        if ra == "yes":
+            key = "reason_yes_shift_missing" if sh is None else (
+                "reason_yes_nonzero_shift" if sh != 0 else "reason_yes_zero_shift")
+            shift[key] += 1
+        elif ra == "no" and sh not in (None, 0):
+            shift["reason_no_nonzero_shift"] += 1
     return {**DESCRIPTIVE,
+            "recorded_reason_applied": {
+                "meaning": "recorded reason == 'applied' only; not proof of a non-zero served adjustment",
+                "counts": reason_counts, "shift_breakdown": shift},
             "run_level": {"denominator_runs": len(runs), "by_run_status": dict(sorted(run_status.items()))},
             "prediction_level": {"denominator_predictions": len(preds), "stages": stages,
                                  "exclusion_reasons": dict(sorted(exclusions.items()))},

@@ -54,8 +54,23 @@ The build stops in two cases:
 | GLM funnel | owner_supplied_export | CSV columns = `schemas.SCOPES["s4_glm_funnel"]` field names. Timestamps are ISO 8601 UTC with `Z`. |
 | Sentiment V2 sources | owner_supplied_export | CSV columns = `schemas.SCOPES["s5_sentiment_v2_sources"]` field names. Only versions matching `v2`, `sv2` or `sentiment_v2` (then end or `.`/`_`/`-`) are kept. |
 
+## Authorised one-time D1 export (`--d1-export-dir`)
+
+`--d1-export-dir` reads the raw D1 API responses on branch `research-data/qui13-d1-export`. Olivier authorised this one-time, read-only export of 6 tables in session on 7 Dec 2026 (QUI-13 cdded840). The bundle itself never connects to D1. The option cannot be combined with the owner-export CSVs. Every copied file gets `source_kind = authorised_d1_readonly_export`.
+
+| Table | Maps to | Rule |
+|---|---|---|
+| experiment_4_timesfm | s1 TimesFM rows | Same mapping as the owner-export contract. Several variants on one (horizon, input_end) are reported as `ambiguous` and are not matched. |
+| glm_runs | s4 run rows | `run_status <- status`; `origin_ts_utc <- decision_cutoff_ts`. |
+| glm_adjustments | s4 prediction rows | No funnel stage is filled: `stage_applied` stays null. `recorded_reason_applied` holds the exact `reason` value only: `applied` = yes; `no_signal` and `candidate_not_applied` = no; any other value stays null and is listed in `unmapped_reasons`. `recorded_applied_shift` holds `glm_adjustments.applied`, which is a probability shift. **`recorded_reason_applied = yes` is not proof that a non-zero shift reached the served prediction.** The report splits it into non-zero shift, zero shift and missing shift. The final served effect is not inferred. |
+| glm_regime, glm_decision_outcomes | descriptive breakdowns only | Not mapped to funnel stages: they describe other lanes and units. |
+| sv2_source_state | s5 lifetime rows | `sentiment_version = sv2` comes from the table name. `attempts = ok_count + fail_count`, because the table has no attempt counter. There are no window counters, so window evidence is MISSING. |
+
+Run rows and prediction rows have no recorded link (`run_id` is null on prediction rows). Their denominators stay separate.
+
 ## Rules per scope
 
+- **s3:** every `data-exports/*.csv` file is covered. For each file the bundle records: row count, `ts` coverage, sha256, malformed `ts` values, duplicate `id` values, ragged rows and `ts` decreases in file order.
 - **s1:** Matching is exact on (horizon_hours, input_end_ts_utc). Unmatched, pending and ambiguous rows are kept and reported.
 - **s1/s6 prospective gate:** a row enters the prospective matched scorecard only if the row itself shows all of these:
   - `population` = `prospective`. `chosen_variant` is never used as a cohort.

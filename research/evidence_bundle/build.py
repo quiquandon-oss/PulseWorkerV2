@@ -49,7 +49,7 @@ def _sorted(scope, rows):
 
 
 def build(out, build_ts, chronos_ledger=None, data_exports=None, github_runs=None, timesfm_export=None,
-          glm_export=None, sentiment_export=None, generator_commit="unknown"):
+          glm_export=None, sentiment_export=None, generator_commit="unknown", d1_export_dir=None):
     parse_utc(build_ts, "iso")  # build_ts must be a valid UTC timestamp
     if os.path.exists(out) and os.listdir(out):
         raise SystemExit(f"output directory {out} is not empty")
@@ -77,6 +77,28 @@ def build(out, build_ts, chronos_ledger=None, data_exports=None, github_runs=Non
         a = adapters.chronos_ledger(p)
         report["sources"]["chronos_ledger"] = a["meta"]
         s1_parts["chronos"] = validate_rows("s1_forecast_matched", a["rows"], a["columns"], a["ts_units"])
+    if d1_export_dir and (timesfm_export or glm_export or sentiment_export):
+        raise SystemExit("give either --d1-export-dir or the owner-export CSVs, not both")
+    d1 = {}
+    if d1_export_dir:
+        prov = "one-time read-only D1 export authorised by Olivier in session, 7 Dec 2026 (QUI-13 cdded840)"
+        rec = os.path.join(d1_export_dir, "EXPORT_RECORD.json")
+        if os.path.isfile(rec):
+            copy(rec, "d1_EXPORT_RECORD.json", "authorised_d1_readonly_export", prov)
+        else:
+            report["blockers"].append("d1 export: EXPORT_RECORD.json absent")
+        for t in adapters.D1_TABLES:
+            src = os.path.join(d1_export_dir, f"{t}.json")
+            if not os.path.isfile(src):
+                report["blockers"].append(f"d1 export: {t}.json absent")
+                continue
+            p, e = copy(src, f"d1_{t}.json", "authorised_d1_readonly_export", prov + f"; table {t}")
+            d1[t], _meta = adapters.d1_rows(p)
+            e["row_count"] = len(d1[t])
+    if "experiment_4_timesfm" in d1:
+        a = adapters.d1_timesfm(d1["experiment_4_timesfm"])
+        report["sources"]["timesfm_d1_export"] = a["meta"]
+        s1_parts["timesfm"] = validate_rows("s1_forecast_matched", a["rows"], a["columns"], a["ts_units"])
     if timesfm_export:
         p, _ = copy(timesfm_export, "timesfm_owner_export.csv", "owner_supplied_export",
                     "owner export of D1 experiment_4_timesfm")
@@ -141,7 +163,7 @@ def build(out, build_ts, chronos_ledger=None, data_exports=None, github_runs=Non
         report["validation"]["s3_learning_export:runs"] = _strip(vr)
         s3_raw += vr["accepted"]
     if data_exports:
-        for fname in DATA_EXPORT_FILES:
+        for fname in sorted(f for f in os.listdir(data_exports) if f.endswith(".csv")) or DATA_EXPORT_FILES:
             src = os.path.join(data_exports, fname)
             if not os.path.isfile(src):
                 report["blockers"].append(f"s3: data-exports/{fname} absent")
@@ -160,9 +182,28 @@ def build(out, build_ts, chronos_ledger=None, data_exports=None, github_runs=Non
     report["scopes"]["s3_learning_export"] = scopes.learning_export_summary(s3_raw)
 
     # ---- scope 4 / 5: owner exports
+    glm_tables = ("glm_runs", "glm_adjustments", "glm_regime", "glm_decision_outcomes")
+    if all(t in d1 for t in glm_tables):
+        a = adapters.d1_glm(*(d1[t] for t in glm_tables))
+        report["sources"]["glm_d1_export"] = a["meta"]
+        v = validate_rows("s4_glm_funnel", a["rows"], a["columns"], a["ts_units"])
+        report["validation"]["s4_glm_funnel"] = _strip(v)
+        normalized["s4_glm_funnel"] = v["accepted"]
+        report["scopes"]["s4_glm_funnel"] = {**scopes.glm_funnel(v["accepted"]),
+                                             "descriptive_breakdowns": a["meta"]}
+    if "sv2_source_state" in d1:
+        a = adapters.d1_sv2(d1["sv2_source_state"])
+        report["sources"]["sv2_d1_export"] = a["meta"]
+        v = validate_rows("s5_sentiment_v2_sources", a["rows"], a["columns"], a["ts_units"])
+        report["validation"]["s5_sentiment_v2_sources"] = _strip(v)
+        normalized["s5_sentiment_v2_sources"] = v["accepted"]
+        report["scopes"]["s5_sentiment_v2_sources"] = scopes.sentiment_v2(v["accepted"])
+        report["blockers"].append("s5 window counters: not recorded in sv2_source_state (lifetime only)")
     for scope, arg, name, fn in (("s4_glm_funnel", glm_export, "glm_owner_export.csv", scopes.glm_funnel),
                                  ("s5_sentiment_v2_sources", sentiment_export, "sentiment_v2_owner_export.csv",
                                   scopes.sentiment_v2)):
+        if scope in report["scopes"]:
+            continue
         if not arg:
             report["blockers"].append(f"{scope}: owner export not supplied")
             report["scopes"][scope] = {"status": availability.OWNER}
@@ -184,9 +225,11 @@ def build(out, build_ts, chronos_ledger=None, data_exports=None, github_runs=Non
         rel = f"normalized/{scope}.jsonl"
         _write_jsonl(os.path.join(out, rel), _sorted(scope, rows))
         entries.append(file_entry(out, rel, "derived_by_bundle", "validate.py", len(rows), role="normalized"))
-    avail = availability.matrix({"chronos": bool(chronos_ledger), "timesfm": bool(timesfm_export),
+    avail = availability.matrix({"chronos": bool(chronos_ledger),
+                                 "timesfm": bool(timesfm_export) or "experiment_4_timesfm" in d1,
                                  "data_exports": bool(data_exports), "github_runs": bool(github_runs),
-                                 "glm": bool(glm_export), "sentiment": bool(sentiment_export)})
+                                 "glm": bool(glm_export) or all(t in d1 for t in glm_tables),
+                                 "sentiment": bool(sentiment_export) or "sv2_source_state" in d1})
     _dump(os.path.join(out, "availability.json"), avail)
     _dump(os.path.join(out, "report.json"), report)
     for rel in ("availability.json", "report.json"):
@@ -214,6 +257,7 @@ def main(argv=None):
     ap.add_argument("--glm-export")
     ap.add_argument("--sentiment-export")
     ap.add_argument("--generator-commit", default="unknown")
+    ap.add_argument("--d1-export-dir", help="folder with the authorised one-time D1 export (raw API JSON per table)")
     ap.add_argument("--verify-only", action="store_true", help="re-verify an existing bundle in --out")
     a = ap.parse_args(argv)
     if a.verify_only:
@@ -221,7 +265,8 @@ def main(argv=None):
         print(json.dumps({"verified": not problems, "problems": problems}, indent=2))
         return 0 if not problems else 1
     manifest, report, avail = build(a.out, a.build_ts, a.chronos_ledger, a.data_exports, a.github_runs,
-                                    a.timesfm_export, a.glm_export, a.sentiment_export, a.generator_commit)
+                                    a.timesfm_export, a.glm_export, a.sentiment_export, a.generator_commit,
+                                    a.d1_export_dir)
     print(json.dumps({"files": len(manifest["files"]), "blockers": report["blockers"],
                       "availability": {s: [i["status"] for i in v] for s, v in avail.items()}}, indent=2))
     return 0

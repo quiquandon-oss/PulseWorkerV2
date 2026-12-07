@@ -159,5 +159,6 @@ SCOPES = {
     },
 }
 
-SOURCE_KINDS = ("existing_github_artifact", "github_actions_api_metadata", "repository_research_output",
+SOURCE_KINDS = ("existing_github_artifact", "github_actions_api_metadata", "authorised_d1_readonly_export",
+                "repository_research_output",
                 "owner_supplied_export")

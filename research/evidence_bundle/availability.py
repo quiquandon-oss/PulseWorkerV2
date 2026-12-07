@@ -33,7 +33,8 @@ def matrix(inputs):
             ("glm_runs / glm_adjustments / glm_regime / glm_decision_outcomes", PRESENT if inputs.get("glm") else OWNER),
         ],
         "s5_sentiment_v2_sources": [
-            ("sv2_source_state lifetime + window counters", PRESENT if inputs.get("sentiment") else OWNER),
+            ("sv2_source_state lifetime counters", PRESENT if inputs.get("sentiment") else OWNER),
+            ("sv2 window counters (not recorded by sv2_source_state)", MISSING),
         ],
         "s6_scorecard": [
             ("Chronos side (from ledger)", PRESENT if inputs.get("chronos") else MISSING),

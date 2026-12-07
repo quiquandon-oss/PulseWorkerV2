@@ -113,6 +113,7 @@ def test_full_build_scope_results(inputs, tmp_path):
 
 def test_absent_inputs_reported_as_blockers(inputs, tmp_path):
     os.remove(inputs / "data-exports" / "btc_predictions.csv")
+    os.remove(inputs / "data-exports" / "btc_data.csv")              # no CSV left: expected files reported absent
     _m, rep, avail = build(str(tmp_path / "b"), BTS, str(inputs / "ledger.json"), str(inputs / "data-exports"),
                            None, None, None, None)
     assert "s1/s6 matched comparison: TimesFM owner export not supplied" in rep["blockers"]
@@ -224,3 +225,104 @@ def test_unverified_rows_never_enter_prospective_denominator(inputs, tmp_path):
     s6 = [json.loads(x) for x in open(tmp_path / "b/normalized/s6_scorecard.jsonl")]
     assert s6 and {r["matched_status"] for r in s6} == {"descriptive"}
     assert {r["cohort_id"] for r in s6} == {"descriptive_unverified_exact_input_end"}
+
+
+
+def test_all_data_export_csvs_covered_with_integrity(inputs, tmp_path):
+    write_csv(inputs / "data-exports" / "eth_data.csv", ["id", "ts", "eth_price"],
+              [[1, E2, 1], [1, E1, 1], [2, E3]])                     # duplicate id, ts decrease, ragged row
+    _m, rep, _a = full(inputs, tmp_path / "b")
+    meta = {m["file"]: m for m in rep["sources"]["data_exports"]}
+    assert sorted(meta) == ["data-exports/btc_data.csv", "data-exports/btc_predictions.csv",
+                            "data-exports/eth_data.csv"]
+    e = meta["data-exports/eth_data.csv"]
+    assert (e["duplicate_id_values"], e["ts_decreases_in_file_order"], e["ragged_rows"]) == (1, 1, 1)
+    assert meta["data-exports/btc_data.csv"]["duplicate_id_values"] == 0
+
+
+# ---------------------------------------------------------------- authorised D1 export (raw API JSON)
+def d1_file(path, rows):
+    path.write_text(json.dumps({"success": True, "errors": [], "result": [
+        {"results": rows, "success": True, "meta": {"rows_read": len(rows), "rows_written": 0}}]}))
+
+
+@pytest.fixture
+def d1dir(tmp_path):
+    d = tmp_path / "d1"
+    d.mkdir()
+    (d / "EXPORT_RECORD.json").write_text(json.dumps({"format": "qui13-d1-readonly-export-v1"}))
+    d1_file(d / "experiment_4_timesfm.json", [
+        {"id": 1, "coin": "BTC", "horizon_hours": 12, "ts": E1 + 500, "target_ts": E1 + 43200000,
+         "input_end_ts": E1, "direction": "UP", "model_version": "timesfm-2.5", "forecast_price": 1.0,
+         "actual_direction": "UP", "resolved_ts": E1 + 43200001, "production_chosen_variant": "original"},
+        {"id": 2, "coin": "BTC", "horizon_hours": 12, "ts": E1 + 600, "target_ts": E1 + 43200000,
+         "input_end_ts": E1, "direction": "DOWN", "model_version": "timesfm-2.5", "forecast_price": 1.0,
+         "actual_direction": "UP", "resolved_ts": E1 + 43200001, "production_chosen_variant": "experimental"}])
+    d1_file(d / "glm_runs.json", [
+        {"run_id": "R1", "asset": "BTC", "decision_cutoff_ts": E1, "status": "completed", "schema_version": "s",
+         "input_version": "i", "prompt_version": "p", "rule_version": "r"},
+        {"run_id": "R2", "asset": "BTC", "decision_cutoff_ts": E2, "status": "invalid_output",
+         "schema_version": "s", "input_version": "i", "prompt_version": "p", "rule_version": "r"}])
+    d1_file(d / "glm_adjustments.json", [
+        {"coin": "BTC", "horizon_hours": 24, "prediction_ts": E1, "signal_status": "NO_SIGNAL", "would_apply": 0,
+         "applied": -0.06, "reason": "applied", "rule_version": "glm-qual-0.5", "mode": "active"},
+        {"coin": "BTC", "horizon_hours": 24, "prediction_ts": E2, "signal_status": "ELIGIBLE",
+         "would_apply": -0.03, "applied": 0, "reason": "applied", "rule_version": "glm-qual-0.5", "mode": "active"},
+        {"coin": "BTC", "horizon_hours": 24, "prediction_ts": E3, "signal_status": "CANDIDATE",
+         "would_apply": -0.03, "applied": 0, "reason": "candidate_not_applied", "rule_version": "glm-qual-0.5",
+         "mode": "active"}])
+    adj = json.loads((d / "glm_adjustments.json").read_text())
+    adj["result"][0]["results"].append(
+        {"coin": "BTC", "horizon_hours": 24, "prediction_ts": E3 + 1, "signal_status": "CANDIDATE",
+         "would_apply": -0.03, "applied": -0.06, "reason": "applied_no_flip_capped", "rule_version": "glm-qual-0.5",
+         "mode": "active"})
+    (d / "glm_adjustments.json").write_text(json.dumps(adj))
+    d1_file(d / "glm_regime.json", [{"regime_version": "glm-regime-2", "origin": 1, "state": "directional"}])
+    d1_file(d / "glm_decision_outcomes.json", [{"eligibility": "CANDIDATE", "outcome_status": "resolved"}])
+    d1_file(d / "sv2_source_state.json", [
+        {"source_id": "rss1", "ok_count": 5, "fail_count": 2, "last_status": "RATE_LIMITED",
+         "last_success_ts": E1, "last_attempt_ts": E2, "last_new_items": 0}])
+    return d
+
+
+def d1build(inputs, d1dir, out):
+    return build(str(out), BTS, str(inputs / "ledger.json"), str(inputs / "data-exports"), str(inputs / "runs.json"),
+                 generator_commit="deadbeef", d1_export_dir=str(d1dir))
+
+
+def test_d1_export_build(inputs, d1dir, tmp_path):
+    m, rep, avail = d1build(inputs, d1dir, tmp_path / "b")
+    kinds = {e["path"]: e["source_kind"] for e in m["files"]}
+    assert kinds["sources/d1_glm_runs.json"] == "authorised_d1_readonly_export"
+    assert kinds["sources/d1_EXPORT_RECORD.json"] == "authorised_d1_readonly_export"
+    assert verify_bundle(str(tmp_path / "b")) == []
+    # TimesFM: two variants on one origin are ambiguous, never matched
+    assert rep["scopes"]["s1_forecast_matched"]["ambiguous"][0]["b_ids"] == ["1", "2"]
+    # GLM: only reason=='applied' becomes stage_applied; no other stage is filled
+    g = rep["scopes"]["s4_glm_funnel"]
+    assert g["run_level"] == {"denominator_runs": 2, "by_run_status": {"completed": 1, "invalid_output": 1}}
+    st = g["prediction_level"]["stages"]
+    assert st["stage_applied"] == {"yes": 2, "no": 1, "not_recorded": 1}      # unknown reason not guessed
+    for s in ("stage_input", "stage_valid", "stage_eligible", "stage_resolved"):
+        assert st[s] == {"yes": 0, "no": 0, "not_recorded": 4}
+    assert g["descriptive_breakdowns"]["glm_adjustments"]["unmapped_reasons"] == ["applied_no_flip_capped"]
+    assert g["descriptive_breakdowns"]["glm_adjustments"]["reason_applied_with_zero_shift"] == 1
+    # Sentiment: lifetime only; window evidence missing
+    s5 = rep["scopes"]["s5_sentiment_v2_sources"]
+    assert s5["lifetime"]["rss1"][0]["attempts"] == 7 and s5["window"] == {}
+    assert "s5 window counters: not recorded in sv2_source_state (lifetime only)" in rep["blockers"]
+    assert [i["status"] for i in avail["s5_sentiment_v2_sources"]] == ["PRESENT", "MISSING"]
+    assert avail["s4_glm_funnel"][0]["status"] == "PRESENT"
+    assert avail["s1_forecast_matched"][1]["status"] == "PRESENT"
+
+
+def test_d1_export_and_owner_csv_are_exclusive(inputs, d1dir, tmp_path):
+    with pytest.raises(SystemExit):
+        build(str(tmp_path / "b"), BTS, timesfm_export=str(inputs / "timesfm.csv"), d1_export_dir=str(d1dir))
+
+
+def test_d1_missing_table_reported(inputs, d1dir, tmp_path):
+    os.remove(d1dir / "glm_regime.json")
+    _m, rep, avail = d1build(inputs, d1dir, tmp_path / "b")
+    assert "d1 export: glm_regime.json absent" in rep["blockers"]
+    assert avail["s4_glm_funnel"][0]["status"] == "OWNER-EXPORT-REQUIRED"

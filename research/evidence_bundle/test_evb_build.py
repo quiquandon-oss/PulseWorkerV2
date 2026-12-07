@@ -18,7 +18,7 @@ def ledger_fc(fid, h, end, d, actual="UP", status="resolved"):
     return {"id": fid, "coin": "BTC", "model_version": "chronos-2", "horizon_hours": h, "input_end_ts": end,
             "issued_ts": end + 1000, "target_ts": end + h * 3600000, "direction": d, "forecast_median": 1.0,
             "forecast_q10": 0.9, "forecast_q90": 1.1, "resolution_price_ts": end + h * 3600000 if status ==
-            "resolved" else None, "actual_price": 1.0 if status == "resolved" else None,
+            "resolved" else None, "resolved_ts": end + h * 3600000 + 7000 if status == "resolved" else None, "actual_price": 1.0 if status == "resolved" else None,
             "actual_direction": actual if status == "resolved" else None, "status": status,
             "persistence_direction": "DOWN", "population": "post_seal_descriptive", "forecast_file": f"f/{fid}.json"}
 
@@ -172,3 +172,40 @@ def test_timesfm_contract_columns_checked(inputs, tmp_path):
     meta = rep["sources"]["timesfm_export"]
     assert "input_end_ts" in meta["contract_columns_missing"] and meta["contract_columns_extra"] == ["extra_col"]
     assert rep["validation"]["s1_forecast_matched:timesfm"]["counts"]["rejected"] == 1
+
+
+def _s1(out):
+    return [json.loads(x) for x in open(out / "normalized/s1_forecast_matched.jsonl")]
+
+
+def test_runs_classified_as_api_metadata_not_artifact(inputs, tmp_path):
+    m, _r, _a = full(inputs, tmp_path / "b")
+    kinds = {e["path"]: e["source_kind"] for e in m["files"]}
+    assert kinds["sources/github_runs_export_learning_data.json"] == "github_actions_api_metadata"
+    assert "existing_github_artifact" not in kinds.values()
+
+
+def test_resolution_timestamps_keep_distinct_meanings(inputs, tmp_path):
+    full(inputs, tmp_path / "b")
+    rows = {r["forecast_id"]: r for r in _s1(tmp_path / "b")}
+    c1 = rows["c1"]
+    assert c1["realized_price_ts_utc"] == "2026-10-31T00:00:29.390Z"   # resolution_price_ts
+    assert c1["resolved_ts_utc"] == "2026-10-31T00:00:36.390Z"         # resolved_ts, 7 s later
+    assert rows["c4"]["resolved_ts_utc"] is None and rows["c4"]["realized_price_ts_utc"] is None
+    t1 = rows["t1"]
+    assert t1["resolved_ts_utc"] == "2026-10-31T00:00:29.391Z"         # TimesFM resolved_ts preserved
+    assert t1["realized_price_ts_utc"] is None                          # not in table, not inferred
+    assert rows["t3"]["resolved_ts_utc"] is None
+
+
+def test_chosen_variant_is_not_population(inputs, tmp_path):
+    p = inputs / "timesfm.csv"
+    rows = list(csv.reader(open(p, encoding="utf-8")))
+    i = rows[0].index("production_chosen_variant")
+    for r in rows[1:]:
+        r[i] = "timesfm_v3"
+    write_csv(p, rows[0], rows[1:])
+    full(inputs, tmp_path / "b")
+    t = [r for r in _s1(tmp_path / "b") if r["model"] == "timesfm"]
+    assert {r["chosen_variant"] for r in t} == {"timesfm_v3"}
+    assert {r["population"] for r in t} == {None}

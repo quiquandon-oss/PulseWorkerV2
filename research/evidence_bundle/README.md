@@ -47,10 +47,10 @@ The build stops in two cases:
 
 | Input | source_kind | Notes |
 |---|---|---|
-| Chronos ledger `research-data/exp008-chronos:exp008_chronos/derived/ledger.json` | repository_research_output | The ledger has no origin field. `origin_ts_utc` stays null. |
+| Chronos ledger `research-data/exp008-chronos:exp008_chronos/derived/ledger.json` | repository_research_output | The ledger has no origin field. `origin_ts_utc` stays null. `resolved_ts` maps to `resolved_ts_utc` (when the row was resolved). `resolution_price_ts` maps to `realized_price_ts_utc` (market time of the realized price row). Neither is inferred from the other. |
 | `data-exports/btc_data.csv`, `btc_predictions.csv` | repository_research_output | The bundle records only file statistics: rows, `ts` coverage and hash. |
-| export-learning-data run list (Actions API JSON) | existing_github_artifact | This is run **metadata**. The workflow uploads no artifact. See the limitations. |
-| TimesFM `experiment_4_timesfm` | owner_supplied_export | The CSV uses D1 column names, listed in `adapters.TIMESFM_CONTRACT_COLUMNS`. Timestamps are epoch ms. Export one row per (horizon, input_end_ts). Extra variants appear as `ambiguous` and are not matched. |
+| export-learning-data run list (Actions API JSON) | github_actions_api_metadata | This is run **metadata**, not an artifact. The workflow uploads no artifact. |
+| TimesFM `experiment_4_timesfm` | owner_supplied_export | The CSV uses D1 column names, listed in `adapters.TIMESFM_CONTRACT_COLUMNS`. Timestamps are epoch ms. `resolved_ts` maps to `resolved_ts_utc`; `realized_price_ts_utc` stays null. `production_chosen_variant` maps to `chosen_variant` (provenance only). `population` stays null. Export one row per (horizon, input_end_ts). Extra variants appear as `ambiguous` and are not matched. |
 | GLM funnel | owner_supplied_export | CSV columns = `schemas.SCOPES["s4_glm_funnel"]` field names. Timestamps are ISO 8601 UTC with `Z`. |
 | Sentiment V2 sources | owner_supplied_export | CSV columns = `schemas.SCOPES["s5_sentiment_v2_sources"]` field names. Only versions matching `v2`, `sv2` or `sentiment_v2` (then end or `.`/`_`/`-`) are kept. |
 

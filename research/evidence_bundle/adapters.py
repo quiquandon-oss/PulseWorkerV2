@@ -13,12 +13,13 @@ CHRONOS_MAP = {
     "asset": "coin", "model_version": "model_version", "forecast_id": "id", "horizon_hours": "horizon_hours",
     "input_end_ts_utc": "input_end_ts", "issued_ts_utc": "issued_ts", "target_ts_utc": "target_ts",
     "forecast_direction": "direction", "forecast_value": "forecast_median", "quantile_q10": "forecast_q10",
-    "quantile_q90": "forecast_q90", "resolution_ts_utc": "resolution_price_ts", "realized_value": "actual_price",
+    "quantile_q90": "forecast_q90", "resolved_ts_utc": "resolved_ts", "realized_price_ts_utc": "resolution_price_ts",
+    "realized_value": "actual_price",
     "realized_direction": "actual_direction", "outcome_status": "status",
     "persistence_direction": "persistence_direction", "population": "population", "source_file": "forecast_file",
 }
 EPOCH_FIELDS_S1 = {"input_end_ts_utc": "epoch_ms", "issued_ts_utc": "epoch_ms", "target_ts_utc": "epoch_ms",
-                   "resolution_ts_utc": "epoch_ms"}
+                   "resolved_ts_utc": "epoch_ms", "realized_price_ts_utc": "epoch_ms"}
 
 
 def chronos_ledger(path):
@@ -41,7 +42,9 @@ def chronos_ledger(path):
         "skipped_records": len(doc.get("skipped") or []),
         "mapping_notes": [
             "model='chronos' constant; model_version from ledger",
-            "resolution_ts_utc <- resolution_price_ts (timestamp of the realized price), not resolved_ts",
+            "resolved_ts_utc <- resolved_ts (when the ledger resolved the row)",
+            "realized_price_ts_utc <- resolution_price_ts (market timestamp of the realized price row)",
+            "neither timestamp is inferred from the other",
             "origin_ts_utc absent in ledger: left null, not inferred",
             "excluded_sealed and skipped ledger records are counted here and not normalised",
         ],
@@ -75,10 +78,12 @@ def timesfm_export(path):
             "input_end_ts_utc": x.get("input_end_ts"), "issued_ts_utc": x.get("ts"),
             "target_ts_utc": x.get("target_ts"), "forecast_direction": x.get("direction"),
             "forecast_value": x.get("forecast_price"), "quantile_q10": None, "quantile_q90": None,
-            "resolution_ts_utc": None, "realized_value": None,
+            "resolved_ts_utc": x.get("resolved_ts") or None, "realized_price_ts_utc": None,
+            "realized_value": None,
             "realized_direction": x.get("actual_direction") or None,
             "outcome_status": "resolved" if resolved else "pending",
-            "persistence_direction": None, "population": x.get("production_chosen_variant"),
+            "persistence_direction": None, "population": None,
+            "chosen_variant": x.get("production_chosen_variant") or None,
             "source_file": "owner_export:experiment_4_timesfm",
         })
     meta = {
@@ -86,15 +91,16 @@ def timesfm_export(path):
         "contract_columns_extra": [c for c in header if c not in TIMESFM_CONTRACT_COLUMNS],
         "mapping_notes": [
             "outcome_status derived: 'resolved' iff resolved_ts and actual_direction are both non-empty, else 'pending'",
-            "issued_ts_utc <- ts; quantiles, realized price and persistence are not in the table: left null",
-            "population <- production_chosen_variant",
+            "issued_ts_utc <- ts; resolved_ts_utc <- resolved_ts",
+            "realized_price_ts_utc, quantiles, realized price and persistence are not in the table: left null",
+            "chosen_variant <- production_chosen_variant (provenance only, not a cohort); population left null",
         ],
     }
     columns = ["asset", "model", "model_version", "forecast_id", "horizon_hours", "input_end_ts_utc",
                "issued_ts_utc", "target_ts_utc", "forecast_direction", "forecast_value", "realized_direction",
-               "outcome_status", "population", "source_file"]
+               "outcome_status", "resolved_ts_utc", "chosen_variant", "source_file"]
     return {"rows": rows, "columns": columns, "ts_units": {k: "epoch_ms" for k in
-            ("input_end_ts_utc", "issued_ts_utc", "target_ts_utc")}, "meta": meta}
+            ("input_end_ts_utc", "issued_ts_utc", "target_ts_utc", "resolved_ts_utc")}, "meta": meta}
 
 
 # ------------------------------------------------------------------ GitHub workflow run metadata

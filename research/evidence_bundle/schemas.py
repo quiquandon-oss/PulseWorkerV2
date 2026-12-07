@@ -26,12 +26,14 @@ SCOPES = {
             "forecast_value": ("float", False),
             "quantile_q10": ("float", False),
             "quantile_q90": ("float", False),
-            "resolution_ts_utc": ("ts", False),
+            "resolved_ts_utc": ("ts", False),
+            "realized_price_ts_utc": ("ts", False),
             "realized_value": ("float", False),
             "realized_direction": ("dir", False),
             "outcome_status": ("enum:resolved|pending|unresolvable", True),
             "persistence_direction": ("dir", False),
             "population": ("str", False),
+            "chosen_variant": ("str", False),
             "source_file": ("str", True),
         },
     },
@@ -157,4 +159,5 @@ SCOPES = {
     },
 }
 
-SOURCE_KINDS = ("existing_github_artifact", "repository_research_output", "owner_supplied_export")
+SOURCE_KINDS = ("existing_github_artifact", "github_actions_api_metadata", "repository_research_output",
+                "owner_supplied_export")

@@ -14,7 +14,7 @@ def s1_row(**kw):
 
 
 EPOCH = {"input_end_ts_utc": "epoch_ms", "issued_ts_utc": "epoch_ms", "target_ts_utc": "epoch_ms",
-         "resolution_ts_utc": "epoch_ms"}
+         "resolved_ts_utc": "epoch_ms", "realized_price_ts_utc": "epoch_ms"}
 
 
 @pytest.mark.parametrize("value,iso", [

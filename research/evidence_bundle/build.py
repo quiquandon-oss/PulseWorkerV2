@@ -116,7 +116,7 @@ def build(out, build_ts, chronos_ledger=None, data_exports=None, github_runs=Non
     # ---- scope 3: learning export
     s3_raw, s3_file_meta = [], []
     if github_runs:
-        p, e = copy(github_runs, "github_runs_export_learning_data.json", "existing_github_artifact",
+        p, e = copy(github_runs, "github_runs_export_learning_data.json", "github_actions_api_metadata",
                     "GitHub Actions API: workflows/export-learning-data.yml/runs (metadata, not an artifact)")
         a = adapters.github_runs(p, EXPORT_WORKFLOW)
         e["row_count"] = len(a["rows"])

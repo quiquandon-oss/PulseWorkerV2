@@ -163,7 +163,8 @@ def build(out, build_ts, chronos_ledger=None, data_exports=None, github_runs=Non
         report["validation"]["s3_learning_export:runs"] = _strip(vr)
         s3_raw += vr["accepted"]
     if data_exports:
-        for fname in sorted(f for f in os.listdir(data_exports) if f.endswith(".csv")) or DATA_EXPORT_FILES:
+        found = {f for f in os.listdir(data_exports) if f.endswith(".csv")} if os.path.isdir(data_exports) else set()
+        for fname in sorted(found | set(DATA_EXPORT_FILES)):  # required files always checked; extra files included
             src = os.path.join(data_exports, fname)
             if not os.path.isfile(src):
                 report["blockers"].append(f"s3: data-exports/{fname} absent")

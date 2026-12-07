@@ -113,7 +113,7 @@ def test_full_build_scope_results(inputs, tmp_path):
 
 def test_absent_inputs_reported_as_blockers(inputs, tmp_path):
     os.remove(inputs / "data-exports" / "btc_predictions.csv")
-    os.remove(inputs / "data-exports" / "btc_data.csv")              # no CSV left: expected files reported absent
+    os.remove(inputs / "data-exports" / "btc_data.csv")              # no CSV left: both required files absent
     _m, rep, avail = build(str(tmp_path / "b"), BTS, str(inputs / "ledger.json"), str(inputs / "data-exports"),
                            None, None, None, None)
     assert "s1/s6 matched comparison: TimesFM owner export not supplied" in rep["blockers"]
@@ -298,7 +298,7 @@ def test_d1_export_build(inputs, d1dir, tmp_path):
     assert verify_bundle(str(tmp_path / "b")) == []
     # TimesFM: two variants on one origin are ambiguous, never matched
     assert rep["scopes"]["s1_forecast_matched"]["ambiguous"][0]["b_ids"] == ["1", "2"]
-    # GLM: only reason=='applied' becomes stage_applied; no other stage is filled
+    # GLM: no funnel stage is filled; the recorded reason and the numeric shift are separate fields
     g = rep["scopes"]["s4_glm_funnel"]
     assert g["run_level"] == {"denominator_runs": 2, "by_run_status": {"completed": 1, "invalid_output": 1}}
     st = g["prediction_level"]["stages"]
@@ -330,3 +330,12 @@ def test_d1_missing_table_reported(inputs, d1dir, tmp_path):
     _m, rep, avail = d1build(inputs, d1dir, tmp_path / "b")
     assert "d1 export: glm_regime.json absent" in rep["blockers"]
     assert avail["s4_glm_funnel"][0]["status"] == "OWNER-EXPORT-REQUIRED"
+
+
+def test_partial_missing_required_csv_reported(inputs, tmp_path):
+    os.remove(inputs / "data-exports" / "btc_predictions.csv")       # one required file missing, others remain
+    write_csv(inputs / "data-exports" / "eth_data.csv", ["id", "ts", "eth_price"], [[1, E1, 1]])
+    _m, rep, _a = full(inputs, tmp_path / "b")
+    assert "s3: data-exports/btc_predictions.csv absent" in rep["blockers"]
+    assert sorted(m["file"] for m in rep["sources"]["data_exports"]) == ["data-exports/btc_data.csv",
+                                                                         "data-exports/eth_data.csv"]

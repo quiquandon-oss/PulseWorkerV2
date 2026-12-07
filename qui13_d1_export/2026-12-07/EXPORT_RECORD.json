@@ -1,0 +1,74 @@
+{
+  "authorisation": "Olivier, in session, 7 Dec 2026: one-time, read-only export of exactly these 6 tables for QUI-13 (answer: 'Yes, one-time export').",
+  "content_note": "Raw D1 API responses, unchanged. Not an Actions artifact. Descriptive evidence only.",
+  "database_id": "f91ca980-b886-423a-bd6f-f3baea46d181",
+  "export_date_utc": "2026-12-07",
+  "files": [
+    {
+      "changed_db": false,
+      "file": "experiment_4_timesfm.json",
+      "rows": 186,
+      "rows_read": 186,
+      "rows_written": 0,
+      "sha256": "a43a99bb28b4cd541601aea90da2dbab6d08cc4f8157f9d5f4c4d71759e7df4a",
+      "sql": "SELECT * FROM experiment_4_timesfm ORDER BY rowid",
+      "table": "experiment_4_timesfm"
+    },
+    {
+      "changed_db": false,
+      "file": "glm_adjustments.json",
+      "rows": 135,
+      "rows_read": 135,
+      "rows_written": 0,
+      "sha256": "239003b7fca724cd995da74a025a05c5232d411186d4378e628fa26078ed0549",
+      "sql": "SELECT * FROM glm_adjustments ORDER BY rowid",
+      "table": "glm_adjustments"
+    },
+    {
+      "changed_db": false,
+      "file": "glm_decision_outcomes.json",
+      "rows": 39,
+      "rows_read": 39,
+      "rows_written": 0,
+      "sha256": "2ed62e91a1b27e8dbd82f2fb68ff5daed1f3a655363d193c9ea700dd35c9f316",
+      "sql": "SELECT * FROM glm_decision_outcomes ORDER BY rowid",
+      "table": "glm_decision_outcomes"
+    },
+    {
+      "changed_db": false,
+      "file": "glm_regime.json",
+      "rows": 22,
+      "rows_read": 22,
+      "rows_written": 0,
+      "sha256": "6a001cd2d8d97b66713410058aa7656f80cae748212989c72b1a6c89019c9fc3",
+      "sql": "SELECT * FROM glm_regime ORDER BY rowid",
+      "table": "glm_regime"
+    },
+    {
+      "changed_db": false,
+      "file": "glm_runs.json",
+      "rows": 228,
+      "rows_read": 228,
+      "rows_written": 0,
+      "sha256": "9b42626f091c990310f2844a761445490020ffb93aea6ff110081f23cc484d0d",
+      "sql": "SELECT * FROM glm_runs ORDER BY rowid",
+      "table": "glm_runs"
+    },
+    {
+      "changed_db": false,
+      "file": "sv2_source_state.json",
+      "rows": 7,
+      "rows_read": 7,
+      "rows_written": 0,
+      "sha256": "61481c27471bca937e9aa1a85446c31a03d60a5348d384acd41ad2270535c096",
+      "sql": "SELECT * FROM sv2_source_state ORDER BY rowid",
+      "table": "sv2_source_state"
+    }
+  ],
+  "format": "qui13-d1-readonly-export-v1",
+  "limits": "under section 12: 50k rows per query, 250k per day",
+  "preflight_count_query": "SELECT (SELECT COUNT(*) FROM <each table>) ...; rows_read 617",
+  "route": "Cloudflare API /d1/database/{id}/query via the session proxy; read-only SELECT only",
+  "secret_scan": "evidence_bundle.manifest.scan_for_secrets: no match in any file",
+  "total_rows_read": 1234
+}

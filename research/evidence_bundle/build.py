@@ -87,13 +87,28 @@ def build(out, build_ts, chronos_ledger=None, data_exports=None, github_runs=Non
         report["validation"][f"s1_forecast_matched:{name}"] = _strip(v)
         normalized["s1_forecast_matched"] += v["accepted"]
 
+    elig = {n: scopes.prospective_eligibility(v["accepted"]) for n, v in s1_parts.items()}
+    report["scopes"]["s1_prospective_eligibility"] = {n: {"counts": e["counts"], "ineligible": e["ineligible"]}
+                                                      for n, e in elig.items()}
     if "chronos" in s1_parts and "timesfm" in s1_parts:
-        m = scopes.match_forecasts(s1_parts["chronos"]["accepted"], s1_parts["timesfm"]["accepted"])
-        summary, s6 = scopes.scorecard(m, "chronos", "timesfm", EVAL_RULE, "chronos_x_timesfm_exact_input_end")
+        # Prospective: eligible rows only (cohort label + origin + as-of evidenced on both sides), then exact matching.
+        mp = scopes.match_forecasts(elig["chronos"]["eligible"], elig["timesfm"]["eligible"])
+        sp, s6p = scopes.scorecard(mp, "chronos", "timesfm", EVAL_RULE, "prospective_matched_exact_input_end",
+                                   matched_status="matched")
+        # Descriptive: all accepted rows, labelled unverified. Never a prospective denominator.
+        md = scopes.match_forecasts(s1_parts["chronos"]["accepted"], s1_parts["timesfm"]["accepted"])
+        sd, s6d = scopes.scorecard(md, "chronos", "timesfm", EVAL_RULE, "descriptive_unverified_exact_input_end",
+                                   matched_status="descriptive")
+        s6 = s6p + s6d
         report["scopes"]["s1_forecast_matched"] = {
-            "matched": len(m["matched"]), "unmatched_chronos": [r["forecast_id"] for r in m["unmatched_a"]],
-            "unmatched_timesfm": [r["forecast_id"] for r in m["unmatched_b"]], "ambiguous": m["ambiguous"]}
-        report["scopes"]["s6_scorecard"] = summary
+            "prospective_matched": len(mp["matched"]),
+            "descriptive_unverified_matched": len(md["matched"]),
+            "unmatched_chronos": [r["forecast_id"] for r in md["unmatched_a"]],
+            "unmatched_timesfm": [r["forecast_id"] for r in md["unmatched_b"]], "ambiguous": md["ambiguous"]}
+        report["scopes"]["s6_scorecard"] = {"prospective_matched": sp, "descriptive_unverified_matched": sd}
+        if not mp["matched"]:
+            report["blockers"].append("s1/s6 prospective matched scorecard: no pair is eligible "
+                                      "(see s1_prospective_eligibility reasons)")
     else:
         s6 = []
         if "chronos" in s1_parts:

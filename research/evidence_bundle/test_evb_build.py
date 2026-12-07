@@ -97,9 +97,10 @@ def test_full_build_is_deterministic_and_verified(inputs, tmp_path):
 def test_full_build_scope_results(inputs, tmp_path):
     _m, rep, _a = full(inputs, tmp_path / "b")
     s1 = rep["scopes"]["s1_forecast_matched"]
-    assert s1["matched"] == 3                              # 12h E1, 12h E2, 12h E3 (pending kept)
+    assert s1["descriptive_unverified_matched"] == 3       # 12h E1, 12h E2, 12h E3 (pending kept)
+    assert s1["prospective_matched"] == 0                  # no origin, no prospective label: nothing eligible
     assert s1["unmatched_chronos"] == ["c3"] and s1["unmatched_timesfm"] == ["t9"]
-    h12 = rep["scopes"]["s6_scorecard"]["horizons"]["12"]
+    h12 = rep["scopes"]["s6_scorecard"]["descriptive_unverified_matched"]["horizons"]["12"]
     assert h12["scored_pairs"] == 2 and h12["pending_or_unresolved_pairs"] == 1
     assert rep["sources"]["chronos_ledger"]["excluded_sealed_records"] == 1
     assert rep["sources"]["data_exports"][1]["rows_with_bad_ts"] == 1
@@ -209,3 +210,17 @@ def test_chosen_variant_is_not_population(inputs, tmp_path):
     t = [r for r in _s1(tmp_path / "b") if r["model"] == "timesfm"]
     assert {r["chosen_variant"] for r in t} == {"timesfm_v3"}
     assert {r["population"] for r in t} == {None}
+
+
+def test_unverified_rows_never_enter_prospective_denominator(inputs, tmp_path):
+    _m, rep, _a = full(inputs, tmp_path / "b")
+    el = rep["scopes"]["s1_prospective_eligibility"]
+    assert el["chronos"]["counts"]["eligible"] == 0 and el["timesfm"]["counts"]["eligible"] == 0
+    assert el["chronos"]["counts"]["by_reason"] == {"origin_ts_missing": 4, "population_not_prospective": 4}
+    assert el["timesfm"]["counts"]["by_reason"] == {"origin_ts_missing": 4, "population_missing": 4}
+    sp = rep["scopes"]["s6_scorecard"]["prospective_matched"]
+    assert sp["horizons"] == {}
+    assert any(b.startswith("s1/s6 prospective matched scorecard: no pair is eligible") for b in rep["blockers"])
+    s6 = [json.loads(x) for x in open(tmp_path / "b/normalized/s6_scorecard.jsonl")]
+    assert s6 and {r["matched_status"] for r in s6} == {"descriptive"}
+    assert {r["cohort_id"] for r in s6} == {"descriptive_unverified_exact_input_end"}

@@ -119,3 +119,38 @@ def test_sentiment_v2_only_and_counters_kept_apart():
     assert out["window"]["rss1"][0]["attempts"] == 10              # not 110: never summed
     assert {p["problem"] for p in out["consistency_problems"]} == {"attempts_ne_successes_plus_failures",
                                                                   "window_bounds_missing"}
+
+
+def p(model, fid, end, origin, issued=None, pop="prospective", fdir="UP"):
+    r = f(model, fid, 24, end, fdir)
+    r.update(origin_ts_utc=origin, issued_ts_utc=issued or end, population=pop)
+    return r
+
+
+O = "2026-11-05T00:00:00.000Z"
+
+
+def test_prospective_eligibility_reasons():
+    rows = [p("c", "ok", T1, O),
+            p("c", "seal", T1, O, pop="post_seal_descriptive"),
+            p("c", "nopop", T1, O, pop=None),
+            p("c", "noorigin", T1, None),
+            p("c", "late", T1, O, issued="2026-11-05T00:00:00.001Z"),
+            p("c", "leak", "2026-11-06T00:00:00.000Z", O)]
+    e = scopes.prospective_eligibility(rows)
+    assert [r["forecast_id"] for r in e["eligible"]] == ["ok"]
+    assert {x["forecast_id"]: x["reasons"] for x in e["ineligible"]} == {
+        "seal": ["population_not_prospective"], "nopop": ["population_missing"],
+        "noorigin": ["origin_ts_missing"], "late": ["issued_after_origin"],
+        "leak": ["issued_after_origin", "input_after_origin"]}
+
+
+def test_prospective_denominator_only_eligible_pairs():
+    a = [p("c", "a1", T1, O), p("c", "a2", T2, O, pop="post_seal_descriptive"), p("c", "a3", T3, None)]
+    b = [p("t", "b1", T1, O), p("t", "b2", T2, O), p("t", "b3", T3, O)]
+    ea, eb = scopes.prospective_eligibility(a), scopes.prospective_eligibility(b)
+    sp, rows = scopes.scorecard(scopes.match_forecasts(ea["eligible"], eb["eligible"]), "c", "t", "r", "pro")
+    assert sp["horizons"]["24"]["scored_pairs"] == 1                       # a2 (sealed) and a3 (no origin) excluded
+    assert {r["matched_status"] for r in rows} == {"matched"}
+    sd, rows_d = scopes.scorecard(scopes.match_forecasts(a, b), "c", "t", "r", "desc", matched_status="descriptive")
+    assert sd["horizons"]["24"]["scored_pairs"] == 3 and {r["matched_status"] for r in rows_d} == {"descriptive"}

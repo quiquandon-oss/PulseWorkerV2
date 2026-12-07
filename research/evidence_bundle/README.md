@@ -57,6 +57,12 @@ The build stops in two cases:
 ## Rules per scope
 
 - **s1:** Matching is exact on (horizon_hours, input_end_ts_utc). Unmatched, pending and ambiguous rows are kept and reported.
+- **s1/s6 prospective gate:** a row enters the prospective matched scorecard only if the row itself shows all of these:
+  - `population` = `prospective`. `chosen_variant` is never used as a cohort.
+  - `origin_ts_utc` is present.
+  - `issued_ts_utc <= origin_ts_utc` and `input_end_ts_utc <= origin_ts_utc`.
+
+  Other rows stay in a separate `descriptive_unverified` match, with their reasons in `s1_prospective_eligibility`. Neither source supplies `origin_ts` today, so the prospective denominator is 0. The build reports this as a blocker.
 - **s6:**
   - A pair is scored only when both sides are resolved with the same realized direction. A conflict is reported and is not scored.
   - The interval is Wilson 95%. The model comparison is exact McNemar.

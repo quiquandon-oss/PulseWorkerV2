@@ -59,7 +59,44 @@ def match_forecasts(rows_a, rows_b):
     return {"matched": matched, "unmatched_a": unmatched_a, "unmatched_b": unmatched_b, "ambiguous": ambiguous}
 
 
-def scorecard(match, name_a, name_b, eval_rule_version, cohort_id):
+PROSPECTIVE_POPULATIONS = ("prospective",)
+
+
+def prospective_eligibility(rows):
+    """Split rows into those eligible for a prospective scorecard and those that are not.
+
+    A row is eligible only if all of these are evidenced in the row itself:
+      - population is an explicit prospective label (chosen_variant is never used as a cohort);
+      - origin_ts_utc is present;
+      - issued_ts_utc <= origin_ts_utc and input_end_ts_utc <= origin_ts_utc.
+    Nothing is inferred. An ineligible row is kept as descriptive/unverified, with its reasons.
+    """
+    eligible, ineligible, by_reason = [], [], {}
+    for r in rows:
+        reasons = []
+        if not r.get("population"):
+            reasons.append("population_missing")
+        elif r["population"] not in PROSPECTIVE_POPULATIONS:
+            reasons.append("population_not_prospective")
+        if not r.get("origin_ts_utc"):
+            reasons.append("origin_ts_missing")
+        else:
+            if r["issued_ts_utc"] > r["origin_ts_utc"]:
+                reasons.append("issued_after_origin")
+            if r["input_end_ts_utc"] > r["origin_ts_utc"]:
+                reasons.append("input_after_origin")
+        if reasons:
+            ineligible.append({"forecast_id": r["forecast_id"], "model": r["model"], "reasons": reasons})
+            for x in reasons:
+                by_reason[x] = by_reason.get(x, 0) + 1
+        else:
+            eligible.append(r)
+    return {"eligible": eligible, "ineligible": ineligible,
+            "counts": {"input": len(rows), "eligible": len(eligible), "ineligible": len(ineligible),
+                       "by_reason": dict(sorted(by_reason.items()))}}
+
+
+def scorecard(match, name_a, name_b, eval_rule_version, cohort_id, matched_status="matched"):
     """Direction hit rates on identical matched origins, per horizon, with Wilson 95% and exact McNemar.
 
     A pair is scored only if both rows are resolved and both carry the same realized_direction. A pair with
@@ -70,8 +107,8 @@ def scorecard(match, name_a, name_b, eval_rule_version, cohort_id):
     by_h = {}
     for m in match["matched"]:
         by_h.setdefault(m["horizon_hours"], []).append(m)
-    summary, rows = {"cohort_id": cohort_id, "eval_rule_version": eval_rule_version, **DESCRIPTIVE,
-                     "horizons": {}}, []
+    summary, rows = {"cohort_id": cohort_id, "matched_status": matched_status,
+                     "eval_rule_version": eval_rule_version, **DESCRIPTIVE, "horizons": {}}, []
     for h in sorted(by_h):
         pairs = by_h[h]
         scored, pending, conflicts, persist_mismatch = [], 0, [], 0
@@ -108,7 +145,7 @@ def scorecard(match, name_a, name_b, eval_rule_version, cohort_id):
             lo, hi = wilson_interval(k, d)
             hs[name] = {"hits": k, "n": d, "rate": (k / d) if d else None, "wilson95": [lo, hi]}
             rows.append({"cohort_id": cohort_id, "model": name, "model_version": model_version, "asset": "BTC",
-                         "horizon_hours": h, "matched_status": "matched", "metric_name": "direction_hit_rate",
+                         "horizon_hours": h, "matched_status": matched_status, "metric_name": "direction_hit_rate",
                          "metric_value": (k / d) if d else None, "numerator": k, "denominator": d,
                          "uncertainty_method": "wilson_95", "interval_low": lo, "interval_high": hi,
                          "baseline_name": "persistence", "eval_rule_version": eval_rule_version,

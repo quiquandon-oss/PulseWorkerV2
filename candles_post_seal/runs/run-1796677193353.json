@@ -1,0 +1,46 @@
+{
+ "assets": {
+  "BTC": {
+   "appended": 168,
+   "first_open_ts": 1791579600000,
+   "gaps": 0,
+   "last_open_ts": 1796670000000,
+   "received": 218,
+   "requested_from": 1795892400000,
+   "requested_to": 1796677193353,
+   "revisions": 0,
+   "total": 1415
+  },
+  "ETH": {
+   "appended": 168,
+   "first_open_ts": 1791579600000,
+   "gaps": 0,
+   "last_open_ts": 1796670000000,
+   "received": 218,
+   "requested_from": 1795892400000,
+   "requested_to": 1796677193353,
+   "revisions": 0,
+   "total": 1415
+  },
+  "LINK": {
+   "appended": 168,
+   "first_open_ts": 1791579600000,
+   "gaps": 0,
+   "last_open_ts": 1796670000000,
+   "received": 218,
+   "requested_from": 1795892400000,
+   "requested_to": 1796677193353,
+   "revisions": 0,
+   "total": 1415
+  }
+ },
+ "collector_version": "pev1p-candle-archive-v1",
+ "finished_at": 1796677194384,
+ "run_id": "run-1796677193353",
+ "sha256": {
+  "BTC/observations.jsonl": "ffbc24667db3a66bf3bbd682e4709b21f3bfada0ec6a35d2be20117c016fc730",
+  "ETH/observations.jsonl": "552512349805faef71b8e973960ce407a878c64a0e62642a8d20c2495841bc42",
+  "LINK/observations.jsonl": "da2c05c036d95b8a64a4ad39d57f2227810e7c2e93e48fb55dba78165b627426"
+ },
+ "started_at": 1796677193353
+}

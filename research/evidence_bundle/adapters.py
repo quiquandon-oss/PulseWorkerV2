@@ -217,8 +217,9 @@ def d1_glm(runs, adjustments, regime, decisions):
 
     Only explicitly recorded facts become funnel stages:
       - run rows (glm_runs): run_status = status; origin = decision_cutoff_ts.
-      - prediction rows (glm_adjustments): stage_applied from the exact reason value (APPLIED_REASON_MAP); an unknown
-        reason value stays null (not_recorded) and is listed in unmapped_reasons. glm_adjustments.applied is a probability shift, not a flag; it goes to adjustment_outcome.
+      - prediction rows (glm_adjustments): stage_applied stays null. The exact reason value goes to
+        recorded_reason_applied (APPLIED_REASON_MAP; unknown values stay null and are listed in unmapped_reasons) and
+        the numeric shift to recorded_applied_shift. Neither is proof that a non-zero shift reached the served value. glm_adjustments.applied is a probability shift, not a flag; it goes to adjustment_outcome.
         stage_input / stage_valid / stage_eligible / stage_resolved are not recorded in this table: left null.
     signal_status, glm_regime and glm_decision_outcomes are reported as descriptive breakdowns only; they are not
     mapped to funnel stages because they describe different lanes and units.
@@ -238,7 +239,9 @@ def d1_glm(runs, adjustments, regime, decisions):
                      "run_id": None, "asset": a.get("coin"), "horizon_hours": a.get("horizon_hours"),
                      "package_ts_utc": None, "origin_ts_utc": a.get("prediction_ts"),
                      "signal_version": a.get("rule_version"), "runtime_source": "d1:glm_adjustments:" + str(a.get("mode")),
-                     "stage_applied": APPLIED_REASON_MAP.get(reason),
+                     "stage_applied": None,
+                     "recorded_reason_applied": APPLIED_REASON_MAP.get(reason),
+                     "recorded_applied_shift": a.get("applied"),
                      "adjustment_outcome": f"reason={reason};signal_status={a.get('signal_status')};"
                                            f"would_apply={a.get('would_apply')};applied_shift={a.get('applied')}"})
     columns = list(rows[0].keys()) if rows else []
@@ -260,9 +263,11 @@ def d1_glm(runs, adjustments, regime, decisions):
                                   "by_eligibility_outcome": _count(decisions, "eligibility", "outcome_status")},
         "mapping_notes": [
             "run rows: run_status <- glm_runs.status; origin_ts_utc <- decision_cutoff_ts",
-            "prediction rows: stage_applied <- exact reason value: applied=yes; no_signal, candidate_not_applied=no; "
-            "any other value not_recorded (listed in unmapped_reasons). applied is a shift, kept in adjustment_outcome",
-            "stage_input, stage_valid, stage_eligible, stage_resolved: not recorded in glm_adjustments, left null",
+            "prediction rows: stage_applied is NOT filled. recorded_reason_applied <- exact reason value (applied=yes; "
+            "no_signal, candidate_not_applied=no; other values null, listed in unmapped_reasons). "
+            "recorded_applied_shift <- glm_adjustments.applied (a probability shift). recorded_reason_applied=yes is "
+            "not proof of a non-zero served adjustment; the final served effect is not inferred",
+            "stage_input, stage_valid, stage_eligible, stage_applied, stage_resolved: not recorded as stages, left null",
             "signal_status, glm_regime and glm_decision_outcomes: descriptive breakdowns only, not funnel stages",
             "run-level (glm_runs) and prediction-level (glm_adjustments) rows have no recorded link: run_id null",
         ],

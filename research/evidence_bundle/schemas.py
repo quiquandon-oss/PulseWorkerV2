@@ -109,6 +109,10 @@ SCOPES = {
             "stage_applied": ("enum:yes|no", False),
             "stage_resolved": ("enum:yes|no", False),
             "adjustment_outcome": ("str", False),
+            # Recorded reason only: 'yes' means reason == 'applied' exactly. It is NOT proof that a non-zero shift
+            # reached the served prediction. The numeric shift is kept apart in recorded_applied_shift.
+            "recorded_reason_applied": ("enum:yes|no", False),
+            "recorded_applied_shift": ("float", False),
             "served_link": ("str", False),
             "realized_up": ("int", False),
             "exclusion_reason": ("str", False),

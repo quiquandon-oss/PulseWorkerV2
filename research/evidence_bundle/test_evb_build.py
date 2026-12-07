@@ -302,9 +302,13 @@ def test_d1_export_build(inputs, d1dir, tmp_path):
     g = rep["scopes"]["s4_glm_funnel"]
     assert g["run_level"] == {"denominator_runs": 2, "by_run_status": {"completed": 1, "invalid_output": 1}}
     st = g["prediction_level"]["stages"]
-    assert st["stage_applied"] == {"yes": 2, "no": 1, "not_recorded": 1}      # unknown reason not guessed
-    for s in ("stage_input", "stage_valid", "stage_eligible", "stage_resolved"):
-        assert st[s] == {"yes": 0, "no": 0, "not_recorded": 4}
+    for s in ("stage_input", "stage_valid", "stage_eligible", "stage_applied", "stage_resolved"):
+        assert st[s] == {"yes": 0, "no": 0, "not_recorded": 4}             # no funnel stage is filled
+    ra = g["recorded_reason_applied"]
+    assert ra["counts"] == {"yes": 2, "no": 1, "not_recorded": 1}          # unknown reason not guessed
+    assert ra["shift_breakdown"] == {"reason_yes_nonzero_shift": 1, "reason_yes_zero_shift": 1,
+                                     "reason_yes_shift_missing": 0, "reason_no_nonzero_shift": 0}
+    assert "not proof" in ra["meaning"]
     assert g["descriptive_breakdowns"]["glm_adjustments"]["unmapped_reasons"] == ["applied_no_flip_capped"]
     assert g["descriptive_breakdowns"]["glm_adjustments"]["reason_applied_with_zero_shift"] == 1
     # Sentiment: lifetime only; window evidence missing

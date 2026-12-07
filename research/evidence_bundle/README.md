@@ -62,7 +62,7 @@ The build stops in two cases:
 |---|---|---|
 | experiment_4_timesfm | s1 TimesFM rows | Same mapping as the owner-export contract. Several variants on one (horizon, input_end) are reported as `ambiguous` and are not matched. |
 | glm_runs | s4 run rows | `run_status <- status`; `origin_ts_utc <- decision_cutoff_ts`. |
-| glm_adjustments | s4 prediction rows | `stage_applied` comes from the exact `reason` value only: `applied` = yes; `no_signal` and `candidate_not_applied` = no; any other value stays not recorded and is listed in `unmapped_reasons`. `applied` is a probability shift, not a flag, so it is kept in `adjustment_outcome`. The input, valid, eligible and resolved stages are not recorded and stay null. |
+| glm_adjustments | s4 prediction rows | No funnel stage is filled: `stage_applied` stays null. `recorded_reason_applied` holds the exact `reason` value only: `applied` = yes; `no_signal` and `candidate_not_applied` = no; any other value stays null and is listed in `unmapped_reasons`. `recorded_applied_shift` holds `glm_adjustments.applied`, which is a probability shift. **`recorded_reason_applied = yes` is not proof that a non-zero shift reached the served prediction.** The report splits it into non-zero shift, zero shift and missing shift. The final served effect is not inferred. |
 | glm_regime, glm_decision_outcomes | descriptive breakdowns only | Not mapped to funnel stages: they describe other lanes and units. |
 | sv2_source_state | s5 lifetime rows | `sentiment_version = sv2` comes from the table name. `attempts = ok_count + fail_count`, because the table has no attempt counter. There are no window counters, so window evidence is MISSING. |
 

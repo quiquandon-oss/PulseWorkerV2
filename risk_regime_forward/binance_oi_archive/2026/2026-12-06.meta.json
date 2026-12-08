@@ -1,0 +1,20 @@
+{
+ "completeness": "COMPLETE",
+ "expected_slots": 576,
+ "file_sha256": "0cfd266d99a5fe442f76ce92190ff394124149b1dc24d4427e7bc8c6240b8a48",
+ "fingerprint": "a1ad08baa7a319e7f3b6fed20503b4faddfc216163e9e55a700ff0be655e754e",
+ "first_collected_at": "2026-12-07T23:59:50.983000+00:00",
+ "last_run_id": "47949605253",
+ "last_written_at": "2026-12-07T23:59:50.983000+00:00",
+ "missing_ranges": {},
+ "missing_slots": 0,
+ "observations": 576,
+ "partition": "2026-12-06",
+ "raw_sha256": "ecd363098e3b3715e0d2b0acbbe8ae8778c6cfa4b9a90a6988693900e03e6ba6",
+ "source": "binance_oi_archive",
+ "superseded": [],
+ "units": {
+  "open_interest": "BTC",
+  "open_interest_usd": "USD"
+ }
+}

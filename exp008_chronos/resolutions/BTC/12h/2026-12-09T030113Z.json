@@ -1,0 +1,16 @@
+{
+ "absolute_error": 7.281237707837216,
+ "actual_direction": "UP",
+ "actual_price": 50808.0,
+ "actual_return_pct": 8.028576288484436,
+ "correct": 1,
+ "format": "exp008-chronos-store-v1",
+ "horizon_hours": 12,
+ "id": "BTC_12h_2026-12-09T030113Z",
+ "input_end_ts": 1796785273959,
+ "persistence_correct": 0,
+ "resolution_price_ts": 1796839265700,
+ "resolved_ts": 1796842918704,
+ "signed_error": -7.281237707837216,
+ "target_ts": 1796828473959
+}

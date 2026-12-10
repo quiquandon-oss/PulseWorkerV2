@@ -1,0 +1,44 @@
+{
+ "anchor": {
+  "source": "experiment_4_timesfm",
+  "timesfm_target_ts": 1796958056160,
+  "timesfm_ts": 1796871713190
+ },
+ "code_sha": "0bb950e46dce0d76a26bb368eae02039e0ae0659",
+ "coin": "BTC",
+ "context_length": 128,
+ "context_sha256": "1161c7e1c70529aa9dd7bf30815b2884bfa95821bbdf0bb015063bd33e9844ac",
+ "direction": "UP",
+ "features_used": "univariate: btc_price only, no covariates",
+ "forecast_horizon_steps": 8,
+ "forecast_median": 49306.4765625,
+ "forecast_q10": 46783.3046875,
+ "forecast_q90": 51938.35546875,
+ "format": "exp008-chronos-store-v1",
+ "horizon_hours": 24,
+ "id": "BTC_24h_2026-12-10T030056Z",
+ "inference_backend": "torch-cpu",
+ "input_end_ts": 1796871656160,
+ "issued_ts": 1796871787714,
+ "last_tick_return_pct": -2.814329661605637,
+ "model_id": "amazon/chronos-2",
+ "model_revision": "29ec3766d36d6f73f0696f85560a422f50e8498c",
+ "model_revision_resolved": "29ec3766d36d6f73f0696f85560a422f50e8498c",
+ "model_version": "chronos-2",
+ "persistence_direction": "DOWN",
+ "persistence_rule": "last deduplicated tick (research/plans/2026-11-01-prospective-evaluation-plans.md)",
+ "predicted_return_pct": 0.6932762115302142,
+ "price_at_prediction": 48967.0,
+ "quantile_levels": [
+  0.1,
+  0.5,
+  0.9
+ ],
+ "runtime": {
+  "chronos": "2.3.2",
+  "torch": "2.15.0+cpu",
+  "transformers": "5.23.0"
+ },
+ "step_ms": 10800032,
+ "target_ts": 1796958056160
+}

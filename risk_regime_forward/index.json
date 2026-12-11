@@ -20,7 +20,7 @@
    "with_gaps": []
   },
   "binance_oi_archive": {
-   "complete": 62,
+   "complete": 63,
    "files": {
     "2026-10-08": "43e220f6400fefd897939ff9eddaefaa04383ae9f90ae61b539ffdcb30eb4c63",
     "2026-10-09": "e72681a67d992f975d340fda4929b01736e40e177d4e8eaa24327c58dfe90dc3",
@@ -83,13 +83,14 @@
     "2026-12-05": "206e22fbdb99d613a01c0744015f5f69cd8b7305fccf484634feb9bf48bb634c",
     "2026-12-06": "0cfd266d99a5fe442f76ce92190ff394124149b1dc24d4427e7bc8c6240b8a48",
     "2026-12-07": "1a2b6426e4a596b71f5cf48f6e2560a4e8d8b1ef1a2b9f338ac8d687ee802b19",
-    "2026-12-08": "6d2fdd2340f8d67c7a0a3c160805115af9f7a946d4e840b55d662f4bc64cc51b"
+    "2026-12-08": "6d2fdd2340f8d67c7a0a3c160805115af9f7a946d4e840b55d662f4bc64cc51b",
+    "2026-12-09": "d6e2be670e12478db425b6b10db46ab1b842ca26a4d6908d0acfd9a9a7e8ee4a"
    },
    "first": "2026-10-08",
-   "last": "2026-12-08",
-   "latest_complete": "2026-12-08",
-   "observations": 35712,
-   "partitions": 62,
+   "last": "2026-12-09",
+   "latest_complete": "2026-12-09",
+   "observations": 36288,
+   "partitions": 63,
    "retention": "archive keeps daily files back to 2021-12; no expiry is documented",
    "stale": false,
    "units": {
@@ -99,7 +100,7 @@
    "with_gaps": []
   },
   "hyperliquid_btc_funding": {
-   "complete": 65,
+   "complete": 66,
    "files": {
     "2026-10-06": "0d5d0f3af5b405a9a90ed45d30095f835bc08c3e2fcd902893e7ea50a6aa75c1",
     "2026-10-07": "ac854a9710ff0a8fa1e8b3df7cfa09c49191ba69b275713eca96ea1dee392f52",
@@ -165,13 +166,14 @@
     "2026-12-06": "fd54088bdef29bf8dc654950ecefc2cedae20d75a3241d7f62ab623cc544ddf8",
     "2026-12-07": "c26b0a7d0613ae4cd4e2b81e5dfc825c729da81686bd89478b0e555ab718df68",
     "2026-12-08": "4467a53469ca4604c11ee6761267c49124491a8e5d59c75179098407df5e3a09",
-    "2026-12-09": "fe90f9fec8e8494f9f6d2eea7c21d2114a7cd8dbd0f27ea2d15e525e2dd1e580"
+    "2026-12-09": "fe90f9fec8e8494f9f6d2eea7c21d2114a7cd8dbd0f27ea2d15e525e2dd1e580",
+    "2026-12-10": "7127f402a22a9bbd20f6152403ce39bf75747389ecac9ee29e8a80d4d8f98c5f"
    },
    "first": "2026-10-06",
-   "last": "2026-12-09",
-   "latest_complete": "2026-12-09",
-   "observations": 3104,
-   "partitions": 65,
+   "last": "2026-12-10",
+   "latest_complete": "2026-12-10",
+   "observations": 3152,
+   "partitions": 66,
    "retention": "fundingHistory: full history",
    "stale": false,
    "units": {
@@ -181,7 +183,7 @@
    "with_gaps": []
   },
   "hyperliquid_hip3": {
-   "complete": 65,
+   "complete": 66,
    "files": {
     "2026-10-06": "6f077d57361d432cd8918dad8196cab5327bb15fddaf2c274cc682ae2f438832",
     "2026-10-07": "a9c86721256001199a4c24cc4297284d3b7f8ac6bbd8d112feadcb30f7125d52",
@@ -247,13 +249,14 @@
     "2026-12-06": "a57bd275176d99a26cafa55c703c2135743ce78cddd073559e88ac17c92c177b",
     "2026-12-07": "f455cd9ba5f98f6a20f56756981c98a038c45fc809e16f8403c44ab80770f339",
     "2026-12-08": "ceff61e005f6a27062e6b221342b7719e214871a9ad5da41e9bb34bb795eb050",
-    "2026-12-09": "89681465ba0542d5bcf23293550cf207aa377d20505df20302f8cefaebbfc92e"
+    "2026-12-09": "89681465ba0542d5bcf23293550cf207aa377d20505df20302f8cefaebbfc92e",
+    "2026-12-10": "1cf3980b9fda331a8a469b5ec4923334f2301da508d7cad9a4d8ac0f1da0df9d"
    },
    "first": "2026-10-06",
-   "last": "2026-12-09",
-   "latest_complete": "2026-12-09",
-   "observations": 27936,
-   "partitions": 65,
+   "last": "2026-12-10",
+   "latest_complete": "2026-12-10",
+   "observations": 28368,
+   "partitions": 66,
    "retention": "candleSnapshot serves only the latest 5,000 candles (1h ~ 208 days): collect well within that",
    "stale": false,
    "units": {
@@ -263,7 +266,7 @@
    "with_gaps": []
   },
   "okx_btc_funding": {
-   "complete": 114,
+   "complete": 115,
    "files": {
     "2026-08-18": "0d469eefb64ef5c813393681165652b0c8f6f9957ccf2554c2e05d4bb38b5177",
     "2026-08-19": "1f193fe6341a3125c047a894681ef4d473d989fb592cbe3cb733e9d262692960",
@@ -378,13 +381,14 @@
     "2026-12-06": "45046847b3f5abb4b8f4164b5468e48a3f74ec5c99ac19db53f0a8c97ff2c062",
     "2026-12-07": "00a7a5fe98d18e2e21f9702c81fb4e5a4cb2d60067612abb314541ac965ecb9d",
     "2026-12-08": "8029656511118e01c0b7423f5d6d3c1193c8b363748a1efa7f08c7950d8ea178",
-    "2026-12-09": "d2864ebb113eb729d338d867a1c90441f16c4c0c4bf9b3a80694d1f4b0d97886"
+    "2026-12-09": "d2864ebb113eb729d338d867a1c90441f16c4c0c4bf9b3a80694d1f4b0d97886",
+    "2026-12-10": "1ce6d4e9957439d4bfec3eab08bce2a092ead6c0b0980de67a57e08abcf5d5d2"
    },
    "first": "2026-08-18",
-   "last": "2026-12-09",
-   "latest_complete": "2026-12-09",
-   "observations": 684,
-   "partitions": 114,
+   "last": "2026-12-10",
+   "latest_complete": "2026-12-10",
+   "observations": 690,
+   "partitions": 115,
    "retention": "funding-rate-history serves recent months only (provider limit); older days are BEYOND_PROVIDER_HISTORY",
    "stale": false,
    "units": {

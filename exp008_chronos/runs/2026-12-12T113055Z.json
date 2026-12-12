@@ -1,0 +1,14 @@
+{
+ "code_sha": "77fc1b5fed9dccf1aedb540f8dc02793e433033c",
+ "errors": [],
+ "forecasts": [],
+ "format": "exp008-chronos-store-v1",
+ "notes": [
+  "12h: origin 2026-12-12T000105Z already forecast",
+  "24h: origin 2026-12-12T000105Z already forecast"
+ ],
+ "pending": 2,
+ "resolved": 0,
+ "run_id": "48968905608",
+ "run_ts": 1797075055746
+}

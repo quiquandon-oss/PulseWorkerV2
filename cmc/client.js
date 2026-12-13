@@ -19,6 +19,11 @@
 //   - LEDGER FAIL-CLOSED: if the reservation or the settlement cannot be written, no request is sent (reservation) or, after a
 //     call, this isolate makes no further CMC request for ledgerFailCooldownMs and the failure is returned and logged.
 // Enablement fails closed: no key -> disabled; CMC_ENABLED = "0" -> disabled (production wrangler.toml ships "0").
+//
+// FREE PLAN ONLY (owner decision 2026-12-13): every request must be servable by CMC's free Basic plan. The hackathon Startup tier
+// expired (key/info notice, 2026-12-13), so nothing may depend on it. CMC_FREE_PLAN pins the Basic limits; cmcConfig clamps the
+// configured ceilings to them and cmcRequest refuses, before any credit is reserved, a historical request older than Basic's
+// history window (intraday intervals: 1 month; daily: 1 year; CMC docs and pricing page, read 2026-12-13).
 
 export const CMC_CLIENT_VERSION = 'cmc-client-1';
 export const CMC_PROVIDER = 'CoinMarketCap';
@@ -36,13 +41,24 @@ export const CMC_DEFAULTS = Object.freeze({
   retryDelayMs: 400,
   maxBytes: 1024 * 1024,
   dailyCreditCap: 300,      // hard ceiling per UTC day
-  monthlyCreditCap: 9000,   // hard ceiling per calendar month (Basic plan: 15,000; 6,000 kept as headroom for other use)
+  monthlyCreditCap: 9000,   // hard ceiling per calendar month (free Basic plan: 15,000; 6,000 kept as headroom for other use)
   cooldownMs: 60 * 1000,    // after a 429
-  maxCallsPerMinute: 20,    // per isolate; the plan allows 50/min
+  maxCallsPerMinute: 20,    // per isolate; the free Basic plan allows 50/min
   ledgerFailCooldownMs: 10 * 60 * 1000,
 });
 
-const MIN = 60e3, H = 60 * MIN;
+const MIN = 60e3, H = 60 * MIN, DAY = 24 * H;
+
+// CMC Basic (free) plan, CMC pricing page and endpoint docs, read 2026-12-13. History limits carry a margin inside CMC's
+// "1 month" / "1 year" so a request at the edge is never refused upstream.
+export const CMC_FREE_PLAN = Object.freeze({
+  name: 'Basic (free)',
+  monthlyCredits: 15000,
+  rateLimitPerMinute: 50,
+  intradayHistoryMs: 28 * DAY,   // CMC: intraday (5m-12h) history, 1 month
+  dailyHistoryMs: 360 * DAY,     // CMC: daily history, 1 year
+});
+
 // The only requests this integration can make. ttlMs: how long a stored response is served before a new request is allowed.
 // estCredits: the credit cost checked against the budget before the call (CMC reports the actual cost in status.credit_count).
 export const CMC_ENDPOINTS = Object.freeze({
@@ -91,8 +107,9 @@ export function cmcConfig(env = {}) {
     enabled, reason, has_key: hasKey, base_url: baseUrl,
     timeout_ms: Math.min(Math.max(num(env.CMC_TIMEOUT_MS, CMC_DEFAULTS.timeoutMs), 1000), 20000),
     daily_credit_cap: Math.max(0, num(env.CMC_DAILY_CREDIT_CAP, CMC_DEFAULTS.dailyCreditCap)),
-    monthly_credit_cap: Math.max(0, num(env.CMC_MONTHLY_CREDIT_CAP, CMC_DEFAULTS.monthlyCreditCap)),
-    max_calls_per_minute: Math.max(1, Math.min(50, num(env.CMC_MAX_CALLS_PER_MINUTE, CMC_DEFAULTS.maxCallsPerMinute))),
+    monthly_credit_cap: Math.min(CMC_FREE_PLAN.monthlyCredits, Math.max(0, num(env.CMC_MONTHLY_CREDIT_CAP, CMC_DEFAULTS.monthlyCreditCap))),
+    max_calls_per_minute: Math.max(1, Math.min(CMC_FREE_PLAN.rateLimitPerMinute, num(env.CMC_MAX_CALLS_PER_MINUTE, CMC_DEFAULTS.maxCallsPerMinute))),
+    plan: CMC_FREE_PLAN.name,
   };
 }
 
@@ -144,6 +161,21 @@ export function buildCmcUrl(cfg, endpointKey, params = {}) {
   return u.toString();
 }
 
+// Free-plan history window. Returns null when the request is servable on Basic, otherwise the reason it is not. A historical request
+// must name its window (time_start); intraday intervals may reach back 1 month, daily 1 year.
+export function freePlanHistoryViolation(endpointKey, params = {}, nowMs = Date.now()) {
+  const ep = CMC_ENDPOINTS[endpointKey];
+  if (!ep || ep.kind !== 'historical') return null;
+  const start = Date.parse(params.time_start);
+  if (!Number.isFinite(start)) return `${endpointKey}: time_start is required on the free plan`;
+  const daily = params.interval === 'daily';
+  const limit = daily ? CMC_FREE_PLAN.dailyHistoryMs : CMC_FREE_PLAN.intradayHistoryMs;
+  if (start < nowMs - limit) {
+    return `${endpointKey}: ${daily ? 'daily' : 'intraday'} history before ${new Date(nowMs - limit).toISOString().slice(0, 10)} is outside the free plan (${daily ? '1 year' : '1 month'})`;
+  }
+  return null;
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // One allowlisted request. Never throws: returns
@@ -167,6 +199,8 @@ export async function cmcRequest(env, endpointKey, params = {}, deps = {}) {
   try { url = buildCmcUrl(cfg, endpointKey, params); } catch (e) { return done({ ok: false, error: 'bad_request', message: e.message }); }
   if (!isAllowedCmcUrl(url)) return done({ ok: false, error: 'bad_request', message: `refused: request URL is not on ${CMC_ALLOWED_HOST}` });
   const t0 = now();
+  const outside = freePlanHistoryViolation(endpointKey, params, t0);
+  if (outside) return done({ ok: false, error: 'plan_unsupported', message: outside });
   if (state.ledgerFailedUntil > t0) return done({ ok: false, error: 'ledger_unavailable', message: `credit ledger write failed (${state.lastLedgerError || 'unknown'}); CMC requests paused until ${new Date(state.ledgerFailedUntil).toISOString()}` });
   if (state.cooldownUntil > t0) return done({ ok: false, error: 'cooldown', message: `rate-limit cooldown until ${new Date(state.cooldownUntil).toISOString()}` });
   state.calls = state.calls.filter((t) => t > t0 - MIN);

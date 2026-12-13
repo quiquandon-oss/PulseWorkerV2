@@ -1,0 +1,117 @@
+{
+ "artifact": "risk-regime-forward-run",
+ "attempts": [
+  {
+   "completeness": "COMPLETE",
+   "duplicates_dropped": 0,
+   "expected_slots": 576,
+   "files": {
+    "checksum_ok": 1
+   },
+   "fingerprint": "6fc01ef5ee60539a9cd2000e1e0cffa22381a0848ecf2b9bdd9bf89ac49d7acd",
+   "internal_conflicts": {},
+   "missing_ranges": {},
+   "missing_slots": 0,
+   "observations": 576,
+   "partition": "2026-12-11",
+   "source": "binance_oi_archive",
+   "status": "WRITTEN"
+  },
+  {
+   "error": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>NoSuchKey</Code><Message>The specified key does not exist.</Message><Key>data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-12.zip</Key><",
+   "files": {
+    "http_404": 1
+   },
+   "partition": "2026-12-12",
+   "source": "binance_oi_archive",
+   "status": "NOT_YET_PUBLISHED"
+  },
+  {
+   "completeness": "COMPLETE",
+   "duplicates_dropped": 0,
+   "expected_slots": 432,
+   "fingerprint": "c47f8226dd884cd7611398e1ccc90be1fdc229df03a4b6f884e92550f3a97aad",
+   "internal_conflicts": {},
+   "missing_ranges": {},
+   "missing_slots": 0,
+   "observations": 432,
+   "partition": "2026-12-12",
+   "source": "hyperliquid_hip3",
+   "status": "WRITTEN"
+  },
+  {
+   "completeness": "COMPLETE",
+   "duplicates_dropped": 0,
+   "expected_slots": 48,
+   "fingerprint": "7ec1b8360a35c563c5fb7b7eb94711fda1382cfcbfbbcc39b4598266f90e7e93",
+   "internal_conflicts": {},
+   "missing_ranges": {},
+   "missing_slots": 0,
+   "observations": 48,
+   "partition": "2026-12-12",
+   "source": "hyperliquid_btc_funding",
+   "status": "WRITTEN"
+  },
+  {
+   "partition": null,
+   "requests": {
+    "candleSnapshot_FETCHED": 9,
+    "fundingHistory_FETCHED": 2,
+    "fundingHistory_page_max_rows": 24
+   },
+   "source": "hyperliquid",
+   "status": "REQUEST_LOG"
+  },
+  {
+   "completeness": "COMPLETE",
+   "duplicates_dropped": 0,
+   "expected_slots": 3,
+   "fingerprint": "6f1ef3e3faabe9ed219072a747183356c79a847ba3a8299a0a9d543349eaa98c",
+   "internal_conflicts": {},
+   "missing_ranges": {},
+   "missing_slots": 0,
+   "observations": 6,
+   "partition": "2026-12-12",
+   "source": "okx_btc_funding",
+   "status": "WRITTEN"
+  },
+  {
+   "irregular_spacing_ms": [],
+   "pages": 1,
+   "partition": null,
+   "requests": {
+    "http_200": 1
+   },
+   "source": "okx",
+   "status": "REQUEST_LOG"
+  }
+ ],
+ "errors": [],
+ "finished_at": "2026-12-13T02:14:53.585000+00:00",
+ "location": {
+  "checked_at": "2026-12-13T02:14:39.518000+00:00",
+  "colo": "MSP",
+  "ip_sha256_prefix": "81253726c7bc",
+  "loc": "US",
+  "source": "https://www.cloudflare.com/cdn-cgi/trace",
+  "status": 200
+ },
+ "open_day": false,
+ "run_id": "49055298079",
+ "sources": [
+  "binance_oi_archive",
+  "binance_funding_archive",
+  "hyperliquid_hip3",
+  "hyperliquid_btc_funding",
+  "okx_btc_funding"
+ ],
+ "stale_sources": [
+  "binance_funding_archive"
+ ],
+ "started_at": "2026-12-13T02:14:38.599000+00:00",
+ "summary": {
+  "NOT_YET_PUBLISHED": 1,
+  "REQUEST_LOG": 2,
+  "WRITTEN": 4
+ }
+}

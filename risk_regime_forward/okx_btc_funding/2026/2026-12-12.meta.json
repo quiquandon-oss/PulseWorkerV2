@@ -1,0 +1,20 @@
+{
+ "completeness": "COMPLETE",
+ "expected_slots": 3,
+ "file_sha256": "a048939fac6c73dae15f4d847756c7e09ebcbf9b18a9c14a7c51fb13e221ad1d",
+ "fingerprint": "6f1ef3e3faabe9ed219072a747183356c79a847ba3a8299a0a9d543349eaa98c",
+ "first_collected_at": "2026-12-13T02:14:38.599000+00:00",
+ "last_run_id": "49055298079",
+ "last_written_at": "2026-12-13T02:14:38.599000+00:00",
+ "missing_ranges": {},
+ "missing_slots": 0,
+ "observations": 6,
+ "partition": "2026-12-12",
+ "raw_sha256": "0dc6fc2c828630efd107b1617a27829e93664c20ca34e817a97a72e3f98e6684",
+ "source": "okx_btc_funding",
+ "superseded": [],
+ "units": {
+  "funding_rate": "rate per funding interval (nominal 8h)",
+  "realized_rate": "rate per funding interval"
+ }
+}

@@ -6,7 +6,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { makeD1 } from './replay/d1-sqlite.mjs';
-import { cmcConfig, cmcRequest, buildCmcUrl, redact, resetCmcClientState, cmcClientState, estimateCredits, CMC_ENDPOINTS, CMC_DEFAULTS } from '../cmc/client.js';
+import { cmcConfig, cmcRequest, buildCmcUrl, redact, resetCmcClientState, cmcClientState, estimateCredits, CMC_ENDPOINTS, CMC_DEFAULTS, CMC_FREE_PLAN, freePlanHistoryViolation } from '../cmc/client.js';
 import { normGlobal, normListings, normFearGreed, normAltcoinSeason, normGlobalHistory, normQuotesHistory, fts } from '../cmc/normalise.js';
 import { marketBreadth, marketRegime, globalPulse, assetVsMarket, volatilityTrend, dominanceMonitor, topMovers, concentration, buildMarketIntelligence } from '../cmc/intelligence.js';
 import { readUsage, d1Budget, reserveCredits, settleCredits, snapshotAsOf, resetCmcStoreState, utcDay } from '../cmc/store.js';
@@ -841,5 +841,40 @@ describe('edge cache never outlives the data it holds', () => {
     const r = await handleCmcRoutes(new Request('https://w/api/cmc/market'), env, new URL('https://w/api/cmc/market'), {}, { fetchImpl: m.fetchImpl, now: () => NOW, sleepImpl: noSleep, edge });
     expect(r.headers.get('Cache-Control')).toBe('public, max-age=5');
     expect(store.get('https://w/api/cmc/market').cc).toBe('public, max-age=5');
+  });
+});
+
+describe('free Basic plan only (owner decision 2026-12-13)', () => {
+  const DAY = 24 * H;
+  const iso = (ms) => new Date(ms).toISOString();
+  it('configured ceilings are clamped to the free plan (15,000 credits/month, 50 calls/minute)', () => {
+    const c = cmcConfig(env0({ CMC_MONTHLY_CREDIT_CAP: '450000', CMC_MAX_CALLS_PER_MINUTE: '600' }));
+    expect(c).toMatchObject({ monthly_credit_cap: CMC_FREE_PLAN.monthlyCredits, max_calls_per_minute: CMC_FREE_PLAN.rateLimitPerMinute, plan: 'Basic (free)' });
+    expect(cmcConfig(env0()).monthly_credit_cap).toBe(9000);
+  });
+  it('every dashboard and V3 history range fits the free plan window', () => {
+    for (const range of ['24H', '7D', '1M', '3M']) {
+      const p = historyParams(range, NOW);
+      expect(freePlanHistoryViolation('global_history', p, NOW)).toBeNull();
+      expect(freePlanHistoryViolation('quotes_history', { id: '1', convert: 'USD', ...p }, NOW)).toBeNull();
+    }
+  });
+  it('history outside the free window is refused before any credit is reserved or request sent', async () => {
+    const m = mockCmc();
+    const budget = openBudget();
+    const old15m = { id: '1', convert: 'USD', interval: '15m', time_start: iso(NOW - 40 * DAY), time_end: iso(NOW - 39 * DAY) };
+    const r = await cmcRequest(env0(), 'quotes_history', old15m, { fetchImpl: m.fetchImpl, budget, now: () => NOW });
+    expect(r).toMatchObject({ ok: false, error: 'plan_unsupported', credits: 0, attempts: 0 });
+    expect(r.message).toMatch(/outside the free plan \(1 month\)/);
+    expect(budget.reserved).toBe(0);
+    expect(m.cmcCalls()).toHaveLength(0);
+    const oldDaily = { interval: 'daily', time_start: iso(NOW - 400 * DAY), time_end: iso(NOW) };
+    expect(freePlanHistoryViolation('global_history', oldDaily, NOW)).toMatch(/1 year/);
+    expect(freePlanHistoryViolation('global_history', { interval: 'daily' }, NOW)).toMatch(/time_start is required/);
+  });
+  it('latest endpoints are not affected by the history guard', () => {
+    for (const k of ['global_latest', 'listings_top100', 'fear_greed', 'altcoin_season', 'cmc100', 'asset_info', 'key_info']) {
+      expect(freePlanHistoryViolation(k, {}, NOW)).toBeNull();
+    }
   });
 });

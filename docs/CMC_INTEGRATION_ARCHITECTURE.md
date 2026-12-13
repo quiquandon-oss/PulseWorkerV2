@@ -3,6 +3,19 @@
 Status: implemented on branch `ccr-4e891b14-3jy8u2` (both repos). **Not deployed to production; production config ships it OFF.**
 Versions: `cmc-client-1`, `cmc-norm-1`, `cmc-intel-0.1`, `cmc-api-1`, migration `0034`.
 
+## Free Basic plan only (2026-12-13)
+
+The hackathon Startup tier has expired: on 2026-12-13 `/v1/key/info` still reported 450,000 credits/month and 600 requests/min, with the notice *"your API Key subscription has expired and will be disabled shortly"*. Nothing in this integration depends on Startup.
+
+| Basic (free) limit (CMC pricing page and endpoint docs, read 2026-12-13) | How the Worker stays inside it |
+|---|---|
+| 15,000 credits/month | Ceilings of 300/day and 9,000/month (atomic reservation). `cmcConfig` clamps any configured monthly cap to 15,000. Observed use: 964 credits from 1 to 13 Dec. |
+| 50 requests/minute | 20 calls/minute per isolate. Any configured value is clamped to 50. The Cloudflare rate limits stay in place. |
+| History: intraday intervals 1 month, daily 1 year | `freePlanHistoryViolation` refuses an older window as `plan_unsupported` before any credit is reserved or request is sent. Margins: 28 days and 360 days. Every dashboard and V3 range (24H 15 m, 7D 2 h, 1M and 3M daily) fits. The resolved-window check (15 m) is refused once the window is older than 28 days. |
+| Endpoints | All nine allowlisted endpoints are on Basic. `trending/gainers-losers` (not on Basic) was never used. |
+
+Watch item: CMC's docs now list `/v3/cryptocurrency/listings/latest` and `/v3/cryptocurrency/quotes/historical`. The Worker still calls the `v1` listings and `v2` quotes-history paths. They worked on a Basic key on 2026-11-22 and are in daily use. If CMC retires them, the change is one path each in `CMC_ENDPOINTS`.
+
 ## Data flow
 
 ```
@@ -43,7 +56,7 @@ latest datasets from the cron. The prediction engine, selection, calibration, th
 
 **Worst case with every TTL saturated** (somebody viewing every range continuously): global 96 + listings 96 + 3 × 24 + history ≈ 30 +
 windows ≈ 16 ≈ **310 credits/day**, which the 300/day ceiling clips. **Measured:** a cold full page load = **17 credits**; a warm reload = **0**.
-The Basic plan's 15,000/month allows ~480/day, so the ceilings leave headroom and the integration keeps running after 9 December on Basic.
+The free Basic plan's 15,000/month allows ~480/day, so the ceilings leave headroom and the integration keeps running after 9 December on Basic.
 
 ## Credit ledger: atomic reservation (audit remediation 2026-11-22)
 

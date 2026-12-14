@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qui44-chart-summary-1",
+  "title": "QUI-44 chart summary (CryptoPulse V2 research, read-only)",
+  "type": "object",
+  "required": ["schema_version", "label", "generated_utc", "source", "snapshot", "rules", "timing", "not_evaluable", "relative_buckets", "horizons", "rows"],
+  "properties": {
+    "schema_version": {"const": "qui44-chart-summary-1"},
+    "label": {"type": "string", "pattern": "CryptoPulse V2 research"},
+    "generated_utc": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"},
+    "source": {
+      "type": "object",
+      "required": ["repository", "branch", "path", "scorecard_outputs_commit", "scorecard_version", "config_version", "results_sha256", "rows_sha256", "config_sha256", "extract_sha256"],
+      "properties": {
+        "scorecard_outputs_commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "results_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "rows_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "config_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "extract_sha256": {"type": "object", "additionalProperties": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}
+      }
+    },
+    "snapshot": {"type": "object", "required": ["price_series_last_utc", "evaluation_cutoff_utc"]},
+    "rules": {"type": "object", "required": ["actual", "join_tolerance_minutes", "stale_issue_lag_hours", "primary_cohort", "decision_rule", "min_eligible_n", "interval_min_n"]},
+    "timing": {"type": "object", "required": ["status"], "properties": {"status": {"const": "not measurable"}}},
+    "not_evaluable": {"type": "object", "required": ["assets", "horizons_h"]},
+    "relative_buckets": {"type": "object", "required": ["warning", "cutoffs_z"]},
+    "horizons": {
+      "type": "object",
+      "propertyNames": {"enum": ["12", "24"]},
+      "additionalProperties": {
+        "type": "object",
+        "required": ["models", "matched", "matched_sensitivities"],
+        "properties": {
+          "models": {
+            "type": "object",
+            "required": ["timesfm", "chronos"],
+            "additionalProperties": {
+              "type": "object",
+              "required": ["eligible_n", "sufficient", "window_utc", "ape_median_pct", "ape_p90_pct", "no_change_ape_median_pct", "segments"],
+              "properties": {
+                "eligible_n": {"type": "integer", "minimum": 0},
+                "sufficient": {"type": "boolean"},
+                "interval_q10_q90": {"type": "object", "required": ["n", "hit_rate", "wilson95", "nominal", "judgement"],
+                                     "properties": {"judgement": {"enum": ["too_few_to_judge", "below_nominal", "above_nominal"]}}}
+              }
+            }
+          },
+          "matched": {"$ref": "#/$defs/matched"},
+          "matched_sensitivities": {"type": "object", "additionalProperties": {"$ref": "#/$defs/matched"}}
+        }
+      }
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["model", "horizon", "origin_ts", "issued_ts", "target_ts", "source_id", "population", "join", "join_offset_min", "actual_price", "ape_pct", "no_change_ape_pct", "q10_q90_hit", "chronos_revision"],
+        "properties": {
+          "model": {"enum": ["timesfm", "chronos"]},
+          "horizon": {"enum": [12, 24]},
+          "population": {"enum": ["live", "stale", "retrospective", "duplicate_origin"]},
+          "join": {"enum": ["ok", "no_price_within_tolerance", "not_due"]},
+          "q10_q90_hit": {"type": ["boolean", "null"]}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "comparison": {
+      "type": "object",
+      "required": ["n", "day_clusters", "mean_diff_pp", "median_diff_pp", "mean_ci95", "signflip_p", "share_a_worse", "established", "direction"],
+      "properties": {"established": {"type": "boolean"}, "direction": {"enum": ["a_worse", "a_better"]}}
+    },
+    "matched": {
+      "type": "object",
+      "required": ["n", "window_utc", "comparisons"],
+      "properties": {
+        "comparisons": {
+          "type": "object",
+          "required": ["timesfm_vs_no_change", "chronos_vs_no_change", "timesfm_vs_chronos"],
+          "additionalProperties": {"$ref": "#/$defs/comparison"}
+        }
+      }
+    }
+  }
+}

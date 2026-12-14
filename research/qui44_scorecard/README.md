@@ -319,6 +319,7 @@ Each needs its own pre-registered prospective test against no-change. No unvalid
 | `extract/`, `SHA256SUMS` | Frozen inputs |
 | `out/results.json`, `out/bands.json`, `out/rows.csv`, `out/lineage.jsonl` | Outputs. `rows.csv` has every record with population, join, offset, stored actual, experiment-rule actual, label, revision and configuration key; `lineage.jsonl` has the full per-record configuration and provenance. |
 | `out/*.svg` | Plots |
+| `export_chart_summary.py`, `chart_summary.schema.json` | QUI-45: generates the read-only `chart_summary.json` for the V2 chart from the frozen outputs (no hand-edited values; dual decision rule applied; input hashes recorded). Published to CryptoPulseV2 branch `research-data/qui44-chart-summary`. |
 
 ## 11. Change history
 

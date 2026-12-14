@@ -249,3 +249,70 @@ def test_lineage_kept_for_every_record(built):
         assert sum(v["scored_primary"] for v in c["config_keys"].values()) == c["scored_primary"]
     # TimesFM model configuration is constant; only the production label varies
     assert len(res["coverage"]["timesfm_12h"]["config_keys"]) == 1 and len(res["coverage"]["timesfm_24h"]["config_keys"]) == 1
+
+
+# ---------------------------------------------------------------- QUI-45 chart summary export
+
+import export_chart_summary as ecs  # noqa: E402
+
+SHA = "586aee4e71a2407012843ab7544b58dfc0229159"
+
+
+@pytest.fixture(scope="module")
+def summary():
+    return ecs.build(SHA)
+
+
+def test_summary_values_are_copied_from_results(summary):
+    res = json.load(open(os.path.join(HERE, "out", "results.json")))
+    for h in ("12", "24"):
+        for m in ("timesfm", "chronos"):
+            lane, s = res["per_model"][f"{m}_{h}h"], summary["horizons"][h]["models"][m]
+            assert s["eligible_n"] == lane["value"]["n"]
+            assert s["ape_median_pct"] == lane["value"]["ape_pct"]["median"] and s["ape_p90_pct"] == lane["value"]["ape_pct"]["p90"]
+            assert s["no_change_ape_median_pct"] == lane["baseline_no_change"]["ape_pct"]["median"]
+        mp = res["matched"][f"{h}h"]["primary"]
+        sm = summary["horizons"][h]["matched"]
+        assert sm["n"] == mp["cohort"]["matched"]
+        for k, c in sm["comparisons"].items():
+            assert c["mean_diff_pp"] == mp[k]["mean_diff_pp"] and c["mean_ci95"] == mp[k]["day_block_bootstrap"]["ci95"]
+            assert c["n"] == sm["n"]
+    assert summary["source"]["scorecard_outputs_commit"] == SHA and summary["timing"]["status"] == "not measurable"
+
+
+def test_summary_dual_rule(summary):
+    c24 = summary["horizons"]["24"]
+    assert c24["matched"]["comparisons"]["timesfm_vs_no_change"]["established"] is True
+    assert c24["matched"]["comparisons"]["chronos_vs_no_change"]["established"] is False
+    assert c24["matched"]["comparisons"]["timesfm_vs_chronos"]["established"] is False
+    # owner-confirmed: the 24h original-label-only sensitivity is NOT established (CI excludes 0, p = 0.069)
+    o = c24["matched_sensitivities"]["timesfm_label_original_only"]["comparisons"]["timesfm_vs_no_change"]
+    assert o["mean_ci95"][0] > 0 and o["signflip_p"] >= 0.05 and o["established"] is False
+    fake = {"day_block_bootstrap": {"ci95": [-0.1, 0.5]}, "cluster_signflip_mean": {"p_two_sided": 0.01}}
+    assert ecs.established(fake) is False
+
+
+def test_summary_rows_cover_every_record_and_match_rows_csv(summary):
+    rows = list(csv_rows())
+    assert len(summary["rows"]) == len(rows)
+    keys = {(r["model"], r["horizon"], r["origin_ts"], r["issued_ts"]) for r in summary["rows"]}
+    assert len(keys) == len(rows)
+    live = [r for r in summary["rows"] if r["population"] == "live" and r["join"] == "ok"]
+    for h in (12, 24):
+        for m in ("timesfm", "chronos"):
+            assert sum(r["model"] == m and r["horizon"] == h for r in live) == summary["horizons"][str(h)]["models"][m]["eligible_n"]
+    for r in summary["rows"]:
+        assert (r["actual_price"] is None) == (r["join"] != "ok")
+        if r["model"] == "timesfm":
+            assert r["q10_q90_hit"] is None
+
+
+def test_summary_has_no_raw_extract_fields(summary):
+    text = json.dumps(summary)
+    for banned in ("code_sha", "context_sha256", "forecast_file", "btc_price", "technical_score", "token", "secret"):
+        assert banned not in text
+
+
+def csv_rows():
+    import csv as _csv
+    return _csv.DictReader(open(os.path.join(HERE, "out", "rows.csv")))

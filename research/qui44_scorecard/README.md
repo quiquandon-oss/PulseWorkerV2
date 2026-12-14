@@ -195,21 +195,22 @@ These pair counts are not the per-model samples, which are in §4.
 | 24h Chronos vs no-change | +0.36 [−0.06, 0.82] | **+0.38 [0.20, 0.60]** | 0.29 | 22/31 | 0.12 | **0.016 / 0.029** |
 | 24h TimesFM vs Chronos | +0.51 [−0.14, 1.28] | +0.17 [0.01, 0.73] | 0.25 | 21/31 | 0.19 | 0.10 / 0.07 |
 
-**Configuration sensitivities** (mean diff, day-bootstrap CI, sign-flip p):
+**Configuration sensitivities** (mean diff, day-bootstrap CI, sign-flip p). **Decision rule (dual):** a difference is *established* only if the day-bootstrap mean CI excludes 0 **and** the cluster sign-flip p < 0.05. None of the sensitivity results below passes it.
 
 | | Pairs | TimesFM vs no-change | Chronos vs no-change | TimesFM vs Chronos |
 |---|---|---|---|---|
 | 12h, TimesFM label original only | 32 | Identical to primary (every matched 12h TimesFM row is labelled original) | | |
-| 24h, TimesFM label original only | 29 | +0.75 [0.04, 1.66], p 0.069 | +0.26 [−0.15, 0.73], p 0.27 | +0.49 [−0.18, 1.31], p 0.26 |
-| 12h, Chronos pinned revision only | 23 | +0.40 [−0.02, 0.90], p 0.11 | +0.14 [−0.26, 0.57], p 0.53 | +0.26 [−0.18, 0.85], p 0.40 |
-| 24h, Chronos pinned revision only | 22 | +1.08 [0.09, 2.30], p 0.059 | +0.56 [0.05, 1.16], p 0.060 | +0.52 [−0.38, 1.61], p 0.39 |
+| 24h, TimesFM label original only | 29 | +0.75 [0.04, 1.66], p 0.069: **not established** (CI excludes 0, but p ≥ 0.05) | +0.26 [−0.15, 0.73], p 0.27: not established | +0.49 [−0.18, 1.31], p 0.26: not established |
+| 12h, Chronos pinned revision only | 23 | +0.40 [−0.02, 0.90], p 0.11: not established | +0.14 [−0.26, 0.57], p 0.53: not established | +0.26 [−0.18, 0.85], p 0.40: not established |
+| 24h, Chronos pinned revision only | 22 | +1.08 [0.09, 2.30], p 0.059: **not established** | +0.56 [0.05, 1.16], p 0.060: **not established** | +0.52 [−0.38, 1.61], p 0.39: not established |
 
 The incl-stale and experiment-join-rule matched results are in `matched.*` and agree in sign.
 
 **Reading:**
 - **Neither model beats no-change.**
-- **TimesFM 24h is worse than no-change** on the mean, the median and the share. The mean bootstrap CI excludes 0 in every subset; the sign-flip p is between 0.025 and 0.07 depending on the subset.
-- **TimesFM 12h** is worse on the mean only.
+- **TimesFM 24h is worse than no-change in the pooled primary cohort** (+0.87 pp, CI [0.16, 1.75], p = 0.025). This is the only comparison that passes the dual rule. It is worse on the mean, the median and the share.
+  - **The configuration sensitivities point the same way but are not independently established.** Original-label-only: +0.75, CI [0.04, 1.66], p = 0.069. Pinned-revision-only: +1.08, CI [0.09, 2.30], p = 0.059. In each, the CI excludes 0 but p ≥ 0.05.
+- **TimesFM 12h** is worse on the mean only (+0.38, CI [0.07, 0.74], p = 0.034), which passes the dual rule. Median and share are not established.
 - **Chronos 24h** is usually slightly worse than no-change: median +0.38 pp, worse on 22/31 pairs. A mean loss is not established.
 - **The TimesFM vs Chronos difference is not established** in any cohort.
 

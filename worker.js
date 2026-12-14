@@ -15,6 +15,7 @@ import { handleQui11StatusRoute } from './qui11/status.js';
 import { handleTechnicalRoute } from './technical/api.js';
 import { glmDailySignalRun, glmTickAdjust, handleGlmRoutes, glmTickProbe, glmStagingProbesEnabled, glmForecastTrigger, glmRecordCoveredByDaily, glmScheduledRun, glmRunHours, GLM_SCHEDULE_CRON } from './glm/runner.js';
 import { fetchChronosLedger } from './glm/adapters.js';
+import { handleRegimeScorecardRoute } from './glm/scorecard.js';
 import { servedCoreP } from './served-p.js';
 import { getOpsHealth } from './observability/ops-health.js';
 import { handleCmcRoutes } from './cmc/api.js';
@@ -10611,6 +10612,8 @@ const V2_OPS_ROUTES = new Set([
   'POST:/analyst-relay/submit',
   // Sentiment V2: runs the cron's V2 steps on demand (staging has no Cron Trigger) and an optional GLM probe.
   'POST:/api/sentiment-v2/run',
+  // QUI-16 regime scorecard and daily report (owner decision 2026-12-14: private, descriptive only). Read-only, never edge-cached.
+  'GET:/api/glm/regime-scorecard',
 ]);
 const ANALYST_RELAY_MAX_BYTES = 200 * 1024;
 function v2OpsAuth(request, url, env) {
@@ -10644,6 +10647,10 @@ const pulseWorkerHandlers = {
     // ---- Event Detection Layer API (/api/events, /api/events/health, /api/event, POST /api/events/run) ----
     const eventRoute = await handleEventRoutes(request, env, url, corsHeaders);
     if (eventRoute) return eventRoute;
+
+    // ---- QUI-16 regime scorecard / daily report (owner-only, see V2_OPS_ROUTES; read-only, private, no-store) ----
+    const scorecardRoute = await handleRegimeScorecardRoute(request, env, url, corsHeaders);
+    if (scorecardRoute) return scorecardRoute;
 
     // ---- GLM evidence intelligence, read-only research API (/api/glm/status|signals|run|adjustments) ----
     const glmRoute = await handleGlmRoutes(request, env, url, corsHeaders);

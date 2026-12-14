@@ -5,7 +5,8 @@ import worker from '../worker.js';
 const OPS = [['GET', '/btc-backfill'], ['GET', '/btc-backfill-hourly'], ['GET', '/link-backfill'], ['GET', '/link-backfill-hourly'],
   ['GET', '/eth-backfill-history'], ['GET', '/recalibrate-refresh'], ['GET', '/recalibrate-refresh-challenger'],
   ['GET', '/run-link-analysis'], ['GET', '/run-analysis'], ['GET', '/backtest-technical'], ['GET', '/backtest-feature'],
-  ['GET', '/backtest-combined'], ['GET', '/backtest-regime-split'], ['POST', '/analyst-relay/submit'], ['POST', '/api/sentiment-v2/run']];
+  ['GET', '/backtest-combined'], ['GET', '/backtest-regime-split'], ['POST', '/analyst-relay/submit'], ['POST', '/api/sentiment-v2/run'],
+  ['GET', '/api/glm/regime-scorecard']];
 // With the correct token, the exact result each route gives with these stubs (an empty DB; every upstream answers
 // "[]"). `reach` proves the request got past the gate into the handler: 'db' = it queried D1, 'fetch' = it called
 // an upstream, or an error text the handler itself produces. A crash, a 500 on any other route, or any other
@@ -18,6 +19,7 @@ const PASS = {
   'GET /run-link-analysis': [429, 'db'], 'GET /run-analysis': [429, 'db'],
   'GET /backtest-feature': [200, 'db'], 'GET /backtest-combined': [200, 'db'], 'GET /backtest-regime-split': [200, 'db'],
   'POST /analyst-relay/submit': [400, /^rawResponseText is required$/], 'POST /api/sentiment-v2/run': [200, 'db'],
+  'GET /api/glm/regime-scorecard': [200, 'db'],
 };
 const T = 'ops-token-0123456789abcdef';
 function trapDb() {

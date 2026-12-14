@@ -1,0 +1,66 @@
+{
+  "config_version": "qui44-scorecard-config-1",
+  "frozen_utc": "2026-12-14",
+  "asset_universe_supported": [
+    "BTC"
+  ],
+  "asset_universe_requested": [
+    "BTC",
+    "LINK",
+    "ETH",
+    "SOL",
+    "HYPE"
+  ],
+  "horizons_stored_hours": [
+    12,
+    24
+  ],
+  "horizons_requested_hours": [
+    1,
+    4,
+    24
+  ],
+  "price_source": "btc_data (CryptoPulse V2 production series, exported to data-exports/btc_data.csv); rows deduplicated on identical price within 60 s",
+  "actual_rule": "first deduplicated btc_data price with ts >= target_ts (the rule both experiments use to resolve)",
+  "join_tolerance_minutes": 185,
+  "join_tolerance_note": "a target is resolved for scoring only if the first price at/after target_ts is no more than 185 min later (the series is written about every 3 h). Later joins are reported as join_late and excluded from the scored cohort.",
+  "origin_rule": "forecast origin = input_end_ts (last price fed to the model). Chronos-2 reuses the TimesFM origin, so matched pairs share input_end_ts and horizon.",
+  "out_of_sample_rule": "Information: both experiments feed prices with ts <= input_end_ts only, so every forecast is out-of-sample by information. A forecast written at or after its own target time is a retrospective backfill and is excluded from scoring. A forecast written more than stale_issue_lag_hours after its origin is still scored, flagged stale, and also reported in a fresh-only sensitivity.",
+  "volatility": {
+    "version": "vol-1",
+    "definition": "standard deviation of log returns between consecutive deduplicated prices with ts in (origin - 14 d, origin], scaled to the horizon by sqrt(horizon_hours / mean spacing in hours) of those same points",
+    "lookback_days": 14,
+    "min_points": 30
+  },
+  "regime": {
+    "version": "regime-1",
+    "definition": "trend from the 7-day return at the origin: down if < -5 %, up if > +5 %, else range; volatility band from the horizon-scaled vol vs the calibration-window terciles",
+    "trend_lookback_days": 7,
+    "trend_threshold_pct": 5.0,
+    "note": "thresholds are hypotheses for segmentation only, not findings"
+  },
+  "quality_bands": {
+    "version": "bands-1",
+    "metric": "volatility-normalised absolute error z = |actual_return - predicted_return| / horizon_vol",
+    "calibration_window": "origins strictly before 2026-11-20T00:00:00Z",
+    "holdout_window": "origins from 2026-11-20T00:00:00Z",
+    "rule": "cut-offs are the 25th / 50th / 75th percentiles of the no-change (random-walk) baseline z in the calibration window, pooled over horizons, so Excellent = better than three quarters of naive no-change errors. Computed from the calibration window only and written to bands.json before holdout scoring.",
+    "classes": [
+      "Excellent",
+      "Good",
+      "Middle",
+      "Poor"
+    ]
+  },
+  "bootstrap": {
+    "B": 10000,
+    "seed": 44,
+    "cluster": "UTC day of origin",
+    "interval": "percentile 2.5 / 97.5"
+  },
+  "timing": "not measurable: both experiments store one value per forecast at the target time only (TimesFM point at the last step; Chronos-2 median, q10, q90 at the last step). No path, no event definition.",
+  "stale_issue_lag_hours": 2,
+  "prospective_plan_start_utc": "2026-11-01T00:00:00Z",
+  "prospective_plan_note": "research/plans/2026-11-01-prospective-evaluation-plans.md pre-registers forecasts from 2026-11-01. Earlier forecasts are real live forecasts, included from the first record, and tagged pre_plan.",
+  "duplicate_rule": "one forecast per (model, horizon, origin): the first-issued record is scored; a later record for the same origin is labelled duplicate_origin and excluded"
+}

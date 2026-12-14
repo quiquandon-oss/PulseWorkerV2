@@ -1,0 +1,7 @@
+{
+  "project": "CryptoPulse V2 research challengers: EXP-004 TimesFM 2.5 and EXP-008 Chronos-2. Not CryptoPredict X.",
+  "timesfm_12h.json": {"source": "GET https://pulseworker-v2.quiquandon.workers.dev/research/timesfm-recent?horizon=12&limit=500", "fetched_utc": "2026-12-14T12:34:54Z", "authorised_by": "owner, in session 2026-12-14 (QUI-44 scope answer)", "completeness": "summary.total equals rows returned: the whole experiment_4_timesfm BTC 12h table"},
+  "timesfm_24h.json": {"source": "GET https://pulseworker-v2.quiquandon.workers.dev/research/timesfm-recent?horizon=24&limit=500", "fetched_utc": "2026-12-14T12:34:55Z", "authorised_by": "owner, in session 2026-12-14 (QUI-44 scope answer)", "completeness": "summary.total equals rows returned"},
+  "chronos_ledger.json": {"source": "PulseWorkerV2 branch research-data/exp008-chronos, exp008_chronos/derived/ledger.json", "commit": "a2d6915c3e4dceb74b32c3bdc04b29641fddd55a"},
+  "btc_data.csv": {"source": "PulseWorkerV2 main data-exports/btc_data.csv (daily export of production btc_data)", "commit": "fd75511ed3eca93e2f4e0d0f610e146a8007c051"}
+}

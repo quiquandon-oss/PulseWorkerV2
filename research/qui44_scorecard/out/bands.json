@@ -1,0 +1,10 @@
+{
+ "calibration_end_utc": "2026-11-20T00:00:00Z",
+ "excellent_max_z": 0.216263,
+ "good_max_z": 0.573598,
+ "middle_max_z": 1.151611,
+ "n_calibration": 143,
+ "sha_input": "29d69bf343b70b998cac46a4410f293ba50714511c480ecc864b6950323d9c21",
+ "source": "no-change baseline z, pooled horizons, unique origins",
+ "version": "bands-1"
+}

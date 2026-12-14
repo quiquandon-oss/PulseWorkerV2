@@ -1,0 +1,2551 @@
+{
+ "bands": {
+  "calibration_end_utc": "2026-11-20T00:00:00Z",
+  "excellent_max_z": 0.216263,
+  "good_max_z": 0.573598,
+  "middle_max_z": 1.151611,
+  "n_calibration": 143,
+  "sha_input": "29d69bf343b70b998cac46a4410f293ba50714511c480ecc864b6950323d9c21",
+  "source": "no-change baseline z, pooled horizons, unique origins",
+  "version": "bands-1"
+ },
+ "config_version": "qui44-scorecard-config-1",
+ "coverage": {
+  "chronos_12h": {
+   "first_origin": "2026-10-30T12:00:29Z",
+   "issue_lag_h": {
+    "max": 18.070705,
+    "median": 0.717115
+   },
+   "join": {
+    "join_late": 1,
+    "no_price_after_target": 0,
+    "not_due": 1,
+    "ok": 42
+   },
+   "last_origin": "2026-12-14T03:00:56Z",
+   "no_vol": 0,
+   "plan_period": {
+    "pre_plan": 2,
+    "prospective_plan": 42
+   },
+   "population": {
+    "duplicate_origin": 0,
+    "out_of_sample": 43,
+    "retrospective": 1
+   },
+   "records": 44,
+   "stale_issue_gt_2h": 11,
+   "stored_status": {
+    "pending": 1,
+    "resolved": 43
+   },
+   "stored_vs_recomputed_actual_max_abs_pp": 0.0,
+   "stored_vs_recomputed_mismatch_gt_0_005pp": [],
+   "target_not_origin_plus_horizon": 0
+  },
+  "chronos_24h": {
+   "first_origin": "2026-10-30T12:00:29Z",
+   "issue_lag_h": {
+    "max": 18.070705,
+    "median": 0.717115
+   },
+   "join": {
+    "join_late": 2,
+    "no_price_after_target": 0,
+    "not_due": 2,
+    "ok": 40
+   },
+   "last_origin": "2026-12-14T03:00:56Z",
+   "no_vol": 0,
+   "plan_period": {
+    "pre_plan": 2,
+    "prospective_plan": 42
+   },
+   "population": {
+    "duplicate_origin": 0,
+    "out_of_sample": 44,
+    "retrospective": 0
+   },
+   "records": 44,
+   "stale_issue_gt_2h": 11,
+   "stored_status": {
+    "pending": 1,
+    "resolved": 43
+   },
+   "stored_vs_recomputed_actual_max_abs_pp": 0.327899,
+   "stored_vs_recomputed_mismatch_gt_0_005pp": [
+    {
+     "diff_pp": 0.327899,
+     "origin": "2026-11-15T18:01:02Z",
+     "target": "2026-11-16T18:01:02Z"
+    }
+   ],
+   "target_not_origin_plus_horizon": 0
+  },
+  "timesfm_12h": {
+   "first_origin": "2026-09-06T15:00:12Z",
+   "issue_lag_h": {
+    "max": 5.437365,
+    "median": 0.995563
+   },
+   "join": {
+    "join_late": 3,
+    "no_price_after_target": 0,
+    "not_due": 1,
+    "ok": 96
+   },
+   "last_origin": "2026-12-14T03:00:56Z",
+   "no_vol": 0,
+   "plan_period": {
+    "pre_plan": 57,
+    "prospective_plan": 43
+   },
+   "population": {
+    "duplicate_origin": 1,
+    "out_of_sample": 99,
+    "retrospective": 0
+   },
+   "records": 100,
+   "stale_issue_gt_2h": 28,
+   "stored_status": {
+    "pending": 1,
+    "resolved": 99
+   },
+   "stored_vs_recomputed_actual_max_abs_pp": 0.396604,
+   "stored_vs_recomputed_mismatch_gt_0_005pp": [
+    {
+     "diff_pp": 0.396604,
+     "origin": "2026-10-08T12:00:43Z",
+     "target": "2026-10-09T00:00:43Z"
+    },
+    {
+     "diff_pp": -0.135085,
+     "origin": "2026-10-07T12:00:42Z",
+     "target": "2026-10-08T00:00:42Z"
+    }
+   ],
+   "target_not_origin_plus_horizon": 0
+  },
+  "timesfm_24h": {
+   "first_origin": "2026-09-06T15:00:12Z",
+   "issue_lag_h": {
+    "max": 5.437365,
+    "median": 0.995563
+   },
+   "join": {
+    "join_late": 4,
+    "no_price_after_target": 0,
+    "not_due": 2,
+    "ok": 94
+   },
+   "last_origin": "2026-12-14T03:00:56Z",
+   "no_vol": 0,
+   "plan_period": {
+    "pre_plan": 57,
+    "prospective_plan": 43
+   },
+   "population": {
+    "duplicate_origin": 1,
+    "out_of_sample": 99,
+    "retrospective": 0
+   },
+   "records": 100,
+   "stale_issue_gt_2h": 28,
+   "stored_status": {
+    "pending": 2,
+    "resolved": 98
+   },
+   "stored_vs_recomputed_actual_max_abs_pp": 0.327899,
+   "stored_vs_recomputed_mismatch_gt_0_005pp": [
+    {
+     "diff_pp": 0.327899,
+     "origin": "2026-11-15T18:01:02Z",
+     "target": "2026-11-16T18:01:02Z"
+    },
+    {
+     "diff_pp": 0.156293,
+     "origin": "2026-10-02T12:00:52Z",
+     "target": "2026-10-03T12:00:52Z"
+    }
+   ],
+   "target_not_origin_plus_horizon": 0
+  }
+ },
+ "extract_sha256": {
+  "PROVENANCE.json": "d8485996437326bc758f655d0d6196614ee83038f26ceac73946feb2d2d79215",
+  "btc_data.csv": "875399a526bb0ca45995221666248eef0160bc87df7d9b0bfac2b034963670ee",
+  "chronos_ledger.json": "f5a32bf64419e674bb8e74b9d465181909ca81f014528cf031ab586868caa3c7",
+  "timesfm_12h.json": "6fcf40808568315a831ba5009f0bf484599652f0bc63e263257d9170808bf177",
+  "timesfm_24h.json": "06684833a0068ab4e93c3103daed2a10cd7e517fa5888071f83b5d7ac1e62c6d"
+ },
+ "matched": {
+  "12h": {
+   "chronos": {
+    "abs_error_usd": {
+     "max": 7124.054688,
+     "mean": 1297.805621,
+     "median": 663.535156,
+     "p90": 3424.511719
+    },
+    "amplitude": {
+     "median_abs_actual_ret": 1.398707,
+     "median_abs_pred_ret": 0.392891
+    },
+    "ape_pct": {
+     "max": 16.097012,
+     "mean": 2.305705,
+     "median": 1.031395,
+     "p90": 5.790872
+    },
+    "direction": {
+     "hits": 20,
+     "rate": 0.487805,
+     "rule": "UP if predicted return > 0 (both experiments)",
+     "wilson95": [
+      0.342544,
+      0.635155
+     ]
+    },
+    "n": 41,
+    "signed_bias_pct": {
+     "mean": 0.952889,
+     "median": 0.416743,
+     "note": "(predicted - actual) / actual; positive = over-prediction"
+    },
+    "vol_normalised_error": {
+     "mean": 1.071791,
+     "median": 0.479007,
+     "n": 41,
+     "p90": 2.327573
+    }
+   },
+   "chronos_interval": {
+    "above_q90": 5,
+    "below_q10": 7,
+    "coverage_wilson95": [
+     0.555205,
+     0.823908
+    ],
+    "n": 41,
+    "nominal": 0.8,
+    "q10_q90_coverage": 0.707317,
+    "width_pct": {
+     "mean": 5.250533,
+     "median": 4.645095
+    }
+   },
+   "chronos_vs_no_change": {
+    "day_block_bootstrap": {
+     "ci95": [
+      -0.238388,
+      0.28919
+     ],
+     "clusters": 39
+    },
+    "direction": {
+     "chronos_hits": 20,
+     "discordant_a_only": 10,
+     "discordant_b_only": 13,
+     "no_change_hits": 23
+    },
+    "label": "diff = APE(chronos) - APE(no_change), percentage points; negative = chronos better",
+    "mean_diff_pp": 0.019682,
+    "median_diff_pp": 0.119239,
+    "n": 41,
+    "sign_test": {
+     "neg": 18,
+     "p_two_sided": 0.532709,
+     "pos": 23,
+     "ties": 0
+    }
+   },
+   "cohort": {
+    "chronos_only": 0,
+    "chronos_scored": 41,
+    "matched": 41,
+    "timesfm_only": 54,
+    "timesfm_scored": 95,
+    "window": [
+     "2026-10-31T12:01:10Z",
+     "2026-12-13T03:01:21Z"
+    ]
+   },
+   "no_change": {
+    "abs_error_usd": {
+     "max": 7290.0,
+     "mean": 1288.7,
+     "median": 1010.0,
+     "p90": 3289.0
+    },
+    "amplitude": {
+     "median_abs_actual_ret": 1.398707,
+     "median_abs_pred_ret": 0.0
+    },
+    "ape_pct": {
+     "max": 16.471971,
+     "mean": 2.286023,
+     "median": 1.379413,
+     "p90": 5.195856
+    },
+    "direction": {
+     "hits": 23,
+     "rate": 0.560976,
+     "rule": "UP if predicted return > 0 (both experiments)",
+     "wilson95": [
+      0.410405,
+      0.701099
+     ]
+    },
+    "n": 41,
+    "signed_bias_pct": {
+     "mean": 0.925216,
+     "median": 0.129426,
+     "note": "(predicted - actual) / actual; positive = over-prediction"
+    },
+    "vol_normalised_error": {
+     "mean": 1.074308,
+     "median": 0.68125,
+     "n": 41,
+     "p90": 2.422884
+    }
+   },
+   "timesfm": {
+    "abs_error_usd": {
+     "max": 7689.496094,
+     "mean": 1413.672999,
+     "median": 926.269531,
+     "p90": 3822.007812
+    },
+    "amplitude": {
+     "median_abs_actual_ret": 1.398707,
+     "median_abs_pred_ret": 0.452654
+    },
+    "ape_pct": {
+     "max": 17.374644,
+     "mean": 2.52581,
+     "median": 1.264241,
+     "p90": 6.439317
+    },
+    "direction": {
+     "hits": 20,
+     "rate": 0.487805,
+     "rule": "UP if predicted return > 0 (both experiments)",
+     "wilson95": [
+      0.342544,
+      0.635155
+     ]
+    },
+    "n": 41,
+    "signed_bias_pct": {
+     "mean": 1.393095,
+     "median": 0.56812,
+     "note": "(predicted - actual) / actual; positive = over-prediction"
+    },
+    "vol_normalised_error": {
+     "mean": 1.176108,
+     "median": 0.583213,
+     "n": 41,
+     "p90": 2.901402
+    }
+   },
+   "timesfm_vs_chronos": {
+    "day_block_bootstrap": {
+     "ci95": [
+      -0.077837,
+      0.580149
+     ],
+     "clusters": 39
+    },
+    "direction": {
+     "chronos_hits": 20,
+     "discordant_a_only": 7,
+     "discordant_b_only": 7,
+     "timesfm_hits": 20
+    },
+    "label": "diff = APE(timesfm) - APE(chronos), percentage points; negative = timesfm better",
+    "mean_diff_pp": 0.220105,
+    "median_diff_pp": 0.013117,
+    "n": 41,
+    "sign_test": {
+     "neg": 19,
+     "p_two_sided": 0.755229,
+     "pos": 22,
+     "ties": 0
+    }
+   },
+   "timesfm_vs_no_change": {
+    "day_block_bootstrap": {
+     "ci95": [
+      -0.021794,
+      0.538953
+     ],
+     "clusters": 39
+    },
+    "direction": {
+     "discordant_a_only": 12,
+     "discordant_b_only": 15,
+     "no_change_hits": 23,
+     "timesfm_hits": 20
+    },
+    "label": "diff = APE(timesfm) - APE(no_change), percentage points; negative = timesfm better",
+    "mean_diff_pp": 0.239787,
+    "median_diff_pp": 0.090552,
+    "n": 41,
+    "sign_test": {
+     "neg": 19,
+     "p_two_sided": 0.755229,
+     "pos": 22,
+     "ties": 0
+    }
+   }
+  },
+  "24h": {
+   "chronos": {
+    "abs_error_usd": {
+     "max": 8878.105469,
+     "mean": 1637.562949,
+     "median": 1154.214844,
+     "p90": 3200.129688
+    },
+    "amplitude": {
+     "median_abs_actual_ret": 1.783019,
+     "median_abs_pred_ret": 0.849864
+    },
+    "ape_pct": {
+     "max": 20.684277,
+     "mean": 2.947689,
+     "median": 1.873498,
+     "p90": 5.627721
+    },
+    "direction": {
+     "hits": 16,
+     "rate": 0.4,
+     "rule": "UP if predicted return > 0 (both experiments)",
+     "wilson95": [
+      0.263483,
+      0.554041
+     ]
+    },
+    "n": 40,
+    "signed_bias_pct": {
+     "mean": 1.234078,
+     "median": 0.526113,
+     "note": "(predicted - actual) / actual; positive = over-prediction"
+    },
+    "vol_normalised_error": {
+     "mean": 0.921753,
+     "median": 0.637963,
+     "n": 40,
+     "p90": 2.225922
+    }
+   },
+   "chronos_interval": {
+    "above_q90": 5,
+    "below_q10": 8,
+    "coverage_wilson95": [
+     0.520177,
+     0.799155
+    ],
+    "n": 40,
+    "nominal": 0.8,
+    "q10_q90_coverage": 0.675,
+    "width_pct": {
+     "mean": 7.778352,
+     "median": 6.732446
+    }
+   },
+   "chronos_vs_no_change": {
+    "day_block_bootstrap": {
+     "ci95": [
+      -0.017877,
+      0.74918
+     ],
+     "clusters": 38
+    },
+    "direction": {
+     "chronos_hits": 16,
+     "discordant_a_only": 7,
+     "discordant_b_only": 15,
+     "no_change_hits": 24
+    },
+    "label": "diff = APE(chronos) - APE(no_change), percentage points; negative = chronos better",
+    "mean_diff_pp": 0.347949,
+    "median_diff_pp": 0.3405,
+    "n": 40,
+    "sign_test": {
+     "neg": 11,
+     "p_two_sided": 0.006427,
+     "pos": 29,
+     "ties": 0
+    }
+   },
+   "cohort": {
+    "chronos_only": 0,
+    "chronos_scored": 40,
+    "matched": 40,
+    "timesfm_only": 53,
+    "timesfm_scored": 93,
+    "window": [
+     "2026-10-30T12:00:29Z",
+     "2026-12-12T00:01:05Z"
+    ]
+   },
+   "no_change": {
+    "abs_error_usd": {
+     "max": 8625.0,
+     "mean": 1466.4675,
+     "median": 1079.5,
+     "p90": 2972.0
+    },
+    "amplitude": {
+     "median_abs_actual_ret": 1.783019,
+     "median_abs_pred_ret": 0.0
+    },
+    "ape_pct": {
+     "max": 20.09459,
+     "mean": 2.599741,
+     "median": 1.779021,
+     "p90": 5.209405
+    },
+    "direction": {
+     "hits": 24,
+     "rate": 0.6,
+     "rule": "UP if predicted return > 0 (both experiments)",
+     "wilson95": [
+      0.445959,
+      0.736517
+     ]
+    },
+    "n": 40,
+    "signed_bias_pct": {
+     "mean": 1.234091,
+     "median": 0.251494,
+     "note": "(predicted - actual) / actual; positive = over-prediction"
+    },
+    "vol_normalised_error": {
+     "mean": 0.850836,
+     "median": 0.515642,
+     "n": 40,
+     "p90": 1.879227
+    }
+   },
+   "timesfm": {
+    "abs_error_usd": {
+     "max": 9778.320312,
+     "mean": 1868.76084,
+     "median": 1406.380859,
+     "p90": 3705.241406
+    },
+    "amplitude": {
+     "median_abs_actual_ret": 1.783019,
+     "median_abs_pred_ret": 0.650325
+    },
+    "ape_pct": {
+     "max": 22.781605,
+     "mean": 3.362887,
+     "median": 2.45766,
+     "p90": 5.65061
+    },
+    "direction": {
+     "hits": 14,
+     "rate": 0.35,
+     "rule": "UP if predicted return > 0 (both experiments)",
+     "wilson95": [
+      0.221345,
+      0.504941
+     ]
+    },
+    "n": 40,
+    "signed_bias_pct": {
+     "mean": 2.096303,
+     "median": 0.818445,
+     "note": "(predicted - actual) / actual; positive = over-prediction"
+    },
+    "vol_normalised_error": {
+     "mean": 1.065897,
+     "median": 0.686432,
+     "n": 40,
+     "p90": 2.409588
+    }
+   },
+   "timesfm_vs_chronos": {
+    "day_block_bootstrap": {
+     "ci95": [
+      -0.079459,
+      0.992236
+     ],
+     "clusters": 38
+    },
+    "direction": {
+     "chronos_hits": 16,
+     "discordant_a_only": 5,
+     "discordant_b_only": 7,
+     "timesfm_hits": 14
+    },
+    "label": "diff = APE(timesfm) - APE(chronos), percentage points; negative = timesfm better",
+    "mean_diff_pp": 0.415198,
+    "median_diff_pp": 0.155184,
+    "n": 40,
+    "sign_test": {
+     "neg": 14,
+     "p_two_sided": 0.08069,
+     "pos": 26,
+     "ties": 0
+    }
+   },
+   "timesfm_vs_no_change": {
+    "day_block_bootstrap": {
+     "ci95": [
+      0.21928,
+      1.454525
+     ],
+     "clusters": 38
+    },
+    "direction": {
+     "discordant_a_only": 9,
+     "discordant_b_only": 19,
+     "no_change_hits": 24,
+     "timesfm_hits": 14
+    },
+    "label": "diff = APE(timesfm) - APE(no_change), percentage points; negative = timesfm better",
+    "mean_diff_pp": 0.763146,
+    "median_diff_pp": 0.356229,
+    "n": 40,
+    "sign_test": {
+     "neg": 9,
+     "p_two_sided": 0.00068,
+     "pos": 31,
+     "ties": 0
+    }
+   }
+  }
+ },
+ "meta": {
+  "chronos_excluded_sealed": 0,
+  "chronos_ledger_generated": "2026-12-14T09:42:49Z",
+  "chronos_skipped": []
+ },
+ "not_evaluable": {
+  "assets": [
+   "LINK",
+   "ETH",
+   "SOL",
+   "HYPE"
+  ],
+  "horizons_h": [
+   1,
+   4
+  ],
+  "reason": "no TimesFM 2.5 or Chronos-2 forecast was ever stored for them in CryptoPulse V2"
+ },
+ "per_model": {
+  "chronos_12h": {
+   "always_up_direction": {
+    "hits": 18,
+    "n": 41
+   },
+   "bands_calibration": {
+    "counts": {
+     "Excellent": 4,
+     "Good": 5,
+     "Middle": 3,
+     "Poor": 6,
+     "unclassified_no_vol": 0
+    },
+    "n": 18,
+    "share": {
+     "Excellent": 0.222222,
+     "Good": 0.277778,
+     "Middle": 0.166667,
+     "Poor": 0.333333,
+     "unclassified_no_vol": 0.0
+    }
+   },
+   "bands_holdout": {
+    "counts": {
+     "Excellent": 3,
+     "Good": 9,
+     "Middle": 4,
+     "Poor": 7,
+     "unclassified_no_vol": 0
+    },
+    "n": 23,
+    "share": {
+     "Excellent": 0.130435,
+     "Good": 0.391304,
+     "Middle": 0.173913,
+     "Poor": 0.304348,
+     "unclassified_no_vol": 0.0
+    }
+   },
+   "baseline_bands_holdout": {
+    "counts": {
+     "Excellent": 6,
+     "Good": 3,
+     "Middle": 8,
+     "Poor": 6,
+     "unclassified_no_vol": 0
+    },
+    "n": 23,
+    "share": {
+     "Excellent": 0.26087,
+     "Good": 0.130435,
+     "Middle": 0.347826,
+     "Poor": 0.26087,
+     "unclassified_no_vol": 0.0
+    }
+   },
+   "baseline_no_change": {
+    "abs_error_usd": {
+     "max": 7290.0,
+     "mean": 1288.7,
+     "median": 1010.0,
+     "p90": 3289.0
+    },
+    "amplitude": {
+     "median_abs_actual_ret": 1.398707,
+     "median_abs_pred_ret": 0.0
+    },
+    "ape_pct": {
+     "max": 16.471971,
+     "mean": 2.286023,
+     "median": 1.379413,
+     "p90": 5.195856
+    },
+    "direction": {
+     "hits": 23,
+     "rate": 0.560976,
+     "rule": "UP if predicted return > 0 (both experiments)",
+     "wilson95": [
+      0.410405,
+      0.701099
+     ]
+    },
+    "n": 41,
+    "signed_bias_pct": {
+     "mean": 0.925216,
+     "median": 0.129426,
+     "note": "(predicted - actual) / actual; positive = over-prediction"
+    },
+    "vol_normalised_error": {
+     "mean": 1.074308,
+     "median": 0.68125,
+     "n": 41,
+     "p90": 2.422884
+    }
+   },
+   "by_trend": {
+    "down": {
+     "abs_error_usd": {
+      "max": 7124.054688,
+      "mean": 2025.206554,
+      "median": 1127.371094,
+      "p90": 5069.908203
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 2.256203,
+      "median_abs_pred_ret": 0.67452
+     },
+     "ape_pct": {
+      "max": 16.097012,
+      "mean": 3.848097,
+      "median": 2.058492,
+      "p90": 9.460949
+     },
+     "direction": {
+      "hits": 10,
+      "rate": 0.555556,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.337164,
+       0.754405
+      ]
+     },
+     "n": 18,
+     "signed_bias_pct": {
+      "mean": 2.36306,
+      "median": 1.600443,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 1.655378,
+      "median": 0.920098,
+      "n": 18,
+      "p90": 3.925537
+     }
+    },
+    "no_trend_data": {
+     "abs_error_usd": {
+      "max": 481.757812,
+      "mean": 301.507812,
+      "median": 319.332031,
+      "p90": 449.272656
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 0.148711,
+      "median_abs_pred_ret": 0.560457
+     },
+     "ape_pct": {
+      "max": 0.815364,
+      "mean": 0.489779,
+      "median": 0.495634,
+      "p90": 0.751418
+     },
+     "direction": {
+      "hits": 2,
+      "rate": 0.666667,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.20766,
+       0.938508
+      ]
+     },
+     "n": 3,
+     "signed_bias_pct": {
+      "mean": 0.053797,
+      "median": -0.158339,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 0.239717,
+      "median": 0.287008,
+      "n": 3,
+      "p90": 0.329749
+     }
+    },
+    "range": {
+     "abs_error_usd": {
+      "max": 2275.367188,
+      "mean": 823.797492,
+      "median": 541.671875,
+      "p90": 1634.592969
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.01721,
+      "median_abs_pred_ret": 0.325977
+     },
+     "ape_pct": {
+      "max": 3.73691,
+      "mean": 1.230636,
+      "median": 0.91048,
+      "p90": 2.689349
+     },
+     "direction": {
+      "hits": 8,
+      "rate": 0.421053,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.231419,
+       0.637241
+      ]
+     },
+     "n": 19,
+     "signed_bias_pct": {
+      "mean": -0.212882,
+      "median": -0.233735,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 0.700061,
+      "median": 0.443088,
+      "n": 19,
+      "p90": 1.605338
+     }
+    },
+    "up": {
+     "abs_error_usd": {
+      "max": 199.636719,
+      "mean": 199.636719,
+      "median": 199.636719,
+      "p90": 199.636719
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 0.129258,
+      "median_abs_pred_ret": 0.286946
+     },
+     "ape_pct": {
+      "max": 0.416743,
+      "mean": 0.416743,
+      "median": 0.416743,
+      "p90": 0.416743
+     },
+     "direction": {
+      "hits": 0,
+      "rate": 0.0,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0,
+       0.793451
+      ]
+     },
+     "n": 1,
+     "signed_bias_pct": {
+      "mean": 0.416743,
+      "median": 0.416743,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 0.126302,
+      "median": 0.126302,
+      "n": 1,
+      "p90": 0.126302
+     }
+    }
+   },
+   "interval": {
+    "above_q90": 5,
+    "below_q10": 7,
+    "coverage_wilson95": [
+     0.555205,
+     0.823908
+    ],
+    "n": 41,
+    "nominal": 0.8,
+    "q10_q90_coverage": 0.707317,
+    "width_pct": {
+     "mean": 5.250533,
+     "median": 4.645095
+    }
+   },
+   "patterns": {
+    "amplitude_ratio": 0.280896,
+    "amplitude_reading": "median |predicted return| / median |actual return|; far below 1 = near no-change forecasts",
+    "corr_pred_vs_actual_return": 0.096573,
+    "lag_after_moves": {
+     "after_abs_move_ge_5pct": {
+      "median_abs_error_pp": 1.794924,
+      "n": 3
+     },
+     "corr_signed_error_vs_prior24h_return": -0.184613,
+     "n": 41,
+     "reading": "signed error = predicted - actual return. Negative corr = after a move the price kept going further than forecast (forecasts under-react / lag); positive = forecasts over-extrapolate the prior move"
+    },
+    "weekly_median_abs_error_pp": {
+     "2026-W44": {
+      "median": 0.538288,
+      "n": 2
+     },
+     "2026-W45": {
+      "median": 1.354247,
+      "n": 6
+     },
+     "2026-W46": {
+      "median": 0.919249,
+      "n": 8
+     },
+     "2026-W47": {
+      "median": 1.374858,
+      "n": 5
+     },
+     "2026-W48": {
+      "median": 0.902441,
+      "n": 7
+     },
+     "2026-W49": {
+      "median": 4.983433,
+      "n": 6
+     },
+     "2026-W50": {
+      "median": 0.826797,
+      "n": 7
+     }
+    }
+   },
+   "sensitivity": {
+    "excluding_stored_actual_mismatch": {
+     "abs_error_usd": {
+      "max": 7124.054688,
+      "mean": 1297.805621,
+      "median": 663.535156,
+      "p90": 3424.511719
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.398707,
+      "median_abs_pred_ret": 0.392891
+     },
+     "ape_pct": {
+      "max": 16.097012,
+      "mean": 2.305705,
+      "median": 1.031395,
+      "p90": 5.790872
+     },
+     "direction": {
+      "hits": 20,
+      "rate": 0.487805,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.342544,
+       0.635155
+      ]
+     },
+     "n": 41,
+     "signed_bias_pct": {
+      "mean": 0.952889,
+      "median": 0.416743,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 1.071791,
+      "median": 0.479007,
+      "n": 41,
+      "p90": 2.327573
+     }
+    },
+    "fresh_issue_only": {
+     "abs_error_usd": {
+      "max": 7124.054688,
+      "mean": 1452.99314,
+      "median": 776.462891,
+      "p90": 3597.069141
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.53969,
+      "median_abs_pred_ret": 0.561429
+     },
+     "ape_pct": {
+      "max": 16.097012,
+      "mean": 2.638418,
+      "median": 1.225587,
+      "p90": 6.64518
+     },
+     "direction": {
+      "hits": 15,
+      "rate": 0.46875,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.308694,
+       0.635505
+      ]
+     },
+     "n": 32,
+     "signed_bias_pct": {
+      "mean": 1.24663,
+      "median": 0.803359,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 1.18745,
+      "median": 0.60372,
+      "n": 32,
+      "p90": 3.23478
+     }
+    },
+    "prospective_plan_period_only": {
+     "abs_error_usd": {
+      "max": 7124.054688,
+      "mean": 1319.756035,
+      "median": 693.751953,
+      "p90": 3443.684766
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.486482,
+      "median_abs_pred_ret": 0.413493
+     },
+     "ape_pct": {
+      "max": 16.097012,
+      "mean": 2.349839,
+      "median": 1.06279,
+      "p90": 5.885795
+     },
+     "direction": {
+      "hits": 20,
+      "rate": 0.5,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.351995,
+       0.648005
+      ]
+     },
+     "n": 40,
+     "signed_bias_pct": {
+      "mean": 0.99022,
+      "median": 0.534714,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 1.087431,
+      "median": 0.529487,
+      "n": 40,
+      "p90": 2.428374
+     }
+    }
+   },
+   "value": {
+    "abs_error_usd": {
+     "max": 7124.054688,
+     "mean": 1297.805621,
+     "median": 663.535156,
+     "p90": 3424.511719
+    },
+    "amplitude": {
+     "median_abs_actual_ret": 1.398707,
+     "median_abs_pred_ret": 0.392891
+    },
+    "ape_pct": {
+     "max": 16.097012,
+     "mean": 2.305705,
+     "median": 1.031395,
+     "p90": 5.790872
+    },
+    "direction": {
+     "hits": 20,
+     "rate": 0.487805,
+     "rule": "UP if predicted return > 0 (both experiments)",
+     "wilson95": [
+      0.342544,
+      0.635155
+     ]
+    },
+    "n": 41,
+    "signed_bias_pct": {
+     "mean": 0.952889,
+     "median": 0.416743,
+     "note": "(predicted - actual) / actual; positive = over-prediction"
+    },
+    "vol_normalised_error": {
+     "mean": 1.071791,
+     "median": 0.479007,
+     "n": 41,
+     "p90": 2.327573
+    }
+   }
+  },
+  "chronos_24h": {
+   "always_up_direction": {
+    "hits": 16,
+    "n": 40
+   },
+   "bands_calibration": {
+    "counts": {
+     "Excellent": 3,
+     "Good": 7,
+     "Middle": 4,
+     "Poor": 4,
+     "unclassified_no_vol": 0
+    },
+    "n": 18,
+    "share": {
+     "Excellent": 0.166667,
+     "Good": 0.388889,
+     "Middle": 0.222222,
+     "Poor": 0.222222,
+     "unclassified_no_vol": 0.0
+    }
+   },
+   "bands_holdout": {
+    "counts": {
+     "Excellent": 5,
+     "Good": 2,
+     "Middle": 9,
+     "Poor": 6,
+     "unclassified_no_vol": 0
+    },
+    "n": 22,
+    "share": {
+     "Excellent": 0.227273,
+     "Good": 0.090909,
+     "Middle": 0.409091,
+     "Poor": 0.272727,
+     "unclassified_no_vol": 0.0
+    }
+   },
+   "baseline_bands_holdout": {
+    "counts": {
+     "Excellent": 6,
+     "Good": 5,
+     "Middle": 6,
+     "Poor": 5,
+     "unclassified_no_vol": 0
+    },
+    "n": 22,
+    "share": {
+     "Excellent": 0.272727,
+     "Good": 0.227273,
+     "Middle": 0.272727,
+     "Poor": 0.227273,
+     "unclassified_no_vol": 0.0
+    }
+   },
+   "baseline_no_change": {
+    "abs_error_usd": {
+     "max": 8625.0,
+     "mean": 1466.4675,
+     "median": 1079.5,
+     "p90": 2972.0
+    },
+    "amplitude": {
+     "median_abs_actual_ret": 1.783019,
+     "median_abs_pred_ret": 0.0
+    },
+    "ape_pct": {
+     "max": 20.09459,
+     "mean": 2.599741,
+     "median": 1.779021,
+     "p90": 5.209405
+    },
+    "direction": {
+     "hits": 24,
+     "rate": 0.6,
+     "rule": "UP if predicted return > 0 (both experiments)",
+     "wilson95": [
+      0.445959,
+      0.736517
+     ]
+    },
+    "n": 40,
+    "signed_bias_pct": {
+     "mean": 1.234091,
+     "median": 0.251494,
+     "note": "(predicted - actual) / actual; positive = over-prediction"
+    },
+    "vol_normalised_error": {
+     "mean": 0.850836,
+     "median": 0.515642,
+     "n": 40,
+     "p90": 1.879227
+    }
+   },
+   "by_trend": {
+    "down": {
+     "abs_error_usd": {
+      "max": 8878.105469,
+      "mean": 2192.819038,
+      "median": 1241.421875,
+      "p90": 4719.704531
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 2.772021,
+      "median_abs_pred_ret": 0.930002
+     },
+     "ape_pct": {
+      "max": 20.684277,
+      "mean": 4.241364,
+      "median": 2.245149,
+      "p90": 9.745935
+     },
+     "direction": {
+      "hits": 9,
+      "rate": 0.473684,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.273298,
+       0.682922
+      ]
+     },
+     "n": 19,
+     "signed_bias_pct": {
+      "mean": 2.445994,
+      "median": 1.687868,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 1.212652,
+      "median": 0.768847,
+      "n": 19,
+      "p90": 2.513886
+     }
+    },
+    "no_trend_data": {
+     "abs_error_usd": {
+      "max": 1437.757812,
+      "mean": 906.395052,
+      "median": 824.552344,
+      "p90": 1315.116719
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 0.377911,
+      "median_abs_pred_ret": 0.456255
+     },
+     "ape_pct": {
+      "max": 2.388064,
+      "mean": 1.453225,
+      "median": 1.268515,
+      "p90": 2.164154
+     },
+     "direction": {
+      "hits": 0,
+      "rate": 0.0,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0,
+       0.561497
+      ]
+     },
+     "n": 3,
+     "signed_bias_pct": {
+      "mean": -0.984494,
+      "median": -1.268515,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 0.509627,
+      "median": 0.524028,
+      "n": 3,
+      "p90": 0.679537
+     }
+    },
+    "range": {
+     "abs_error_usd": {
+      "max": 3168.742188,
+      "mean": 1173.320616,
+      "median": 845.058594,
+      "p90": 2718.101172
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.783019,
+      "median_abs_pred_ret": 0.359827
+     },
+     "ape_pct": {
+      "max": 5.583687,
+      "mean": 1.831222,
+      "median": 1.271312,
+      "p90": 3.853056
+     },
+     "direction": {
+      "hits": 7,
+      "rate": 0.388889,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.203052,
+       0.61381
+      ]
+     },
+     "n": 18,
+     "signed_bias_pct": {
+      "mean": 0.324596,
+      "median": 0.241256,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 0.683381,
+      "median": 0.548439,
+      "n": 18,
+      "p90": 1.374661
+     }
+    },
+    "up": {
+     "n": 0
+    }
+   },
+   "interval": {
+    "above_q90": 5,
+    "below_q10": 8,
+    "coverage_wilson95": [
+     0.520177,
+     0.799155
+    ],
+    "n": 40,
+    "nominal": 0.8,
+    "q10_q90_coverage": 0.675,
+    "width_pct": {
+     "mean": 7.778352,
+     "median": 6.732446
+    }
+   },
+   "patterns": {
+    "amplitude_ratio": 0.476643,
+    "amplitude_reading": "median |predicted return| / median |actual return|; far below 1 = near no-change forecasts",
+    "corr_pred_vs_actual_return": -0.217645,
+    "lag_after_moves": {
+     "after_abs_move_ge_5pct": {
+      "median_abs_error_pp": 3.729409,
+      "n": 3
+     },
+     "corr_signed_error_vs_prior24h_return": -0.013436,
+     "n": 40,
+     "reading": "signed error = predicted - actual return. Negative corr = after a move the price kept going further than forecast (forecasts under-react / lag); positive = forecasts over-extrapolate the prior move"
+    },
+    "weekly_median_abs_error_pp": {
+     "2026-W44": {
+      "median": 0.4503,
+      "n": 3
+     },
+     "2026-W45": {
+      "median": 1.003382,
+      "n": 5
+     },
+     "2026-W46": {
+      "median": 1.496559,
+      "n": 8
+     },
+     "2026-W47": {
+      "median": 1.64108,
+      "n": 5
+     },
+     "2026-W48": {
+      "median": 2.392475,
+      "n": 7
+     },
+     "2026-W49": {
+      "median": 7.394851,
+      "n": 6
+     },
+     "2026-W50": {
+      "median": 1.73403,
+      "n": 6
+     }
+    }
+   },
+   "sensitivity": {
+    "excluding_stored_actual_mismatch": {
+     "abs_error_usd": {
+      "max": 8878.105469,
+      "mean": 1658.409375,
+      "median": 1155.789062,
+      "p90": 3231.517188
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.911212,
+      "median_abs_pred_ret": 0.875497
+     },
+     "ape_pct": {
+      "max": 20.684277,
+      "mean": 2.990745,
+      "median": 1.966665,
+      "p90": 5.671756
+     },
+     "direction": {
+      "hits": 16,
+      "rate": 0.410256,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.270793,
+       0.565814
+      ]
+     },
+     "n": 39,
+     "signed_bias_pct": {
+      "mean": 1.298247,
+      "median": 0.603603,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 0.931951,
+      "median": 0.66046,
+      "n": 39,
+      "p90": 2.230161
+     }
+    },
+    "fresh_issue_only": {
+     "abs_error_usd": {
+      "max": 8878.105469,
+      "mean": 1862.320489,
+      "median": 1241.421875,
+      "p90": 3482.617188
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 2.089199,
+      "median_abs_pred_ret": 0.883753
+     },
+     "ape_pct": {
+      "max": 20.684277,
+      "mean": 3.408171,
+      "median": 2.029528,
+      "p90": 6.024033
+     },
+     "direction": {
+      "hits": 13,
+      "rate": 0.419355,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.264155,
+       0.592337
+      ]
+     },
+     "n": 31,
+     "signed_bias_pct": {
+      "mean": 1.413537,
+      "median": 0.045133,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 1.043866,
+      "median": 0.718414,
+      "n": 31,
+      "p90": 2.264071
+     }
+    },
+    "prospective_plan_period_only": {
+     "abs_error_usd": {
+      "max": 8878.105469,
+      "mean": 1696.401172,
+      "median": 1194.871094,
+      "p90": 3262.904688
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 2.000206,
+      "median_abs_pred_ret": 0.877932
+     },
+     "ape_pct": {
+      "max": 20.684277,
+      "mean": 3.067711,
+      "median": 1.988369,
+      "p90": 5.715791
+     },
+     "direction": {
+      "hits": 15,
+      "rate": 0.394737,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.255981,
+       0.552821
+      ]
+     },
+     "n": 38,
+     "signed_bias_pct": {
+      "mean": 1.310538,
+      "median": 0.653349,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 0.949663,
+      "median": 0.689437,
+      "n": 38,
+      "p90": 2.234399
+     }
+    }
+   },
+   "value": {
+    "abs_error_usd": {
+     "max": 8878.105469,
+     "mean": 1637.562949,
+     "median": 1154.214844,
+     "p90": 3200.129688
+    },
+    "amplitude": {
+     "median_abs_actual_ret": 1.783019,
+     "median_abs_pred_ret": 0.849864
+    },
+    "ape_pct": {
+     "max": 20.684277,
+     "mean": 2.947689,
+     "median": 1.873498,
+     "p90": 5.627721
+    },
+    "direction": {
+     "hits": 16,
+     "rate": 0.4,
+     "rule": "UP if predicted return > 0 (both experiments)",
+     "wilson95": [
+      0.263483,
+      0.554041
+     ]
+    },
+    "n": 40,
+    "signed_bias_pct": {
+     "mean": 1.234078,
+     "median": 0.526113,
+     "note": "(predicted - actual) / actual; positive = over-prediction"
+    },
+    "vol_normalised_error": {
+     "mean": 0.921753,
+     "median": 0.637963,
+     "n": 40,
+     "p90": 2.225922
+    }
+   }
+  },
+  "timesfm_12h": {
+   "always_up_direction": {
+    "hits": 45,
+    "n": 95
+   },
+   "bands_calibration": {
+    "counts": {
+     "Excellent": 17,
+     "Good": 18,
+     "Middle": 18,
+     "Poor": 19,
+     "unclassified_no_vol": 0
+    },
+    "n": 72,
+    "share": {
+     "Excellent": 0.236111,
+     "Good": 0.25,
+     "Middle": 0.25,
+     "Poor": 0.263889,
+     "unclassified_no_vol": 0.0
+    }
+   },
+   "bands_holdout": {
+    "counts": {
+     "Excellent": 4,
+     "Good": 6,
+     "Middle": 7,
+     "Poor": 6,
+     "unclassified_no_vol": 0
+    },
+    "n": 23,
+    "share": {
+     "Excellent": 0.173913,
+     "Good": 0.26087,
+     "Middle": 0.304348,
+     "Poor": 0.26087,
+     "unclassified_no_vol": 0.0
+    }
+   },
+   "baseline_bands_holdout": {
+    "counts": {
+     "Excellent": 6,
+     "Good": 3,
+     "Middle": 8,
+     "Poor": 6,
+     "unclassified_no_vol": 0
+    },
+    "n": 23,
+    "share": {
+     "Excellent": 0.26087,
+     "Good": 0.130435,
+     "Middle": 0.347826,
+     "Poor": 0.26087,
+     "unclassified_no_vol": 0.0
+    }
+   },
+   "baseline_no_change": {
+    "abs_error_usd": {
+     "max": 7290.0,
+     "mean": 956.805263,
+     "median": 562.0,
+     "p90": 2193.0
+    },
+    "amplitude": {
+     "median_abs_actual_ret": 0.709961,
+     "median_abs_pred_ret": 0.0
+    },
+    "ape_pct": {
+     "max": 16.471971,
+     "mean": 1.476384,
+     "median": 0.715038,
+     "p90": 3.309873
+    },
+    "direction": {
+     "hits": 50,
+     "rate": 0.526316,
+     "rule": "UP if predicted return > 0 (both experiments)",
+     "wilson95": [
+      0.426853,
+      0.623733
+     ]
+    },
+    "n": 95,
+    "signed_bias_pct": {
+     "mean": 0.461249,
+     "median": 0.093511,
+     "note": "(predicted - actual) / actual; positive = over-prediction"
+    },
+    "vol_normalised_error": {
+     "mean": 0.872643,
+     "median": 0.578634,
+     "n": 95,
+     "p90": 2.022282
+    }
+   },
+   "by_trend": {
+    "down": {
+     "abs_error_usd": {
+      "max": 7689.496094,
+      "mean": 2194.715748,
+      "median": 1462.105469,
+      "p90": 5031.800781
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 2.127964,
+      "median_abs_pred_ret": 0.630442
+     },
+     "ape_pct": {
+      "max": 17.374644,
+      "mean": 4.153845,
+      "median": 2.347821,
+      "p90": 9.440648
+     },
+     "direction": {
+      "hits": 9,
+      "rate": 0.473684,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.273298,
+       0.682922
+      ]
+     },
+     "n": 19,
+     "signed_bias_pct": {
+      "mean": 2.887455,
+      "median": 1.932748,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 1.816252,
+      "median": 1.320944,
+      "n": 19,
+      "p90": 4.334585
+     }
+    },
+    "no_trend_data": {
+     "abs_error_usd": {
+      "max": 1248.945312,
+      "mean": 544.097656,
+      "median": 515.894531,
+      "p90": 1130.035937
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.306896,
+      "median_abs_pred_ret": 0.156735
+     },
+     "ape_pct": {
+      "max": 1.62621,
+      "mean": 0.744341,
+      "median": 0.87314,
+      "p90": 1.462216
+     },
+     "direction": {
+      "hits": 4,
+      "rate": 0.8,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.375535,
+       0.963776
+      ]
+     },
+     "n": 5,
+     "signed_bias_pct": {
+      "mean": 0.744341,
+      "median": 0.87314,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 0.496241,
+      "median": 0.364557,
+      "n": 5,
+      "p90": 1.089074
+     }
+    },
+    "range": {
+     "abs_error_usd": {
+      "max": 3149.640625,
+      "mean": 721.547058,
+      "median": 534.859375,
+      "p90": 1493.527344
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 0.676861,
+      "median_abs_pred_ret": 0.184475
+     },
+     "ape_pct": {
+      "max": 3.932068,
+      "mean": 0.956105,
+      "median": 0.684698,
+      "p90": 2.12811
+     },
+     "direction": {
+      "hits": 27,
+      "rate": 0.421875,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.308698,
+       0.5439
+      ]
+     },
+     "n": 64,
+     "signed_bias_pct": {
+      "mean": 0.122895,
+      "median": 0.009519,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 0.715572,
+      "median": 0.537153,
+      "n": 64,
+      "p90": 1.456412
+     }
+    },
+    "up": {
+     "abs_error_usd": {
+      "max": 4137.328125,
+      "mean": 1233.954241,
+      "median": 992.984375,
+      "p90": 2471.90625
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 0.892964,
+      "median_abs_pred_ret": 0.439599
+     },
+     "ape_pct": {
+      "max": 4.773436,
+      "mean": 1.446357,
+      "median": 1.17761,
+      "p90": 2.888022
+     },
+     "direction": {
+      "hits": 4,
+      "rate": 0.571429,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.250458,
+       0.84178
+      ]
+     },
+     "n": 7,
+     "signed_bias_pct": {
+      "mean": -0.628269,
+      "median": -0.048966,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 1.051326,
+      "median": 0.79282,
+      "n": 7,
+      "p90": 2.169621
+     }
+    }
+   },
+   "interval": {
+    "n": 0,
+    "note": "no stored quantiles"
+   },
+   "patterns": {
+    "amplitude_ratio": 0.329836,
+    "amplitude_reading": "median |predicted return| / median |actual return|; far below 1 = near no-change forecasts",
+    "corr_pred_vs_actual_return": -0.177233,
+    "lag_after_moves": {
+     "after_abs_move_ge_5pct": {
+      "median_abs_error_pp": 6.032316,
+      "n": 3
+     },
+     "corr_signed_error_vs_prior24h_return": -0.346376,
+     "n": 95,
+     "reading": "signed error = predicted - actual return. Negative corr = after a move the price kept going further than forecast (forecasts under-react / lag); positive = forecasts over-extrapolate the prior move"
+    },
+    "weekly_median_abs_error_pp": {
+     "2026-W36": {
+      "median": 0.115441,
+      "n": 1
+     },
+     "2026-W37": {
+      "median": 0.404661,
+      "n": 8
+     },
+     "2026-W38": {
+      "median": 0.767176,
+      "n": 7
+     },
+     "2026-W39": {
+      "median": 1.245511,
+      "n": 6
+     },
+     "2026-W40": {
+      "median": 0.977449,
+      "n": 7
+     },
+     "2026-W41": {
+      "median": 0.455936,
+      "n": 7
+     },
+     "2026-W42": {
+      "median": 0.744745,
+      "n": 7
+     },
+     "2026-W43": {
+      "median": 0.681305,
+      "n": 6
+     },
+     "2026-W44": {
+      "median": 0.76262,
+      "n": 7
+     },
+     "2026-W45": {
+      "median": 1.07979,
+      "n": 6
+     },
+     "2026-W46": {
+      "median": 0.791838,
+      "n": 8
+     },
+     "2026-W47": {
+      "median": 1.031702,
+      "n": 5
+     },
+     "2026-W48": {
+      "median": 0.858465,
+      "n": 7
+     },
+     "2026-W49": {
+      "median": 5.009391,
+      "n": 6
+     },
+     "2026-W50": {
+      "median": 1.89162,
+      "n": 7
+     }
+    }
+   },
+   "sensitivity": {
+    "excluding_stored_actual_mismatch": {
+     "abs_error_usd": {
+      "max": 7689.496094,
+      "mean": 1050.964357,
+      "median": 610.609375,
+      "p90": 2392.089062
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 0.732086,
+      "median_abs_pred_ret": 0.206341
+     },
+     "ape_pct": {
+      "max": 17.374644,
+      "mean": 1.636025,
+      "median": 0.832107,
+      "p90": 3.775555
+     },
+     "direction": {
+      "hits": 44,
+      "rate": 0.473118,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.374739,
+       0.57363
+      ]
+     },
+     "n": 93,
+     "signed_bias_pct": {
+      "mean": 0.647753,
+      "median": 0.179343,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 0.948661,
+      "median": 0.583213,
+      "n": 93,
+      "p90": 2.213664
+     }
+    },
+    "fresh_issue_only": {
+     "abs_error_usd": {
+      "max": 7689.496094,
+      "mean": 1121.004756,
+      "median": 648.746094,
+      "p90": 2752.398438
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 0.805391,
+      "median_abs_pred_ret": 0.220256
+     },
+     "ape_pct": {
+      "max": 17.374644,
+      "mean": 1.825413,
+      "median": 1.019382,
+      "p90": 3.903516
+     },
+     "direction": {
+      "hits": 34,
+      "rate": 0.5,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.384381,
+       0.615619
+      ]
+     },
+     "n": 68,
+     "signed_bias_pct": {
+      "mean": 0.808727,
+      "median": 0.052257,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 0.988403,
+      "median": 0.600776,
+      "n": 68,
+      "p90": 2.147265
+     }
+    },
+    "prospective_plan_period_only": {
+     "abs_error_usd": {
+      "max": 7689.496094,
+      "mean": 1442.895684,
+      "median": 930.306641,
+      "p90": 3877.410156
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.486482,
+      "median_abs_pred_ret": 0.458195
+     },
+     "ape_pct": {
+      "max": 17.374644,
+      "mean": 2.581079,
+      "median": 1.493777,
+      "p90": 6.547631
+     },
+     "direction": {
+      "hits": 20,
+      "rate": 0.5,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.351995,
+       0.648005
+      ]
+     },
+     "n": 40,
+     "signed_bias_pct": {
+      "mean": 1.435799,
+      "median": 0.672161,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 1.199007,
+      "median": 0.600776,
+      "n": 40,
+      "p90": 2.949915
+     }
+    }
+   },
+   "value": {
+    "abs_error_usd": {
+     "max": 7689.496094,
+     "mean": 1044.597673,
+     "median": 610.609375,
+     "p90": 2359.85
+    },
+    "amplitude": {
+     "median_abs_actual_ret": 0.709961,
+     "median_abs_pred_ret": 0.234171
+    },
+    "ape_pct": {
+     "max": 17.374644,
+     "mean": 1.620632,
+     "median": 0.832107,
+     "p90": 3.763656
+    },
+    "direction": {
+     "hits": 44,
+     "rate": 0.463158,
+     "rule": "UP if predicted return > 0 (both experiments)",
+     "wilson95": [
+      0.366276,
+      0.562903
+     ]
+    },
+    "n": 95,
+    "signed_bias_pct": {
+     "mean": 0.653165,
+     "median": 0.226245,
+     "note": "(predicted - actual) / actual; positive = over-prediction"
+    },
+    "vol_normalised_error": {
+     "mean": 0.948904,
+     "median": 0.583796,
+     "n": 95,
+     "p90": 2.148799
+    }
+   }
+  },
+  "timesfm_24h": {
+   "always_up_direction": {
+    "hits": 41,
+    "n": 93
+   },
+   "bands_calibration": {
+    "counts": {
+     "Excellent": 11,
+     "Good": 26,
+     "Middle": 17,
+     "Poor": 17,
+     "unclassified_no_vol": 0
+    },
+    "n": 71,
+    "share": {
+     "Excellent": 0.15493,
+     "Good": 0.366197,
+     "Middle": 0.239437,
+     "Poor": 0.239437,
+     "unclassified_no_vol": 0.0
+    }
+   },
+   "bands_holdout": {
+    "counts": {
+     "Excellent": 2,
+     "Good": 5,
+     "Middle": 11,
+     "Poor": 4,
+     "unclassified_no_vol": 0
+    },
+    "n": 22,
+    "share": {
+     "Excellent": 0.090909,
+     "Good": 0.227273,
+     "Middle": 0.5,
+     "Poor": 0.181818,
+     "unclassified_no_vol": 0.0
+    }
+   },
+   "baseline_bands_holdout": {
+    "counts": {
+     "Excellent": 6,
+     "Good": 5,
+     "Middle": 6,
+     "Poor": 5,
+     "unclassified_no_vol": 0
+    },
+    "n": 22,
+    "share": {
+     "Excellent": 0.272727,
+     "Good": 0.227273,
+     "Middle": 0.272727,
+     "Poor": 0.227273,
+     "unclassified_no_vol": 0.0
+    }
+   },
+   "baseline_no_change": {
+    "abs_error_usd": {
+     "max": 8625.0,
+     "mean": 1223.03871,
+     "median": 831.0,
+     "p90": 2632.6
+    },
+    "amplitude": {
+     "median_abs_actual_ret": 1.099597,
+     "median_abs_pred_ret": 0.0
+    },
+    "ape_pct": {
+     "max": 20.09459,
+     "mean": 1.845465,
+     "median": 1.111822,
+     "p90": 3.854043
+    },
+    "direction": {
+     "hits": 52,
+     "rate": 0.55914,
+     "rule": "UP if predicted return > 0 (both experiments)",
+     "wilson95": [
+      0.457882,
+      0.655706
+     ]
+    },
+    "n": 93,
+    "signed_bias_pct": {
+     "mean": 0.646532,
+     "median": 0.229437,
+     "note": "(predicted - actual) / actual; positive = over-prediction"
+    },
+    "vol_normalised_error": {
+     "mean": 0.802648,
+     "median": 0.597629,
+     "n": 93,
+     "p90": 1.856352
+    }
+   },
+   "by_trend": {
+    "down": {
+     "abs_error_usd": {
+      "max": 9778.320312,
+      "mean": 2642.493586,
+      "median": 2010.308594,
+      "p90": 5109.069375
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 2.772021,
+      "median_abs_pred_ret": 1.144385
+     },
+     "ape_pct": {
+      "max": 22.781605,
+      "mean": 5.086511,
+      "median": 3.255033,
+      "p90": 11.164326
+     },
+     "direction": {
+      "hits": 5,
+      "rate": 0.263158,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.118064,
+       0.487916
+      ]
+     },
+     "n": 19,
+     "signed_bias_pct": {
+      "mean": 3.893628,
+      "median": 2.814015,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 1.476645,
+      "median": 1.105078,
+      "n": 19,
+      "p90": 2.665732
+     }
+    },
+    "no_trend_data": {
+     "abs_error_usd": {
+      "max": 1553.6875,
+      "mean": 901.599531,
+      "median": 1060.976562,
+      "p90": 1364.05625
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 0.822695,
+      "median_abs_pred_ret": 0.429099
+     },
+     "ape_pct": {
+      "max": 1.996566,
+      "mean": 1.284003,
+      "median": 1.378124,
+      "p90": 1.915216
+     },
+     "direction": {
+      "hits": 1,
+      "rate": 0.2,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.036224,
+       0.624465
+      ]
+     },
+     "n": 5,
+     "signed_bias_pct": {
+      "mean": 0.410572,
+      "median": 0.861749,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 0.56322,
+      "median": 0.539456,
+      "n": 5,
+      "p90": 0.912112
+     }
+    },
+    "range": {
+     "abs_error_usd": {
+      "max": 4572.898438,
+      "mean": 1101.64869,
+      "median": 729.205078,
+      "p90": 2493.958594
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.015453,
+      "median_abs_pred_ret": 0.247812
+     },
+     "ape_pct": {
+      "max": 6.012273,
+      "mean": 1.467717,
+      "median": 0.983556,
+      "p90": 3.499743
+     },
+     "direction": {
+      "hits": 27,
+      "rate": 0.435484,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.319426,
+       0.55907
+      ]
+     },
+     "n": 62,
+     "signed_bias_pct": {
+      "mean": 0.285659,
+      "median": 0.276313,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 0.780707,
+      "median": 0.515242,
+      "n": 62,
+      "p90": 1.928269
+     }
+    },
+    "up": {
+     "abs_error_usd": {
+      "max": 3648.685938,
+      "mean": 1357.715179,
+      "median": 1341.328125,
+      "p90": 2507.585313
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.071911,
+      "median_abs_pred_ret": 0.847449
+     },
+     "ape_pct": {
+      "max": 4.239769,
+      "mean": 1.609084,
+      "median": 1.59699,
+      "p90": 2.958494
+     },
+     "direction": {
+      "hits": 4,
+      "rate": 0.571429,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.250458,
+       0.84178
+      ]
+     },
+     "n": 7,
+     "signed_bias_pct": {
+      "mean": -0.18746,
+      "median": 0.561913,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 0.822697,
+      "median": 0.763293,
+      "n": 7,
+      "p90": 1.551931
+     }
+    }
+   },
+   "interval": {
+    "n": 0,
+    "note": "no stored quantiles"
+   },
+   "patterns": {
+    "amplitude_ratio": 0.286025,
+    "amplitude_reading": "median |predicted return| / median |actual return|; far below 1 = near no-change forecasts",
+    "corr_pred_vs_actual_return": -0.130856,
+    "lag_after_moves": {
+     "after_abs_move_ge_5pct": {
+      "median_abs_error_pp": 10.363765,
+      "n": 3
+     },
+     "corr_signed_error_vs_prior24h_return": -0.330108,
+     "n": 93,
+     "reading": "signed error = predicted - actual return. Negative corr = after a move the price kept going further than forecast (forecasts under-react / lag); positive = forecasts over-extrapolate the prior move"
+    },
+    "weekly_median_abs_error_pp": {
+     "2026-W36": {
+      "median": 0.535306,
+      "n": 1
+     },
+     "2026-W37": {
+      "median": 1.059425,
+      "n": 8
+     },
+     "2026-W38": {
+      "median": 1.320617,
+      "n": 6
+     },
+     "2026-W39": {
+      "median": 1.577293,
+      "n": 7
+     },
+     "2026-W40": {
+      "median": 0.801702,
+      "n": 7
+     },
+     "2026-W41": {
+      "median": 0.451069,
+      "n": 7
+     },
+     "2026-W42": {
+      "median": 0.556447,
+      "n": 7
+     },
+     "2026-W43": {
+      "median": 1.500936,
+      "n": 6
+     },
+     "2026-W44": {
+      "median": 0.770454,
+      "n": 7
+     },
+     "2026-W45": {
+      "median": 0.836367,
+      "n": 5
+     },
+     "2026-W46": {
+      "median": 1.797887,
+      "n": 8
+     },
+     "2026-W47": {
+      "median": 2.356267,
+      "n": 5
+     },
+     "2026-W48": {
+      "median": 2.091998,
+      "n": 7
+     },
+     "2026-W49": {
+      "median": 8.039426,
+      "n": 6
+     },
+     "2026-W50": {
+      "median": 2.643884,
+      "n": 6
+     }
+    }
+   },
+   "sensitivity": {
+    "excluding_stored_actual_mismatch": {
+     "abs_error_usd": {
+      "max": 9778.320312,
+      "mean": 1438.923438,
+      "median": 1045.179688,
+      "p90": 3195.578125
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.099597,
+      "median_abs_pred_ret": 0.314512
+     },
+     "ape_pct": {
+      "max": 22.781605,
+      "mean": 2.234852,
+      "median": 1.438613,
+      "p90": 4.507425
+     },
+     "direction": {
+      "hits": 35,
+      "rate": 0.384615,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.291266,
+       0.487312
+      ]
+     },
+     "n": 91,
+     "signed_bias_pct": {
+      "mean": 1.002824,
+      "median": 0.561913,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 0.922115,
+      "median": 0.62044,
+      "n": 91,
+      "p90": 2.288514
+     }
+    },
+    "fresh_issue_only": {
+     "abs_error_usd": {
+      "max": 9778.320312,
+      "mean": 1559.04333,
+      "median": 1125.28125,
+      "p90": 3477.153906
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.202247,
+      "median_abs_pred_ret": 0.317494
+     },
+     "ape_pct": {
+      "max": 22.781605,
+      "mean": 2.510274,
+      "median": 1.59699,
+      "p90": 5.358792
+     },
+     "direction": {
+      "hits": 25,
+      "rate": 0.373134,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.267182,
+       0.492846
+      ]
+     },
+     "n": 67,
+     "signed_bias_pct": {
+      "mean": 1.141914,
+      "median": 0.512958,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 0.970049,
+      "median": 0.652438,
+      "n": 67,
+      "p90": 2.387754
+     }
+    },
+    "prospective_plan_period_only": {
+     "abs_error_usd": {
+      "max": 9778.320312,
+      "mean": 1934.952405,
+      "median": 1461.447266,
+      "p90": 3706.708594
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 2.000206,
+      "median_abs_pred_ret": 0.650325
+     },
+     "ape_pct": {
+      "max": 22.781605,
+      "mean": 3.498542,
+      "median": 2.50656,
+      "p90": 5.73098
+     },
+     "direction": {
+      "hits": 13,
+      "rate": 0.342105,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.212124,
+       0.501079
+      ]
+     },
+     "n": 38,
+     "signed_bias_pct": {
+      "mean": 2.207575,
+      "median": 0.856095,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 1.097739,
+      "median": 0.770452,
+      "n": 38,
+      "p90": 2.412116
+     }
+    }
+   },
+   "value": {
+    "abs_error_usd": {
+     "max": 9778.320312,
+     "mean": 1424.963449,
+     "median": 1045.179688,
+     "p90": 3163.1125
+    },
+    "amplitude": {
+     "median_abs_actual_ret": 1.099597,
+     "median_abs_pred_ret": 0.314512
+    },
+    "ape_pct": {
+     "max": 22.781605,
+     "mean": 2.207804,
+     "median": 1.438613,
+     "p90": 4.484832
+    },
+    "direction": {
+     "hits": 37,
+     "rate": 0.397849,
+     "rule": "UP if predicted return > 0 (both experiments)",
+     "wilson95": [
+      0.304334,
+      0.499469
+     ]
+    },
+    "n": 93,
+    "signed_bias_pct": {
+     "mean": 0.993876,
+     "median": 0.561913,
+     "note": "(predicted - actual) / actual; positive = over-prediction"
+    },
+    "vol_normalised_error": {
+     "mean": 0.914356,
+     "median": 0.62044,
+     "n": 93,
+     "p90": 2.271792
+    }
+   }
+  }
+ },
+ "price_series": {
+  "evaluation_cutoff": "2026-12-13T21:01:04Z",
+  "first": "2026-05-05T00:00:00Z",
+  "last": "2026-12-13T21:01:04Z",
+  "rows_after_dedup": 2112
+ },
+ "provenance_project": "CryptoPulse V2",
+ "timing": {
+  "minimum_instrumentation": [
+   "store the full per-step forecast path (every step to the horizon) with its timestamps",
+   "store per-step quantiles (q10/q50/q90) for Chronos-2 and TimesFM's quantile head",
+   "pre-register an event definition (e.g. first crossing of +/-k x horizon_vol, or local high/low over the horizon) and a match tolerance before scoring"
+  ],
+  "reason": "not measurable: both experiments store one value per forecast at the target time only (TimesFM point at the last step; Chronos-2 median, q10, q90 at the last step). No path, no event definition.",
+  "status": "not measurable"
+ },
+ "version": "qui44-scorecard-1"
+}

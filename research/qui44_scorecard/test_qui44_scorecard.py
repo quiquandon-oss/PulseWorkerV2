@@ -51,43 +51,47 @@ def _enrich_one(r, p, cutoff=None):
     return sc.enrich([r], p, CFG, cutoff if cutoff is not None else p[-1][0])[0]
 
 
-def test_join_ok_takes_first_price_at_or_after_target():
-    p = series()
-    r = _enrich_one(row(origin=p[150][0] - 30 * 60_000), p)
-    target = r["target_ts"]
-    j = sc.first_at_or_after(p, target)
-    assert r["join"] == "ok" and r["actual_price"] == p[j][1] and p[j][0] >= target
-    assert r["join_lag_min"] <= CFG["join_tolerance_minutes"]
-
-
-def test_join_late_beyond_tolerance():
+def test_join_takes_nearest_price_even_if_seconds_early():
     p = series()
     origin = p[150][0]
     target = origin + 24 * H
-    gap = [(ts, px) for ts, px in p if not (target - 1 < ts < target + (CFG["join_tolerance_minutes"] + 30) * 60_000)]
+    k = sc.first_at_or_after(p, target)
+    p = [(ts - 2000 if i == k else ts, px) for i, (ts, px) in enumerate(p)]   # at-target row lands 2 s early
+    r = _enrich_one(row(origin=origin), p)
+    assert r["join"] == "ok" and r["actual_price"] == p[k][1]
+    assert r["join_offset_min"] == pytest.approx(-2 / 60)
+    # the experiments' rule skips it and takes the next row, about 3 h later
+    assert r["xjoin_lag_min"] == pytest.approx(180)
+
+
+def test_no_price_within_tolerance():
+    p = series()
+    origin = p[150][0]
+    target = origin + 24 * H
+    tol = CFG["join_tolerance_minutes"] * 60_000
+    gap = [(ts, px) for ts, px in p if abs(ts - target) > tol]
     r = _enrich_one(row(origin=origin), gap)
-    assert r["join"] == "join_late" and "actual_ret" not in r
+    assert r["join"] == "no_price_within_tolerance" and "actual_ret" not in r
+    assert abs(r["join_offset_min"]) > CFG["join_tolerance_minutes"]
 
 
-def test_not_due_and_no_price():
+def test_not_due():
     p = series()
     r = _enrich_one(row(origin=p[-2][0]), p)
     assert r["join"] == "not_due"
-    r2 = _enrich_one(row(origin=p[-2][0]), p, cutoff=p[-1][0] + 10 * DAY)
-    assert r2["join"] == "no_price_after_target"
 
 
 # ---------------------------------------------------------------- populations
 
-def test_retrospective_and_stale():
+def test_population_precedence():
     p = series()
     o = p[150][0]
     retro = _enrich_one(row(origin=o, issued=o + 24 * H), p)
     stale = _enrich_one(row(origin=o, issued=o + 3 * H), p)
-    fresh = _enrich_one(row(origin=o), p)
+    live = _enrich_one(row(origin=o), p)
     assert retro["population"] == "retrospective"
-    assert stale["population"] == "out_of_sample" and stale["stale"]
-    assert fresh["population"] == "out_of_sample" and not fresh["stale"]
+    assert stale["population"] == "stale"
+    assert live["population"] == "live"
 
 
 def test_duplicate_origin_keeps_first_issued_only():
@@ -96,9 +100,9 @@ def test_duplicate_origin_keeps_first_issued_only():
     late, early = row(rid="late", origin=o, issued=o + H), row(rid="early", origin=o, issued=o + 10 * 60_000)
     other = row(model="chronos", rid="c", origin=o)
     out = {r["id"]: r for r in sc.enrich([late, early, other], p, CFG, p[-1][0])}
-    assert out["early"]["population"] == "out_of_sample"
+    assert out["early"]["population"] == "live"
     assert out["late"]["population"] == "duplicate_origin"
-    assert out["c"]["population"] == "out_of_sample"     # same origin, other model: not a duplicate
+    assert out["c"]["population"] == "live"     # same origin, other model: not a duplicate
 
 
 # ---------------------------------------------------------------- statistics
@@ -110,6 +114,27 @@ def test_wilson_and_sign_test():
     assert sc.sign_test([1] * 10)["p_two_sided"] == pytest.approx(2 / 1024, abs=1e-6)
     assert sc.sign_test([1, -1])["p_two_sided"] == 1.0
     assert sc.sign_test([0, 0, 1])["ties"] == 2
+
+
+def test_cluster_signflip():
+    # 4 days all positive: exact p = 2 / 16 (only all-plus and all-minus reach the observed |mean|)
+    pairs = [(f"d{i}", 1.0) for i in range(4)]
+    assert sc.cluster_signflip(pairs, 44) == {"clusters": 4, "method": "exact", "p_two_sided": 0.125}
+    sym = [(f"d{i}", (-1) ** i) for i in range(10)]
+    assert sc.cluster_signflip(sym, 44)["p_two_sided"] == 1.0
+
+
+def test_paired_statistics_share_cohort():
+    rs = []
+    for i in range(12):
+        r = row(rid=str(i), origin=T0 + i * DAY, pred=0.5)
+        r.update(actual_price=60000 * (1 + (i % 3 - 1) / 100), actual_ret=(i % 3 - 1))
+        rs.append(r)
+    nc = [dict(r, pred_ret=0.0) for r in rs]
+    out = sc.paired(rs, nc, CFG)
+    st = out["sign_test"]
+    assert out["n"] == 12 and st["pos"] + st["neg"] + st["ties"] == 12
+    assert out["day_clusters"] == out["day_block_bootstrap"]["clusters"] == out["cluster_signflip_mean"]["clusters"] == 12
 
 
 def test_day_bootstrap_deterministic():
@@ -145,30 +170,47 @@ def test_every_record_classified_once(built):
     for key, c in res["coverage"].items():
         assert sum(c["join"].values()) == c["records"]
         assert sum(c["population"].values()) == c["records"]
+        assert sum(c["stored_actual_matches"].values()) == c["records"]
         assert c["target_not_origin_plus_horizon"] == 0
+        assert c["scored_primary"] == res["per_model"][key]["value"]["n"]
     assert len({r["id"] for r in rows}) == len(rows)
+
+
+def test_primary_cohort_is_live_and_joined_within_tolerance(built):
+    res, rows = built
+    for r in rows:
+        if r["join"] == "ok":
+            assert abs(r["join_offset_min"]) <= CFG["join_tolerance_minutes"]
+    for key, lane in res["per_model"].items():
+        m, h = key.split("_")
+        n = sum(r["model"] == m and f"{r['horizon']}h" == h and r["population"] == "live" and r["join"] == "ok" for r in rows)
+        assert lane["value"]["n"] == n
 
 
 def test_matched_cohort_is_one_to_one(built):
     res, rows = built
-    scored = [r for r in rows if r["join"] == "ok" and r["population"] == "out_of_sample"]
+    scored = [r for r in rows if r["join"] == "ok" and r["population"] == "live"]
     keys = [(r["model"], r["horizon"], r["origin_ts"]) for r in scored]
     assert len(keys) == len(set(keys))
     for h in ("12h", "24h"):
-        m = res["matched"][h]
-        assert m["timesfm"]["n"] == m["chronos"]["n"] == m["cohort"]["matched"] == m["timesfm_vs_chronos"]["n"]
+        for coh in ("primary", "incl_stale", "experiment_join_rule"):
+            m = res["matched"][h][coh]
+            assert m["timesfm"]["n"] == m["chronos"]["n"] == m["cohort"]["matched"] == m["timesfm_vs_chronos"]["n"]
 
 
 def test_bands_ignore_holdout_rows(built):
     res, rows = built
-    scored = [r for r in rows if r["join"] == "ok" and r["population"] == "out_of_sample" and r["model"] == "timesfm"]
+    scored = [r for r in rows if r["join"] == "ok" and r["population"] == "live"]
     cal_end = sc.parse_utc(res["bands"]["calibration_end_utc"])
     mutated = copy.deepcopy(scored)
     for r in mutated:
         if r["origin_ts"] >= cal_end:
             r["actual_ret"] *= 10
+            r["pred_ret"] *= -3
     assert sc.freeze_bands(mutated, CFG) == res["bands"]
 
 
-def test_committed_bands_match(built):
+def test_committed_outputs_match(built):
     assert json.load(open(os.path.join(HERE, "out", "bands.json"))) == built[0]["bands"]
+    committed = json.load(open(os.path.join(HERE, "out", "results.json")))
+    assert committed["matched"] == json.loads(json.dumps(built[0]["matched"]))

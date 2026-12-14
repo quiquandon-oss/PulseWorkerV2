@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="280" font-family="sans-serif" font-size="10">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="360.0" y="14" text-anchor="middle" font-weight="bold">Median APE by 7-day trend (live forecasts)</text>
+<rect x="50" y="102.46027322346904" width="20" height="117.5" fill="#7c3aed"/>
+<text x="60" y="99.46027322346904" text-anchor="middle">2.42</text>
+<rect x="72" y="124.9769644155838" width="20" height="95.0" fill="#9ca3af"/>
+<text x="82" y="121.9769644155838" text-anchor="middle">1.96</text>
+<text x="71" y="234" text-anchor="middle">timesfm 12h</text><text x="71" y="246" text-anchor="middle">down</text>
+<rect x="130" y="187.25410170928484" width="20" height="32.7" fill="#7c3aed"/>
+<text x="140" y="184.25410170928484" text-anchor="middle">0.67</text>
+<rect x="152" y="192.60236981355536" width="20" height="27.4" fill="#9ca3af"/>
+<text x="162" y="189.60236981355536" text-anchor="middle">0.56</text>
+<text x="151" y="234" text-anchor="middle">timesfm 12h</text><text x="151" y="246" text-anchor="middle">range</text>
+<rect x="210" y="40.0" width="20" height="180.0" fill="#7c3aed"/>
+<text x="220" y="37.0" text-anchor="middle">3.71</text>
+<rect x="232" y="74.2900550184406" width="20" height="145.7" fill="#9ca3af"/>
+<text x="242" y="71.2900550184406" text-anchor="middle">3.00</text>
+<text x="231" y="234" text-anchor="middle">timesfm 24h</text><text x="231" y="246" text-anchor="middle">down</text>
+<rect x="290" y="160.8829161310573" width="20" height="59.1" fill="#7c3aed"/>
+<text x="300" y="157.8829161310573" text-anchor="middle">1.22</text>
+<rect x="312" y="162.56094216551483" width="20" height="57.4" fill="#9ca3af"/>
+<text x="322" y="159.56094216551483" text-anchor="middle">1.18</text>
+<text x="311" y="234" text-anchor="middle">timesfm 24h</text><text x="311" y="246" text-anchor="middle">range</text>
+<rect x="370" y="128.57318520448075" width="20" height="91.4" fill="#7c3aed"/>
+<text x="380" y="125.57318520448075" text-anchor="middle">1.88</text>
+<rect x="392" y="124.9769644155838" width="20" height="95.0" fill="#9ca3af"/>
+<text x="402" y="121.9769644155838" text-anchor="middle">1.96</text>
+<text x="391" y="234" text-anchor="middle">chronos 12h</text><text x="391" y="246" text-anchor="middle">down</text>
+<rect x="450" y="171.27477589349348" width="20" height="48.7" fill="#7c3aed"/>
+<text x="460" y="168.27477589349348" text-anchor="middle">1.00</text>
+<rect x="472" y="151.87299727941456" width="20" height="68.1" fill="#9ca3af"/>
+<text x="482" y="148.87299727941456" text-anchor="middle">1.40</text>
+<text x="471" y="234" text-anchor="middle">chronos 12h</text><text x="471" y="246" text-anchor="middle">range</text>
+<rect x="530" y="71.55024831510576" width="20" height="148.4" fill="#7c3aed"/>
+<text x="540" y="68.55024831510576" text-anchor="middle">3.06</text>
+<rect x="552" y="74.2900550184406" width="20" height="145.7" fill="#9ca3af"/>
+<text x="562" y="71.2900550184406" text-anchor="middle">3.00</text>
+<text x="551" y="234" text-anchor="middle">chronos 24h</text><text x="551" y="246" text-anchor="middle">down</text>
+<rect x="610" y="150.6027435603508" width="20" height="69.4" fill="#7c3aed"/>
+<text x="620" y="147.6027435603508" text-anchor="middle">1.43</text>
+<rect x="632" y="146.06448669275343" width="20" height="73.9" fill="#9ca3af"/>
+<text x="642" y="143.06448669275343" text-anchor="middle">1.52</text>
+<text x="631" y="234" text-anchor="middle">chronos 24h</text><text x="631" y="246" text-anchor="middle">range</text>
+<text x="6" y="266">median APE %, purple = model, grey = no-change</text></svg>

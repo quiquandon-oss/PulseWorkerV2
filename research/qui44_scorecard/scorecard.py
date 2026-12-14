@@ -19,7 +19,7 @@ import statistics as st
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCORECARD_VERSION = "qui44-scorecard-1"
+SCORECARD_VERSION = "qui44-scorecard-2"
 H = 3600_000
 DAY = 24 * H
 MODELS = ("timesfm", "chronos")
@@ -138,42 +138,78 @@ def prior_ret(prices, origin_ts, hours):
     return (prices[end - 1][1] / prices[i][1] - 1) * 100
 
 
+def nearest(prices, ts):
+    """Index of the price closest in time to ts (ties: the earlier one)."""
+    j = first_at_or_after(prices, ts)
+    cands = [k for k in (j - 1, j) if 0 <= k < len(prices)]
+    return min(cands, key=lambda k: (abs(prices[k][0] - ts), prices[k][0])) if cands else None
+
+
 def enrich(rows, prices, cfg, cutoff_ts):
     tol = cfg["join_tolerance_minutes"] * 60_000
+    xtol = cfg["experiment_join_rule"]["tolerance_minutes"] * 60_000
     first_issue = {}
-    for r in sorted(rows, key=lambda r: r["issued_ts"]):
+    for r in sorted(rows, key=lambda r: (r["issued_ts"], r["id"])):
         first_issue.setdefault((r["model"], r["horizon"], r["origin_ts"]), r["id"])
     for r in rows:
         r["issue_lag_h"] = (r["issued_ts"] - r["origin_ts"]) / H
         r["target_offset_h"] = (r["target_ts"] - r["origin_ts"]) / H - r["horizon"]
-        # Out-of-sample by information: the context ends at origin_ts by construction (both experiments).
-        # retrospective = written at or after its own target time (a backfill): excluded from scoring.
-        # stale = written more than 2 h after origin: still out-of-sample, but late for a live user (reported separately).
-        r["population"] = ("duplicate_origin" if first_issue[(r["model"], r["horizon"], r["origin_ts"])] != r["id"]
-                           else "retrospective" if r["issued_ts"] >= r["target_ts"] else "out_of_sample")
         r["stale"] = r["issue_lag_h"] > cfg["stale_issue_lag_hours"]
+        # precedence: duplicate_origin > retrospective > stale > live (config population_precedence)
+        if first_issue[(r["model"], r["horizon"], r["origin_ts"])] != r["id"]:
+            r["population"] = "duplicate_origin"
+        elif r["issued_ts"] >= r["target_ts"]:
+            r["population"] = "retrospective"
+        elif r["stale"]:
+            r["population"] = "stale"
+        else:
+            r["population"] = "live"
         r["plan_period"] = "prospective_plan" if r["origin_ts"] >= parse_utc(cfg["prospective_plan_start_utc"]) else "pre_plan"
         r["vol"] = horizon_vol(prices, r["origin_ts"], r["horizon"], cfg)
         r["trend7d"] = trend_ret(prices, r["origin_ts"], cfg)
         r["prior24h"] = prior_ret(prices, r["origin_ts"], 24)
-        j = first_at_or_after(prices, r["target_ts"])
-        if r["target_ts"] > cutoff_ts:
+        # primary join: nearest price within +/- tol
+        if r["target_ts"] + tol > cutoff_ts:
             r["join"] = "not_due"
-        elif j >= len(prices):
-            r["join"] = "no_price_after_target"
-        elif prices[j][0] - r["target_ts"] > tol:
-            r["join"] = "join_late"
-            r["join_lag_min"] = (prices[j][0] - r["target_ts"]) / 60_000
         else:
-            r["join"] = "ok"
-            r["join_lag_min"] = (prices[j][0] - r["target_ts"]) / 60_000
-            r["actual_price"] = prices[j][1]
-            r["actual_ret"] = (prices[j][1] / r["p0"] - 1) * 100
-            if r["stored_actual_ret"] is not None:
+            k = nearest(prices, r["target_ts"])
+            off = prices[k][0] - r["target_ts"]
+            r["join_offset_min"] = off / 60_000
+            if abs(off) > tol:
+                r["join"] = "no_price_within_tolerance"
+            else:
+                r["join"] = "ok"
+                r["actual_price"] = prices[k][1]
+                r["actual_ret"] = (prices[k][1] / r["p0"] - 1) * 100
+        # experiments' own rule (sensitivity): first price >= target, up to 185 min later
+        j = first_at_or_after(prices, r["target_ts"])
+        if r["target_ts"] <= cutoff_ts and j < len(prices) and prices[j][0] - r["target_ts"] <= xtol:
+            r["xjoin_lag_min"] = (prices[j][0] - r["target_ts"]) / 60_000
+            r["x_actual_price"] = prices[j][1]
+            r["x_actual_ret"] = (prices[j][1] / r["p0"] - 1) * 100
+        # which rule the stored actual matches
+        if r["stored_actual_ret"] is None:
+            r["stored_actual_matches"] = "no_stored_actual"
+        else:
+            mp = "actual_ret" in r and abs(r["actual_ret"] - r["stored_actual_ret"]) <= 0.005
+            mx = "x_actual_ret" in r and abs(r["x_actual_ret"] - r["stored_actual_ret"]) <= 0.005
+            r["stored_actual_matches"] = ("both_rules_same_row" if mp and mx and r.get("xjoin_lag_min", 1e9) <= cfg["join_tolerance_minutes"]
+                                          else "both_rules_same_price" if mp and mx else "at_target_row" if mp
+                                          else "row_about_3h_after_target" if mx else "neither")
+            if "actual_ret" in r:
                 r["stored_vs_recomputed_pp"] = r["actual_ret"] - r["stored_actual_ret"]
         r["trend"] = None if r["trend7d"] is None else ("down" if r["trend7d"] < -cfg["regime"]["trend_threshold_pct"]
                                                          else "up" if r["trend7d"] > cfg["regime"]["trend_threshold_pct"] else "range")
     return rows
+
+
+def with_experiment_join(rows):
+    """Copies of rows re-resolved with the experiments' own rule (sensitivity only)."""
+    out = []
+    for r in rows:
+        if "x_actual_ret" in r:
+            out.append(dict(r, actual_price=r["x_actual_price"], actual_ret=r["x_actual_ret"]))
+    return out
 
 
 # ---------------------------------------------------------------- metrics
@@ -240,7 +276,8 @@ def baseline_rows(rows):
 
 
 def day_bootstrap(pairs, B, seed):
-    """pairs: (day, diff). Percentile CI of the mean diff, resampling UTC days."""
+    """pairs: (day, diff). Cluster bootstrap: resample whole UTC days with replacement, recompute the pooled mean and
+    median diff; percentile 2.5 / 97.5 CI. Returns the number of day clusters."""
     by = {}
     for d, x in pairs:
         by.setdefault(d, []).append(x)
@@ -248,65 +285,142 @@ def day_bootstrap(pairs, B, seed):
     if len(days) < 2:
         return {"clusters": len(days), "unavailable": "fewer than 2 days"}
     rnd = random.Random(seed)
-    means = []
+    means, meds = [], []
     for _ in range(B):
-        s = n = 0
+        xs = []
         for _ in days:
-            c = days[rnd.randrange(len(days))]
-            s += sum(c)
-            n += len(c)
-        means.append(s / n)
+            xs.extend(days[rnd.randrange(len(days))])
+        means.append(sum(xs) / len(xs))
+        meds.append(st.median(xs))
     means.sort()
-    return {"clusters": len(days), "ci95": [r6(means[int(0.025 * (B - 1))]), r6(means[math.ceil(0.975 * (B - 1))])]}
+    meds.sort()
+    lo, hi = int(0.025 * (B - 1)), math.ceil(0.975 * (B - 1))
+    return {"clusters": len(days), "B": B, "seed": seed, "ci95": [r6(means[lo]), r6(means[hi])],
+            "median_ci95": [r6(meds[lo]), r6(meds[hi])]}
 
 
 def sign_test(diffs):
+    """Exact two-sided binomial test of P(diff > 0) = 0.5 among non-zero diffs. Tests the median / share-worse,
+    not the mean, and treats every pair as independent."""
     pos = sum(d > 0 for d in diffs)
     neg = sum(d < 0 for d in diffs)
     n = pos + neg
     if not n:
-        return {"pos": 0, "neg": 0, "p_two_sided": None}
+        return {"pos": 0, "neg": 0, "ties": len(diffs), "p_two_sided": None}
     k = min(pos, neg)
     p = min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n)
     return {"pos": pos, "neg": neg, "ties": len(diffs) - n, "p_two_sided": r6(p)}
 
 
+def cluster_signflip(pairs, seed, draws=20000, exact_max=16):
+    """H0: diffs are symmetric around 0 within the day structure. Statistic: pooled mean diff. Each day's diffs are
+    sign-flipped together. Exact over all 2^k flips when k <= exact_max, otherwise Monte Carlo."""
+    by = {}
+    for d, x in pairs:
+        by.setdefault(d, []).append(x)
+    sums = [sum(v) for v in by.values()]
+    n = sum(len(v) for v in by.values())
+    obs = abs(sum(sums)) / n
+    k = len(sums)
+    if k <= exact_max:
+        tot = ge = 0
+        for mask in range(2 ** k):
+            t = abs(sum(s if mask >> i & 1 else -s for i, s in enumerate(sums))) / n
+            ge += t >= obs - 1e-12
+            tot += 1
+        return {"clusters": k, "method": "exact", "p_two_sided": r6(ge / tot)}
+    rnd = random.Random(seed)
+    ge = 0
+    for _ in range(draws):
+        t = abs(sum(s if rnd.random() < 0.5 else -s for s in sums)) / n
+        ge += t >= obs - 1e-12
+    return {"clusters": k, "method": f"monte_carlo_{draws}", "seed": seed, "p_two_sided": r6((ge + 1) / (draws + 1))}
+
+
+def corr_ci(xs, ys):
+    """Pearson r with a Fisher-z 95 % interval (pairs treated as independent; indicative only)."""
+    r = corr(xs, ys)
+    n = len(xs)
+    if r is None or n < 5 or abs(r) >= 1:
+        return {"r": r, "n": n, "ci95": None}
+    z, se = math.atanh(r), 1 / math.sqrt(n - 3)
+    return {"r": r, "n": n, "ci95": [r6(math.tanh(z - 1.959964 * se)), r6(math.tanh(z + 1.959964 * se))]}
+
+
+def ape_of(r, key="pred_ret"):
+    return abs(r["p0"] * (1 + r[key] / 100) - r["actual_price"]) / r["actual_price"] * 100
+
+
 def paired(a_rows, b_rows, cfg, key_a="pred_ret", key_b="pred_ret", label=("a", "b")):
-    """Paired absolute-error comparison on identical (horizon, origin). diff = |err_a| - |err_b| (negative = a better)."""
+    """Paired absolute-error comparison on identical (horizon, origin). diff = APE(a) - APE(b) (negative = a better).
+    All statistics below use this same cohort and this same diff."""
     bmap = {(r["horizon"], r["origin_ts"]): r for r in b_rows}
     pairs = []
     for r in a_rows:
         o = bmap.get((r["horizon"], r["origin_ts"]))
         if o is None:
             continue
-        ea = abs(r["p0"] * (1 + r[key_a] / 100) - r["actual_price"]) / r["actual_price"] * 100
-        eb = abs(o["p0"] * (1 + o[key_b] / 100) - o["actual_price"]) / o["actual_price"] * 100
         da = (r[key_a] > 0) == (r["actual_ret"] > 0)
         db = (o[key_b] > 0) == (o["actual_ret"] > 0)
-        pairs.append((iso(r["origin_ts"])[:10], ea - eb, da, db))
+        pairs.append((iso(r["origin_ts"])[:10], ape_of(r, key_a) - ape_of(o, key_b), da, db))
     if not pairs:
         return {"n": 0}
     diffs = [p[1] for p in pairs]
     bs = cfg["bootstrap"]
+    sd = st.stdev(diffs) if len(diffs) > 1 else None
+    days = {}
+    for p in pairs:
+        days.setdefault(p[0], []).append(p[1])
+    day_means = [st.mean(v) for v in days.values()]
+    dp = [(p[0], p[1]) for p in pairs]
     return {"n": len(pairs), "label": f"diff = APE({label[0]}) - APE({label[1]}), percentage points; negative = {label[0]} better",
+            "effect": {"mean_diff_pp": r6(st.mean(diffs)), "median_diff_pp": r6(st.median(diffs)), "sd_pp": r6(sd),
+                       "standardised_dz": r6(st.mean(diffs) / sd) if sd else None,
+                       "share_a_worse": r6(sum(d > 0 for d in diffs) / len(diffs))},
             "mean_diff_pp": r6(st.mean(diffs)), "median_diff_pp": r6(st.median(diffs)),
-            "day_block_bootstrap": day_bootstrap([(p[0], p[1]) for p in pairs], bs["B"], bs["seed"]),
+            "day_clusters": len(days),
+            "day_block_bootstrap": day_bootstrap(dp, bs["B"], bs["seed"]),
+            "cluster_signflip_mean": cluster_signflip(dp, bs["seed"]),
             "sign_test": sign_test(diffs),
+            "sign_test_day_means": sign_test(day_means),
             "direction": {f"{label[0]}_hits": sum(p[2] for p in pairs), f"{label[1]}_hits": sum(p[3] for p in pairs),
                           "discordant_a_only": sum(p[2] and not p[3] for p in pairs), "discordant_b_only": sum(p[3] and not p[2] for p in pairs)}}
 
 
 # ---------------------------------------------------------------- quality bands (frozen on the calibration window)
 
+def cal_end_ts(cfg):
+    return parse_utc(cfg["quality_bands"]["calibration_window"].split("before ")[1].split(" ")[0])
+
+
 def freeze_bands(rows, cfg):
-    """Cut-offs from the no-change baseline z in the calibration window ONLY. Holdout rows are never read."""
-    cal_end = parse_utc(cfg["quality_bands"]["calibration_window"].split("before ")[1].split(" ")[0])
-    z = [abs(r["actual_ret"]) / r["vol"] for r in rows if r["origin_ts"] < cal_end and r["vol"]]
-    if len(z) < 20:
-        raise ValueError("calibration window too small to freeze bands")
-    return {"version": cfg["quality_bands"]["version"], "calibration_end_utc": iso(cal_end), "n_calibration": len(z),
-            "excellent_max_z": r6(pct(z, 0.25)), "good_max_z": r6(pct(z, 0.5)), "middle_max_z": r6(pct(z, 0.75)),
-            "source": "no-change baseline z, pooled horizons, unique origins", "sha_input": hashlib.sha256(json.dumps(sorted(z)).encode()).hexdigest()}
+    """Per horizon, cut-offs = 25/50/75th percentiles of the MODEL z (all models pooled) on calibration rows ONLY.
+    rows: scored live rows of all models. Holdout rows are never read (test enforced)."""
+    cal_end = cal_end_ts(cfg)
+    cal = [r for r in rows if r["origin_ts"] < cal_end and r["vol"]]
+    out = {"version": cfg["quality_bands"]["version"], "calibration_end_utc": iso(cal_end), "by_horizon": {}}
+    for h in sorted({r["horizon"] for r in cal}):
+        rs = [r for r in cal if r["horizon"] == h]
+        z = sorted(abs(r["actual_ret"] - r["pred_ret"]) / r["vol"] for r in rs)
+        if len(z) < 20:
+            raise ValueError(f"calibration window too small to freeze {h}h bands")
+        nc = sorted({r["origin_ts"]: abs(r["actual_ret"]) / r["vol"] for r in rs}.values())
+        med_vol = st.median(r["vol"] for r in rs)
+        cuts = {"excellent_max_z": pct(z, 0.25), "good_max_z": pct(z, 0.5), "middle_max_z": pct(z, 0.75)}
+        out["by_horizon"][f"{h}h"] = {
+            "n_calibration": len(z), "n_by_model": {m: sum(r["model"] == m for r in rs) for m in MODELS},
+            **{k: r6(v) for k, v in cuts.items()},
+            "no_change_z_quartiles": [r6(pct(nc, q)) for q in (0.25, 0.5, 0.75)],
+            "calibration_median_vol_pct": r6(med_vol),
+            "ape_equivalent_at_median_vol_pct": {k: r6(v * med_vol) for k, v in cuts.items()},
+            "no_change_share_by_band": class_dist([dict(r, pred_ret=0.0) for r in {r["origin_ts"]: r for r in rs}.values()],
+                                                  {k: r6(v) for k, v in cuts.items()})["share"],
+            "sha_input": hashlib.sha256(json.dumps([r6(x) for x in z]).encode()).hexdigest()}
+    return out
+
+
+def bands_for(bands, h):
+    return bands["by_horizon"][f"{h}h"]
 
 
 def classify(z, bands):
@@ -342,25 +456,138 @@ def corr(xs, ys):
 
 
 def patterns(rows):
+    """Evidence for each error-pattern hypothesis, with its definition, n and the no-change comparison."""
+    if not rows:
+        return None
     rs = [r for r in rows if r["prior24h"] is not None]
     sig = [r["pred_ret"] - r["actual_ret"] for r in rs]
     big = [r for r in rs if abs(r["prior24h"]) >= 5]
     weeks = {}
     for r in rows:
         w = datetime.fromtimestamp(r["origin_ts"] / 1000, timezone.utc).strftime("%G-W%V")
-        weeks.setdefault(w, []).append(abs(r["pred_ret"] - r["actual_ret"]))
+        weeks.setdefault(w, []).append(r)
+    trend = {}
+    for t in ("down", "range", "up"):
+        tr = [r for r in rows if r["trend"] == t]
+        trend[t] = {"n": len(tr), "model_ape_median": r6(st.median(ape_of(r) for r in tr)) if tr else None,
+                    "no_change_ape_median": r6(st.median(ape_of(dict(r, pred_ret=0.0)) for r in tr)) if tr else None,
+                    "model_bias_mean_pct": r6(st.mean((r["p0"] * (1 + r["pred_ret"] / 100) - r["actual_price"]) / r["actual_price"] * 100 for r in tr)) if tr else None,
+                    "mean_actual_ret_pct": r6(st.mean(r["actual_ret"] for r in tr)) if tr else None,
+                    "mean_pred_ret_pct": r6(st.mean(r["pred_ret"] for r in tr)) if tr else None}
     return {
-        "lag_after_moves": {"corr_signed_error_vs_prior24h_return": corr([r["prior24h"] for r in rs], sig), "n": len(rs),
-                            "after_abs_move_ge_5pct": {"n": len(big), "median_abs_error_pp": r6(st.median([abs(r["pred_ret"] - r["actual_ret"]) for r in big])) if big else None},
-                            "reading": "signed error = predicted - actual return. Negative corr = after a move the price kept going further than forecast (forecasts under-react / lag); positive = forecasts over-extrapolate the prior move"},
-        "amplitude_ratio": r6(st.median(abs(r["pred_ret"]) for r in rows) / st.median(abs(r["actual_ret"]) for r in rows)) if rows else None,
-        "amplitude_reading": "median |predicted return| / median |actual return|; far below 1 = near no-change forecasts",
-        "corr_pred_vs_actual_return": corr([r["pred_ret"] for r in rows], [r["actual_ret"] for r in rows]),
-        "weekly_median_abs_error_pp": {w: {"n": len(v), "median": r6(st.median(v))} for w, v in sorted(weeks.items())},
+        "lag_after_moves": {
+            "definition": "Pearson r between signed error (predicted - actual return, pp) and the BTC return over the 24 h before the origin",
+            "model": corr_ci([r["prior24h"] for r in rs], sig),
+            "no_change": corr_ci([r["prior24h"] for r in rs], [-r["actual_ret"] for r in rs]),
+            "after_abs_move_ge_5pct": {"n": len(big), "model_ape_median": r6(st.median(ape_of(r) for r in big)) if big else None,
+                                       "no_change_ape_median": r6(st.median(ape_of(dict(r, pred_ret=0.0)) for r in big)) if big else None},
+            "reading": "negative r = after a move the price kept going further than forecast. The no-change r is what a forecast that ignores the move shows; a model r more negative than it means the model leans against the move (see response_to_prior_move)."},
+        "response_to_prior_move": {
+            "definition": "Pearson r of predicted return, and of actual return, with the BTC return over the 24 h before the origin",
+            "predicted": corr_ci([r["prior24h"] for r in rs], [r["pred_ret"] for r in rs]),
+            "actual": corr_ci([r["prior24h"] for r in rs], [r["actual_ret"] for r in rs]),
+            "reading": "predicted r < 0 = the model forecasts a reversal of the prior move; > 0 = it extends the move. Compare with the actual r (what BTC did)."},
+        "amplitude": {"definition": "median |predicted return| / median |actual return|", "n": len(rows),
+                      "ratio": r6(st.median(abs(r["pred_ret"]) for r in rows) / st.median(abs(r["actual_ret"]) for r in rows)),
+                      "no_change_ratio": 0.0},
+        "return_correlation": {"definition": "Pearson r between predicted and actual return", **corr_ci([r["pred_ret"] for r in rows], [r["actual_ret"] for r in rows])},
+        "by_trend_7d": trend,
+        "weekly": {w: {"n": len(v), "model_ape_median": r6(st.median(ape_of(r) for r in v)),
+                       "no_change_ape_median": r6(st.median(ape_of(dict(r, pred_ret=0.0)) for r in v))} for w, v in sorted(weeks.items())},
+        "largest_errors": [{"origin": iso(r["origin_ts"]), "pred_ret": r6(r["pred_ret"]), "actual_ret": r6(r["actual_ret"]), "ape": r6(ape_of(r)),
+                            "prior24h": r6(r["prior24h"]), "trend": r["trend"]} for r in sorted(rows, key=ape_of, reverse=True)[:5]],
     }
 
 
+def interval_by_trend(rows):
+    return {t: interval_metrics([r for r in rows if r["trend"] == t]) for t in ("down", "range", "up")}
+
+
+# ---------------------------------------------------------------- plots (stdlib SVG)
+
+def svg_scatter(panels, path, xlab, ylab):
+    """panels: list of (title, [(x, y)], [(x, y)] no-change). One small-multiple scatter per panel."""
+    W, Hh, P = 300, 240, 40
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W * len(panels)}" height="{Hh + 30}" font-family="sans-serif" font-size="10">',
+           '<rect width="100%" height="100%" fill="#ffffff"/>']
+    allp = [p for _, a, b in panels for p in a + b]
+    xmax = max(abs(p[0]) for p in allp) or 1
+    ymax = max(abs(p[1]) for p in allp) or 1
+    for i, (title, pts, base) in enumerate(panels):
+        ox = i * W
+        sx = lambda x: ox + P + (x + xmax) / (2 * xmax) * (W - 2 * P)
+        sy = lambda y: P / 2 + (ymax - y) / (2 * ymax) * (Hh - P)
+        out.append(f'<text x="{ox + W / 2}" y="12" text-anchor="middle" font-weight="bold">{title}</text>')
+        out.append(f'<line x1="{sx(-xmax)}" y1="{sy(0)}" x2="{sx(xmax)}" y2="{sy(0)}" stroke="#999"/>')
+        out.append(f'<line x1="{sx(0)}" y1="{sy(-ymax)}" x2="{sx(0)}" y2="{sy(ymax)}" stroke="#999"/>')
+        for x, y in base:
+            out.append(f'<circle cx="{sx(x):.1f}" cy="{sy(y):.1f}" r="2" fill="none" stroke="#9ca3af"/>')
+        for x, y in pts:
+            out.append(f'<circle cx="{sx(x):.1f}" cy="{sy(y):.1f}" r="2.5" fill="#7c3aed" fill-opacity="0.7"/>')
+        out.append(f'<text x="{ox + W / 2}" y="{Hh + 5}" text-anchor="middle">{xlab} (±{xmax:.1f})</text>')
+        out.append(f'<text x="{ox + 8}" y="{Hh / 2}" transform="rotate(-90 {ox + 8} {Hh / 2})" text-anchor="middle">{ylab} (±{ymax:.1f})</text>')
+    out.append(f'<text x="6" y="{Hh + 22}">purple = model, grey ring = no-change</text></svg>')
+    open(path, "w").write("\n".join(out))
+
+
+def svg_bars(groups, path, title):
+    """groups: list of (label, model_value, no_change_value)."""
+    W, Hh, P = 80 * len(groups) + 80, 220, 30
+    vmax = max(max(g[1] or 0, g[2] or 0) for g in groups) or 1
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{Hh + 60}" font-family="sans-serif" font-size="10">',
+           '<rect width="100%" height="100%" fill="#ffffff"/>', f'<text x="{W / 2}" y="14" text-anchor="middle" font-weight="bold">{title}</text>']
+    for i, (lab, a, b) in enumerate(groups):
+        x = P + 20 + i * 80
+        for j, (v, col) in enumerate(((a, "#7c3aed"), (b, "#9ca3af"))):
+            if v is None:
+                continue
+            h = v / vmax * (Hh - 40)
+            out.append(f'<rect x="{x + j * 22}" y="{Hh - h}" width="20" height="{h:.1f}" fill="{col}"/>')
+            out.append(f'<text x="{x + j * 22 + 10}" y="{Hh - h - 3}" text-anchor="middle">{v:.2f}</text>')
+        l1, l2 = lab.rsplit(" ", 1)
+        out.append(f'<text x="{x + 21}" y="{Hh + 14}" text-anchor="middle">{l1}</text><text x="{x + 21}" y="{Hh + 26}" text-anchor="middle">{l2}</text>')
+    out.append(f'<text x="6" y="{Hh + 46}">median APE %, purple = model, grey = no-change</text></svg>')
+    open(path, "w").write("\n".join(out))
+
+
 # ---------------------------------------------------------------- driver
+
+POPULATIONS = ("live", "stale", "retrospective", "duplicate_origin")
+JOINS = ("ok", "no_price_within_tolerance", "not_due")
+
+
+def lane_metrics(rs, bands, cal_end, h):
+    b = bands_for(bands, h)
+    return {
+        "value": value_metrics(rs), "interval": interval_metrics(rs),
+        "baseline_no_change": value_metrics([dict(r, pred_ret=0.0) for r in rs]),
+        "always_up_direction": {"hits": sum(r["actual_ret"] > 0 for r in rs), "n": len(rs)},
+        "bands_holdout": class_dist([r for r in rs if r["origin_ts"] >= cal_end], b),
+        "bands_calibration": class_dist([r for r in rs if r["origin_ts"] < cal_end], b),
+        "baseline_bands_holdout": class_dist([dict(r, pred_ret=0.0) for r in rs if r["origin_ts"] >= cal_end], b),
+    }
+
+
+def matched_block(tf_all, ch_all, h, cfg, with_patterns=False):
+    tf = [r for r in tf_all if r["horizon"] == h]
+    ch = [r for r in ch_all if r["horizon"] == h]
+    keys = {r["origin_ts"] for r in tf} & {r["origin_ts"] for r in ch}
+    tfm = sorted([r for r in tf if r["origin_ts"] in keys], key=lambda r: r["origin_ts"])
+    chm = sorted([r for r in ch if r["origin_ts"] in keys], key=lambda r: r["origin_ts"])
+    nc = [dict(r, pred_ret=0.0) for r in tfm]
+    out = {"cohort": {"timesfm_scored": len(tf), "chronos_scored": len(ch), "matched": len(keys),
+                      "timesfm_only": len(tf) - len(tfm), "chronos_only": len(ch) - len(chm),
+                      "window": [iso(min(keys)) if keys else None, iso(max(keys)) if keys else None]},
+           "timesfm": value_metrics(tfm), "chronos": value_metrics(chm), "no_change": value_metrics(nc),
+           "chronos_interval": interval_metrics(chm),
+           "timesfm_vs_chronos": paired(tfm, chm, cfg, label=("timesfm", "chronos")),
+           "timesfm_vs_no_change": paired(tfm, nc, cfg, label=("timesfm", "no_change")),
+           "chronos_vs_no_change": paired(chm, [dict(r, pred_ret=0.0) for r in chm], cfg, label=("chronos", "no_change"))}
+    if with_patterns:
+        out["patterns"] = {"timesfm": patterns(tfm), "chronos": patterns(chm)}
+        out["chronos_interval_by_trend"] = interval_by_trend(chm)
+    return out
+
 
 def build(extract=os.path.join(HERE, "extract"), cfg_path=os.path.join(HERE, "config.json")):
     cfg = json.load(open(cfg_path))
@@ -370,73 +597,81 @@ def build(extract=os.path.join(HERE, "extract"), cfg_path=os.path.join(HERE, "co
     enrich(rows, prices, cfg, cutoff)
     hashes = {f: sha256(os.path.join(extract, f)) for f in sorted(os.listdir(extract))}
 
-    # coverage: every stored record appears in exactly one join class and one population
     coverage = {}
     for m in MODELS:
         for h in (12, 24):
             rs = [r for r in rows if r["model"] == m and r["horizon"] == h]
+            offs = [r["join_offset_min"] for r in rs if r["join"] == "ok"]
             coverage[f"{m}_{h}h"] = {
                 "records": len(rs), "first_origin": iso(min(r["origin_ts"] for r in rs)), "last_origin": iso(max(r["origin_ts"] for r in rs)),
-                "join": {k: sum(r["join"] == k for r in rs) for k in ("ok", "join_late", "not_due", "no_price_after_target")},
-                "population": {k: sum(r["population"] == k for r in rs) for k in ("out_of_sample", "retrospective", "duplicate_origin")},
-                "stale_issue_gt_2h": sum(r["stale"] for r in rs),
+                "population": {k: sum(r["population"] == k for r in rs) for k in POPULATIONS},
+                "join": {k: sum(r["join"] == k for r in rs) for k in JOINS},
+                "scored_primary": sum(r["population"] == "live" and r["join"] == "ok" for r in rs),
+                "join_offset_min": {"min": r6(min(offs)), "max": r6(max(offs)), "median_abs": r6(st.median(abs(x) for x in offs)),
+                                    "p99_abs": r6(pct([abs(x) for x in offs], 0.99))} if offs else None,
+                "unmatched": [{"id": r["id"], "origin": iso(r["origin_ts"]), "target": iso(r["target_ts"]), "join": r["join"],
+                               "nearest_offset_min": r6(r.get("join_offset_min"))} for r in rs if r["join"] != "ok"],
+                "excluded_records": [{"id": r["id"], "origin": iso(r["origin_ts"]), "issued": iso(r["issued_ts"]), "population": r["population"],
+                                      "issue_lag_h": r6(r["issue_lag_h"])} for r in rs if r["population"] in ("retrospective", "duplicate_origin")],
+                "duplicate_audit": [{"origin": iso(r["origin_ts"]), "records": [{"id": x["id"], "issued": iso(x["issued_ts"]), "population": x["population"],
+                                                                                 "pred_ret": r6(x["pred_ret"])} for x in sorted(rs, key=lambda x: x["issued_ts"]) if x["origin_ts"] == r["origin_ts"]]}
+                                    for r in rs if r["population"] == "duplicate_origin"],
+                "stale_issue_lag_h": sorted(r6(r["issue_lag_h"]) for r in rs if r["population"] == "stale"),
                 "plan_period": {k: sum(r["plan_period"] == k for r in rs) for k in ("pre_plan", "prospective_plan")},
-                "stored_vs_recomputed_mismatch_gt_0_005pp": [{"origin": iso(r["origin_ts"]), "target": iso(r["target_ts"]), "diff_pp": r6(r["stored_vs_recomputed_pp"])}
-                                                             for r in rs if abs(r.get("stored_vs_recomputed_pp", 0)) > 0.005],
-                "stored_status": {k: sum(r["stored_status"] == k for r in rs) for k in sorted({r["stored_status"] for r in rs})},
+                "stored_actual_matches": {k: sum(r["stored_actual_matches"] == k for r in rs) for k in
+                                          ("both_rules_same_row", "both_rules_same_price", "at_target_row", "row_about_3h_after_target", "neither", "no_stored_actual")},
+                "stored_actual_neither": [{"id": r["id"], "origin": iso(r["origin_ts"]), "stored_actual_ret": r6(r["stored_actual_ret"]),
+                                           "recomputed": r6(r.get("actual_ret")), "experiment_rule": r6(r.get("x_actual_ret"))} for r in rs if r["stored_actual_matches"] == "neither"],
                 "target_not_origin_plus_horizon": sum(abs(r["target_offset_h"]) > 0.01 for r in rs),
                 "no_vol": sum(r["vol"] is None for r in rs),
-                "stored_vs_recomputed_actual_max_abs_pp": r6(max((abs(r["stored_vs_recomputed_pp"]) for r in rs if "stored_vs_recomputed_pp" in r), default=None)),
                 "issue_lag_h": {"median": r6(st.median(r["issue_lag_h"] for r in rs)), "max": r6(max(r["issue_lag_h"] for r in rs))},
             }
 
-    scored = [r for r in rows if r["join"] == "ok" and r["population"] == "out_of_sample"]
-    bands = freeze_bands([r for r in scored if r["model"] == "timesfm"], cfg)   # unique origins: one row per origin/horizon
-    cal_end = parse_utc(bands["calibration_end_utc"])
+    primary = [r for r in rows if r["join"] == "ok" and r["population"] == "live"]
+    incl_stale = [r for r in rows if r["join"] == "ok" and r["population"] in ("live", "stale")]
+    exp_join = with_experiment_join([r for r in rows if r["population"] == "live"])
+    bands = freeze_bands(primary, cfg)
+    cal_end = cal_end_ts(cfg)
 
     per_model = {}
     for m in MODELS:
         for h in (12, 24):
-            rs = [r for r in scored if r["model"] == m and r["horizon"] == h]
-            per_model[f"{m}_{h}h"] = {
-                "value": value_metrics(rs), "interval": interval_metrics(rs),
-                "baseline_no_change": value_metrics([dict(r, pred_ret=0.0) for r in rs]),
-                "always_up_direction": {"hits": sum(r["actual_ret"] > 0 for r in rs), "n": len(rs)},
-                "sensitivity": {"fresh_issue_only": value_metrics([r for r in rs if not r["stale"]]),
-                                "prospective_plan_period_only": value_metrics([r for r in rs if r["plan_period"] == "prospective_plan"]),
-                                "excluding_stored_actual_mismatch": value_metrics([r for r in rs if abs(r.get("stored_vs_recomputed_pp", 0)) <= 0.005])},
-                "by_trend": {t: value_metrics([r for r in rs if r["trend"] == t]) for t in ("down", "range", "up")} | {"no_trend_data": value_metrics([r for r in rs if r["trend"] is None])},
-                "bands_holdout": class_dist([r for r in rs if r["origin_ts"] >= cal_end], bands),
-                "bands_calibration": class_dist([r for r in rs if r["origin_ts"] < cal_end], bands),
-                "baseline_bands_holdout": class_dist([dict(r, pred_ret=0.0) for r in rs if r["origin_ts"] >= cal_end], bands),
-                "patterns": patterns(rs) if rs else None,
+            rs = [r for r in primary if r["model"] == m and r["horizon"] == h]
+            lane = lane_metrics(rs, bands, cal_end, h)
+            lane["by_trend"] = {t: value_metrics([r for r in rs if r["trend"] == t]) for t in ("down", "range", "up")} | {"no_trend_data": value_metrics([r for r in rs if r["trend"] is None])}
+            lane["patterns"] = patterns(rs)
+            lane["interval_by_trend"] = interval_by_trend(rs) if m == "chronos" else None
+            lane["sensitivity"] = {
+                "incl_stale": value_metrics([r for r in incl_stale if r["model"] == m and r["horizon"] == h]),
+                "incl_stale_baseline_no_change": value_metrics([dict(r, pred_ret=0.0) for r in incl_stale if r["model"] == m and r["horizon"] == h]),
+                "stale_only": value_metrics([r for r in incl_stale if r["model"] == m and r["horizon"] == h and r["population"] == "stale"]),
+                "experiment_join_rule": value_metrics([r for r in exp_join if r["model"] == m and r["horizon"] == h]),
+                "experiment_join_rule_baseline_no_change": value_metrics([dict(r, pred_ret=0.0) for r in exp_join if r["model"] == m and r["horizon"] == h]),
+                "prospective_plan_period_only": value_metrics([r for r in rs if r["plan_period"] == "prospective_plan"]),
             }
+            lane["sensitivity_patterns_incl_stale"] = patterns([r for r in incl_stale if r["model"] == m and r["horizon"] == h])
+            per_model[f"{m}_{h}h"] = lane
+
+    def split(rs):
+        return [r for r in rs if r["model"] == "timesfm"], [r for r in rs if r["model"] == "chronos"]
 
     matched = {}
     for h in (12, 24):
-        tf = [r for r in scored if r["model"] == "timesfm" and r["horizon"] == h]
-        ch = [r for r in scored if r["model"] == "chronos" and r["horizon"] == h]
-        chk = {r["origin_ts"] for r in ch}
-        tfm = [r for r in tf if r["origin_ts"] in chk]
-        chm = [r for r in ch if r["origin_ts"] in {r["origin_ts"] for r in tfm}]
-        matched[f"{h}h"] = {
-            "cohort": {"timesfm_scored": len(tf), "chronos_scored": len(ch), "matched": len(tfm),
-                       "timesfm_only": len(tf) - len(tfm), "chronos_only": len(ch) - len(chm),
-                       "window": [iso(min((r["origin_ts"] for r in tfm), default=None)), iso(max((r["origin_ts"] for r in tfm), default=None))]},
-            "timesfm": value_metrics(tfm), "chronos": value_metrics(chm), "no_change": value_metrics([dict(r, pred_ret=0.0) for r in tfm]),
-            "chronos_interval": interval_metrics(chm),
-            "timesfm_vs_chronos": paired(tfm, chm, cfg, label=("timesfm", "chronos")),
-            "timesfm_vs_no_change": paired(tfm, [dict(r, pred_ret=0.0) for r in tfm], cfg, label=("timesfm", "no_change")),
-            "chronos_vs_no_change": paired(chm, [dict(r, pred_ret=0.0) for r in chm], cfg, label=("chronos", "no_change")),
-        }
+        matched[f"{h}h"] = {"primary": matched_block(*split(primary), h, cfg, with_patterns=True),
+                            "incl_stale": matched_block(*split(incl_stale), h, cfg),
+                            "experiment_join_rule": matched_block(*split(exp_join), h, cfg)}
 
-    return {"version": SCORECARD_VERSION, "config_version": cfg["config_version"], "extract_sha256": hashes, "provenance_project": "CryptoPulse V2",
+    return {"version": SCORECARD_VERSION, "config_version": cfg["config_version"], "evidence_label": cfg["evidence_label"],
+            "extract_sha256": hashes,
             "price_series": {"rows_after_dedup": len(prices), "first": iso(prices[0][0]), "last": iso(prices[-1][0]), "evaluation_cutoff": iso(cutoff)},
             "meta": meta, "coverage": coverage, "bands": bands, "per_model": per_model, "matched": matched,
             "timing": {"status": "not measurable", "reason": cfg["timing"],
-                       "minimum_instrumentation": ["store the full per-step forecast path (every step to the horizon) with its timestamps",
-                                                   "store per-step quantiles (q10/q50/q90) for Chronos-2 and TimesFM's quantile head",
-                                                   "pre-register an event definition (e.g. first crossing of +/-k x horizon_vol, or local high/low over the horizon) and a match tolerance before scoring"]},
+                       "required_to_measure": [
+                           "forecast path: for every origin, the full per-step forecast (one value per price-series step up to the horizon) with the timestamp of each step, written at issue time and immutable",
+                           "per-step quantiles q10 / q50 / q90 (Chronos-2 returns them; TimesFM 2.5 has a quantile head)",
+                           "actual path: the btc_data rows (or exchange bars) for the same steps, joined with the same +/- 5 min rule",
+                           "a pre-registered event definition, frozen before scoring: e.g. first crossing of +/- k x horizon_vol from the origin price, or the time of the local high / low over the horizon",
+                           "a pre-registered timing tolerance (e.g. +/- one 3 h step) and a no-event class, so a missed or false event is scored too"]},
             "not_evaluable": {"assets": ["LINK", "ETH", "SOL", "HYPE"], "horizons_h": [1, 4],
                               "reason": "no TimesFM 2.5 or Chronos-2 forecast was ever stored for them in CryptoPulse V2"}}, rows
 
@@ -450,14 +685,26 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     json.dump(res, open(os.path.join(a.out, "results.json"), "w"), indent=1, sort_keys=True)
     json.dump(res["bands"], open(os.path.join(a.out, "bands.json"), "w"), indent=1, sort_keys=True)
-    keys = ["model", "id", "horizon", "origin_ts", "issued_ts", "target_ts", "population", "join", "join_lag_min", "p0", "pred_price", "pred_ret",
-            "q10", "q90", "actual_price", "actual_ret", "vol", "trend", "trend7d", "prior24h", "issue_lag_h"]
+    keys = ["model", "id", "horizon", "origin_ts", "issued_ts", "target_ts", "population", "join", "join_offset_min", "p0", "pred_price", "pred_ret",
+            "q10", "q90", "actual_price", "actual_ret", "stored_actual_ret", "stored_actual_matches", "x_actual_ret", "xjoin_lag_min",
+            "vol", "trend", "trend7d", "prior24h", "issue_lag_h"]
     with open(os.path.join(a.out, "rows.csv"), "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=keys, extrasaction="ignore")
         w.writeheader()
-        for r in sorted(rows, key=lambda r: (r["model"], r["horizon"], r["origin_ts"])):
+        for r in sorted(rows, key=lambda r: (r["model"], r["horizon"], r["origin_ts"], r["issued_ts"])):
             w.writerow(r)
-    print(json.dumps({"coverage": res["coverage"], "bands": res["bands"]}, indent=1))
+    prim = [r for r in rows if r["join"] == "ok" and r["population"] == "live" and r["prior24h"] is not None]
+    panels = [(f"{m} {h}h", [(r["prior24h"], r["pred_ret"] - r["actual_ret"]) for r in prim if r["model"] == m and r["horizon"] == h],
+               [(r["prior24h"], -r["actual_ret"]) for r in prim if r["model"] == m and r["horizon"] == h]) for m in MODELS for h in (12, 24)]
+    svg_scatter(panels, os.path.join(a.out, "signed_error_vs_prior24h.svg"), "prior 24 h return %", "signed error pp")
+    groups = []
+    for m in MODELS:
+        for h in (12, 24):
+            bt = res["per_model"][f"{m}_{h}h"]["patterns"]["by_trend_7d"]
+            for t in ("down", "range"):
+                groups.append((f"{m} {h}h {t}", bt[t]["model_ape_median"], bt[t]["no_change_ape_median"]))
+    svg_bars(groups, os.path.join(a.out, "ape_by_trend.svg"), "Median APE by 7-day trend (live forecasts)")
+    print(json.dumps({k: {"pop": v["population"], "join": v["join"], "scored": v["scored_primary"]} for k, v in res["coverage"].items()}, indent=1))
 
 
 if __name__ == "__main__":

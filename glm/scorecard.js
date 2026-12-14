@@ -228,7 +228,7 @@ function header(rows, now) {
 // At the row cap only the newest rows were read: the population then starts at the first slot read, and the output says so.
 function capStart(sorted, start, truncated) {
   if (!truncated || !sorted.length) return { start, incomplete: null };
-  const s = Math.max(start, Math.ceil(sorted[0].prediction_ts / H3) * H3);
+  const s = Math.max(start, slotOf(sorted[0].prediction_ts));   // the slot that CONTAINS the oldest row read (floor, not ceil)
   return { start: s, incomplete: `INCOMPLETE: row cap ${SCORECARD_LIMITS.rows} reached; rows before ${iso(s)} were not read, so this covers ${iso(s)} onward only` };
 }
 

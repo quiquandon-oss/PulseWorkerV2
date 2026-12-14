@@ -218,6 +218,24 @@ describe('route', () => {
     expect(buildDailyRegimeReport(read.rows, { date: '2026-12-13', now: NOW, truncated: true }).complete).toBe(false);
     expect(buildDailyRegimeReport(read.rows, { date: '2026-12-05', now: NOW, truncated: true })).toMatchObject({ ok: false });
   });
+  // ChatGPT c3f1db22: the cap boundary is the slot CONTAINING the oldest row read (prediction_ts is 1-2 min after the slot).
+  it('at the row cap the oldest retained row is kept, and the population and slot check start at its own slot', () => {
+    const asc = ROWS.slice().sort((a, b) => a.prediction_ts - b.prediction_ts);
+    const kept = asc.slice(-40);
+    const first = kept[0];
+    const slot = Math.floor(first.prediction_ts / 10800e3) * 10800e3;
+    expect(first.prediction_ts).toBeGreaterThan(slot);                       // offset after the slot boundary
+    const sc = buildRegimeScorecard(kept, { now: NOW, B: 200, truncated: true });
+    expect(sc.pipeline.start).toBe(new Date(slot).toISOString());
+    expect(sc.pipeline.rows_in_scope).toBe(40);                              // nothing read is dropped
+    expect(sc.pipeline.rows_before_start_excluded).toBe(0);
+    expect(sc.pipeline.missing_3h_slots).toEqual([]);
+    expect(sc.incomplete).toContain(new Date(slot).toISOString());
+    // delete the row of the second retained slot: the check, starting at the first retained slot, reports it
+    const gap = buildRegimeScorecard(kept.filter((r) => r !== kept[1]), { now: NOW, B: 200, truncated: true });
+    expect(gap.pipeline.start).toBe(new Date(slot).toISOString());
+    expect(gap.pipeline.missing_3h_slots).toEqual([new Date(slot + 10800e3).toISOString()]);
+  });
   it('bad input -> 400; failed read -> 503 unavailable; other paths -> null', async () => {
     expect((await get('?view=nope', env([]))).status).toBe(400);
     expect((await get('?view=daily&date=2026-1-1', env([]))).status).toBe(400);

@@ -1,5 +1,5 @@
 {
-  "config_version": "qui44-scorecard-config-2",
+  "config_version": "qui44-scorecard-config-3",
   "frozen_utc": "2026-12-14",
   "asset_universe_supported": [
     "BTC"
@@ -43,14 +43,15 @@
     "metric": "z = |actual_return - predicted_return| / horizon_vol (vol-1)",
     "calibration_window": "origins strictly before 2026-11-20T00:00:00Z",
     "holdout_window": "origins from 2026-11-20T00:00:00Z",
-    "rule": "per horizon: cut-offs are the 25th / 50th / 75th percentiles of the MODEL z (TimesFM and Chronos live forecasts pooled) in the calibration window. Excellent = better than the model's own best quarter of calibration errors ... Poor = its worst quarter. The no-change z quartiles and the APE equivalent at the calibration median volatility are reported beside each cut-off for comparison.",
+    "rule": "per horizon: cut-offs are the 25th / 50th / 75th percentiles of z for the pooled TimesFM and Chronos live forecasts in the calibration window. Q1_best = within the best quarter of the pooled calibration distribution; Q4_worst = its worst quarter. The no-change z quartiles and the APE equivalent at the calibration median volatility are reported beside each cut-off.",
     "history": "bands-1 (no-change z quartiles, pooled horizons) replaced after the ChatGPT review of 2026-12-14. The calibration/holdout split date is unchanged. bands-2 reads calibration rows only (test enforced). bands-1 holdout counts had been seen when bands-2 was specified; the rule change was requested by the reviewer for a reason unrelated to holdout results.",
     "classes": [
-      "Excellent",
-      "Good",
-      "Middle",
-      "Poor"
-    ]
+      "Q1_best",
+      "Q2",
+      "Q3",
+      "Q4_worst"
+    ],
+    "naming": "relative error buckets: quartiles of the pooled TimesFM + Chronos calibration error distribution (small sample, n = 61 per horizon). Not an absolute quality grade; not for model ratings or app badges. The cut-off values are unchanged from bands-2 as frozen on 2026-12-14; only the labels changed (Excellent/Good/Middle/Poor -> Q1_best/Q2/Q3/Q4_worst)."
   },
   "bootstrap": {
     "B": 10000,
@@ -76,5 +77,11 @@
     "retrospective",
     "stale",
     "live"
-  ]
+  ],
+  "price_timestamp_semantics": "btc_data.ts is the write time (worker.js logBtcData: Date.now() at INSERT), taken immediately after fetching the Hyperliquid BTC price for that row, so it is within seconds of the quote, not an exchange bar time. Origins (input_end_ts) and targets use this same convention.",
+  "configuration_lineage": {
+    "timesfm": "constant for all 200 records: checkpoint google/timesfm-2.5-200m-pytorch, torch-cpu, context_length 128, forecast_horizon_steps 4 (12h) / 8 (24h), point forecast only (use_continuous_quantile_head=False). production_chosen_variant is NOT a TimesFM setting: exp004-timesfm/run_experiment.py reads selection_decisions.chosen_variant (the PulseWorkerV2 production direction model's selected variant at that moment) and stores it 'for comparison only'; it never changes the forecast. It is kept as a label segment and an original-only sensitivity.",
+    "chronos": "model chronos-2 (amazon/chronos-2), context_length 128, quantiles [0.1, 0.5, 0.9] for all 88 records. model_revision: 'main (unpinned)' for origins 2026-10-30 .. 2026-11-14 (30 records), pinned 29ec3766d36d6f73f0696f85560a422f50e8498c from 2026-11-15 (58 records). Whether the unpinned runs loaded the same weights cannot be verified from the ledger, so revision is a configuration segment. code_sha changes per run (workflow commit); kept per record in lineage.jsonl.",
+    "segment_min_n": 20
+  }
 }

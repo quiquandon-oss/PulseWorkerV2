@@ -19,7 +19,7 @@ import statistics as st
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCORECARD_VERSION = "qui44-scorecard-2"
+SCORECARD_VERSION = "qui44-scorecard-3"
 H = 3600_000
 DAY = 24 * H
 MODELS = ("timesfm", "chronos")
@@ -78,6 +78,10 @@ def load_forecasts(extract):
                 "q10": None, "q90": None, "model_version": x["model_version"],
                 "stored_actual_ret": x["actual_return_pct"], "stored_status": "resolved" if x["resolved_ts"] else "pending",
                 "population_tag": None,
+                "production_variant_label": x.get("production_chosen_variant"),
+                "config_key": "|".join(str(x.get(k)) for k in ("checkpoint", "inference_backend", "context_length", "forecast_horizon_steps")),
+                "lineage": {k: x.get(k) for k in ("checkpoint", "inference_backend", "context_length", "forecast_horizon_steps", "features_used",
+                                                  "production_chosen_variant")},
             })
     led = json.load(open(os.path.join(extract, "chronos_ledger.json")))
     for x in led["forecasts"]:
@@ -88,6 +92,11 @@ def load_forecasts(extract):
             "q10": x.get("forecast_q10"), "q90": x.get("forecast_q90"), "model_version": x.get("model_version"),
             "stored_actual_ret": x.get("actual_return_pct"), "stored_status": x.get("status"),
             "population_tag": x.get("population"),
+            "production_variant_label": None,
+            "chronos_revision": "pinned" if x.get("model_revision") and len(str(x.get("model_revision"))) == 40 else "unpinned",
+            "config_key": "|".join(str(x.get(k)) for k in ("model_id", "model_revision", "inference_backend", "context_length", "forecast_horizon_steps", "quantile_levels")),
+            "lineage": {k: x.get(k) for k in ("model_id", "model_revision", "code_sha", "context_sha256", "quantile_levels", "context_length",
+                                              "forecast_horizon_steps", "inference_backend", "resolution_price_ts", "forecast_file", "resolution_file")},
         })
     return out, {"chronos_excluded_sealed": led.get("excluded_sealed"), "chronos_skipped": led.get("skipped"),
                  "chronos_ledger_generated": iso(led.get("generated_ts")) if isinstance(led.get("generated_ts"), int) else led.get("generated_ts")}
@@ -337,14 +346,37 @@ def cluster_signflip(pairs, seed, draws=20000, exact_max=16):
     return {"clusters": k, "method": f"monte_carlo_{draws}", "seed": seed, "p_two_sided": r6((ge + 1) / (draws + 1))}
 
 
-def corr_ci(xs, ys):
-    """Pearson r with a Fisher-z 95 % interval (pairs treated as independent; indicative only)."""
+def corr_ci(xs, ys, days=None, B=2000, seed=44):
+    """Pearson r. ci95_fisher treats pairs as independent (indicative only: 3 h origins and overlapping targets are
+    serially dependent). ci95_day_block resamples whole UTC days (same scheme as the paired tests) and leads."""
     r = corr(xs, ys)
     n = len(xs)
+    out = {"r": r, "n": n, "ci95_fisher_indicative": None, "ci95_day_block": None, "clusters": None}
     if r is None or n < 5 or abs(r) >= 1:
-        return {"r": r, "n": n, "ci95": None}
+        return out
     z, se = math.atanh(r), 1 / math.sqrt(n - 3)
-    return {"r": r, "n": n, "ci95": [r6(math.tanh(z - 1.959964 * se)), r6(math.tanh(z + 1.959964 * se))]}
+    out["ci95_fisher_indicative"] = [r6(math.tanh(z - 1.959964 * se)), r6(math.tanh(z + 1.959964 * se))]
+    if days is not None:
+        by = {}
+        for d, x, y in zip(days, xs, ys):
+            by.setdefault(d, []).append((x, y))
+        groups = list(by.values())
+        out["clusters"] = len(groups)
+        if len(groups) >= 5:
+            rnd = random.Random(seed)
+            rs = []
+            for _ in range(B):
+                pts = [p for _ in groups for p in groups[rnd.randrange(len(groups))]]
+                c = corr([p[0] for p in pts], [p[1] for p in pts])
+                if c is not None:
+                    rs.append(c)
+            rs.sort()
+            out["ci95_day_block"] = [r6(rs[int(0.025 * (len(rs) - 1))]), r6(rs[math.ceil(0.975 * (len(rs) - 1))])]
+    return out
+
+
+def day_of(r):
+    return iso(r["origin_ts"])[:10]
 
 
 def ape_of(r, key="pred_ret"):
@@ -406,7 +438,7 @@ def freeze_bands(rows, cfg):
             raise ValueError(f"calibration window too small to freeze {h}h bands")
         nc = sorted({r["origin_ts"]: abs(r["actual_ret"]) / r["vol"] for r in rs}.values())
         med_vol = st.median(r["vol"] for r in rs)
-        cuts = {"excellent_max_z": pct(z, 0.25), "good_max_z": pct(z, 0.5), "middle_max_z": pct(z, 0.75)}
+        cuts = {"q1_max_z": pct(z, 0.25), "q2_max_z": pct(z, 0.5), "q3_max_z": pct(z, 0.75)}
         out["by_horizon"][f"{h}h"] = {
             "n_calibration": len(z), "n_by_model": {m: sum(r["model"] == m for r in rs) for m in MODELS},
             **{k: r6(v) for k, v in cuts.items()},
@@ -426,17 +458,17 @@ def bands_for(bands, h):
 def classify(z, bands):
     if z is None:
         return "unclassified_no_vol"
-    if z <= bands["excellent_max_z"]:
-        return "Excellent"
-    if z <= bands["good_max_z"]:
-        return "Good"
-    if z <= bands["middle_max_z"]:
-        return "Middle"
-    return "Poor"
+    if z <= bands["q1_max_z"]:
+        return "Q1_best"
+    if z <= bands["q2_max_z"]:
+        return "Q2"
+    if z <= bands["q3_max_z"]:
+        return "Q3"
+    return "Q4_worst"
 
 
 def class_dist(rows, bands, key="pred_ret"):
-    out = {"Excellent": 0, "Good": 0, "Middle": 0, "Poor": 0, "unclassified_no_vol": 0}
+    out = {"Q1_best": 0, "Q2": 0, "Q3": 0, "Q4_worst": 0, "unclassified_no_vol": 0}
     for r in rows:
         z = abs(r["actual_ret"] - r[key]) / r["vol"] if r["vol"] else None
         out[classify(z, bands)] += 1
@@ -477,20 +509,21 @@ def patterns(rows):
     return {
         "lag_after_moves": {
             "definition": "Pearson r between signed error (predicted - actual return, pp) and the BTC return over the 24 h before the origin",
-            "model": corr_ci([r["prior24h"] for r in rs], sig),
-            "no_change": corr_ci([r["prior24h"] for r in rs], [-r["actual_ret"] for r in rs]),
+            "model": corr_ci([r["prior24h"] for r in rs], sig, [day_of(r) for r in rs]),
+            "no_change": corr_ci([r["prior24h"] for r in rs], [-r["actual_ret"] for r in rs], [day_of(r) for r in rs]),
             "after_abs_move_ge_5pct": {"n": len(big), "model_ape_median": r6(st.median(ape_of(r) for r in big)) if big else None,
                                        "no_change_ape_median": r6(st.median(ape_of(dict(r, pred_ret=0.0)) for r in big)) if big else None},
             "reading": "negative r = after a move the price kept going further than forecast. The no-change r is what a forecast that ignores the move shows; a model r more negative than it means the model leans against the move (see response_to_prior_move)."},
         "response_to_prior_move": {
             "definition": "Pearson r of predicted return, and of actual return, with the BTC return over the 24 h before the origin",
-            "predicted": corr_ci([r["prior24h"] for r in rs], [r["pred_ret"] for r in rs]),
-            "actual": corr_ci([r["prior24h"] for r in rs], [r["actual_ret"] for r in rs]),
+            "predicted": corr_ci([r["prior24h"] for r in rs], [r["pred_ret"] for r in rs], [day_of(r) for r in rs]),
+            "actual": corr_ci([r["prior24h"] for r in rs], [r["actual_ret"] for r in rs], [day_of(r) for r in rs]),
             "reading": "predicted r < 0 = the model forecasts a reversal of the prior move; > 0 = it extends the move. Compare with the actual r (what BTC did)."},
         "amplitude": {"definition": "median |predicted return| / median |actual return|", "n": len(rows),
                       "ratio": r6(st.median(abs(r["pred_ret"]) for r in rows) / st.median(abs(r["actual_ret"]) for r in rows)),
                       "no_change_ratio": 0.0},
-        "return_correlation": {"definition": "Pearson r between predicted and actual return", **corr_ci([r["pred_ret"] for r in rows], [r["actual_ret"] for r in rows])},
+        "return_correlation": {"definition": "Pearson r between predicted and actual return", **corr_ci([r["pred_ret"] for r in rows], [r["actual_ret"] for r in rows], [day_of(r) for r in rows])},
+        "status": "exploratory: many pattern statistics are reported; no multiplicity adjustment; day-block CIs lead, Fisher CIs are indicative only",
         "by_trend_7d": trend,
         "weekly": {w: {"n": len(v), "model_ape_median": r6(st.median(ape_of(r) for r in v)),
                        "no_change_ape_median": r6(st.median(ape_of(dict(r, pred_ret=0.0)) for r in v))} for w, v in sorted(weeks.items())},
@@ -553,6 +586,22 @@ def svg_bars(groups, path, title):
 # ---------------------------------------------------------------- driver
 
 POPULATIONS = ("live", "stale", "retrospective", "duplicate_origin")
+MIN_SEGMENT_N = 20
+
+
+def segment_metrics(rs):
+    """Value metrics for a configuration subgroup; below MIN_SEGMENT_N it is marked insufficient (descriptive only)."""
+    v = value_metrics(rs)
+    v["status"] = "estimate" if len(rs) >= MIN_SEGMENT_N else f"insufficient (n < {MIN_SEGMENT_N}): descriptive only"
+    return v
+
+
+def segment_key(r):
+    """TimesFM: the production_chosen_variant LABEL (not a TimesFM setting; see config.configuration_lineage).
+    Chronos: pinned vs unpinned model revision (a real configuration difference)."""
+    if r["model"] == "timesfm":
+        return "label_original" if r["production_variant_label"] == "original" else "label_non_original"
+    return "revision_" + r["chronos_revision"]
 JOINS = ("ok", "no_price_within_tolerance", "not_due")
 
 
@@ -618,6 +667,18 @@ def build(extract=os.path.join(HERE, "extract"), cfg_path=os.path.join(HERE, "co
                                     for r in rs if r["population"] == "duplicate_origin"],
                 "stale_issue_lag_h": sorted(r6(r["issue_lag_h"]) for r in rs if r["population"] == "stale"),
                 "plan_period": {k: sum(r["plan_period"] == k for r in rs) for k in ("pre_plan", "prospective_plan")},
+                "config_keys": {k: {"records": sum(r["config_key"] == k for r in rs),
+                                    "scored_primary": sum(r["config_key"] == k and r["population"] == "live" and r["join"] == "ok" for r in rs),
+                                    "first_origin": iso(min(r["origin_ts"] for r in rs if r["config_key"] == k)),
+                                    "last_origin": iso(max(r["origin_ts"] for r in rs if r["config_key"] == k))}
+                                for k in sorted({r["config_key"] for r in rs})},
+                "production_variant_label": {str(k): {"records": sum(r["production_variant_label"] == k for r in rs),
+                                                      "scored_primary": sum(r["production_variant_label"] == k and r["population"] == "live" and r["join"] == "ok" for r in rs)}
+                                             for k in sorted({r["production_variant_label"] for r in rs}, key=str)} if m == "timesfm" else None,
+                "join_offset_audit": (lambda o: {"n": len(o), "before_target": sum(x < 0 for x in o), "at_or_after_target": sum(x >= 0 for x in o),
+                                                 "median_abs_min": r6(st.median(abs(x) for x in o)), "p90_abs_min": r6(pct([abs(x) for x in o], 0.9)),
+                                                 "max_abs_min": r6(max(abs(x) for x in o))} if o else None)(
+                    [r["join_offset_min"] for r in rs if r["join"] == "ok"]),
                 "stored_actual_matches": {k: sum(r["stored_actual_matches"] == k for r in rs) for k in
                                           ("both_rules_same_row", "both_rules_same_price", "at_target_row", "row_about_3h_after_target", "neither", "no_stored_actual")},
                 "stored_actual_neither": [{"id": r["id"], "origin": iso(r["origin_ts"]), "stored_actual_ret": r6(r["stored_actual_ret"]),
@@ -649,6 +710,8 @@ def build(extract=os.path.join(HERE, "extract"), cfg_path=os.path.join(HERE, "co
                 "experiment_join_rule_baseline_no_change": value_metrics([dict(r, pred_ret=0.0) for r in exp_join if r["model"] == m and r["horizon"] == h]),
                 "prospective_plan_period_only": value_metrics([r for r in rs if r["plan_period"] == "prospective_plan"]),
             }
+            lane["by_configuration_segment"] = {k: segment_metrics([r for r in rs if segment_key(r) == k])
+                                                for k in sorted({segment_key(r) for r in rs})}
             lane["sensitivity_patterns_incl_stale"] = patterns([r for r in incl_stale if r["model"] == m and r["horizon"] == h])
             per_model[f"{m}_{h}h"] = lane
 
@@ -659,7 +722,11 @@ def build(extract=os.path.join(HERE, "extract"), cfg_path=os.path.join(HERE, "co
     for h in (12, 24):
         matched[f"{h}h"] = {"primary": matched_block(*split(primary), h, cfg, with_patterns=True),
                             "incl_stale": matched_block(*split(incl_stale), h, cfg),
-                            "experiment_join_rule": matched_block(*split(exp_join), h, cfg)}
+                            "experiment_join_rule": matched_block(*split(exp_join), h, cfg),
+                            "timesfm_label_original_only": matched_block([r for r in primary if r["model"] == "timesfm" and r["production_variant_label"] == "original"],
+                                                                         [r for r in primary if r["model"] == "chronos"], h, cfg),
+                            "chronos_pinned_revision_only": matched_block([r for r in primary if r["model"] == "timesfm"],
+                                                                          [r for r in primary if r["model"] == "chronos" and r["chronos_revision"] == "pinned"], h, cfg)}
 
     return {"version": SCORECARD_VERSION, "config_version": cfg["config_version"], "evidence_label": cfg["evidence_label"],
             "extract_sha256": hashes,
@@ -685,9 +752,13 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     json.dump(res, open(os.path.join(a.out, "results.json"), "w"), indent=1, sort_keys=True)
     json.dump(res["bands"], open(os.path.join(a.out, "bands.json"), "w"), indent=1, sort_keys=True)
+    with open(os.path.join(a.out, "lineage.jsonl"), "w") as f:
+        for r in sorted(rows, key=lambda r: (r["model"], r["horizon"], r["origin_ts"], r["issued_ts"])):
+            f.write(json.dumps({"id": r["id"], "model": r["model"], "horizon": r["horizon"], "origin": iso(r["origin_ts"]),
+                                "model_version": r["model_version"], **r["lineage"]}, sort_keys=True) + "\n")
     keys = ["model", "id", "horizon", "origin_ts", "issued_ts", "target_ts", "population", "join", "join_offset_min", "p0", "pred_price", "pred_ret",
             "q10", "q90", "actual_price", "actual_ret", "stored_actual_ret", "stored_actual_matches", "x_actual_ret", "xjoin_lag_min",
-            "vol", "trend", "trend7d", "prior24h", "issue_lag_h"]
+            "vol", "trend", "trend7d", "prior24h", "issue_lag_h", "production_variant_label", "chronos_revision", "config_key"]
     with open(os.path.join(a.out, "rows.csv"), "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=keys, extrasaction="ignore")
         w.writeheader()

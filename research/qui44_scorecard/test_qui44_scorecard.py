@@ -137,6 +137,26 @@ def test_paired_statistics_share_cohort():
     assert out["day_clusters"] == out["day_block_bootstrap"]["clusters"] == out["cluster_signflip_mean"]["clusters"] == 12
 
 
+def test_corr_ci_day_block():
+    xs = [float(i % 7) for i in range(40)]
+    ys = [x * 0.5 + (i % 3) for i, x in enumerate(xs)]
+    days = [f"d{i // 4}" for i in range(40)]
+    a = sc.corr_ci(xs, ys, days)
+    assert a == sc.corr_ci(xs, ys, days) and a["clusters"] == 10
+    lo, hi = a["ci95_day_block"]
+    assert lo <= a["r"] <= hi
+    assert sc.corr_ci(xs, ys)["ci95_day_block"] is None
+
+
+def test_segment_marks_small_groups_insufficient():
+    p = series()
+    rs = []
+    for i in range(5):
+        r = _enrich_one(row(rid=str(i), origin=p[100 + i][0]), p)
+        rs.append(r)
+    assert sc.segment_metrics(rs)["status"].startswith("insufficient")
+
+
 def test_day_bootstrap_deterministic():
     pairs = [(f"2026-11-{d:02d}", float(d % 3 - 1)) for d in range(1, 21)]
     a = sc.day_bootstrap(pairs, 500, 44)
@@ -145,8 +165,8 @@ def test_day_bootstrap_deterministic():
 
 
 def test_classify_edges():
-    b = {"excellent_max_z": 0.2, "good_max_z": 0.5, "middle_max_z": 1.0}
-    assert [sc.classify(z, b) for z in (0.2, 0.3, 1.0, 1.01, None)] == ["Excellent", "Good", "Middle", "Poor", "unclassified_no_vol"]
+    b = {"q1_max_z": 0.2, "q2_max_z": 0.5, "q3_max_z": 1.0}
+    assert [sc.classify(z, b) for z in (0.2, 0.3, 1.0, 1.01, None)] == ["Q1_best", "Q2", "Q3", "Q4_worst", "unclassified_no_vol"]
 
 
 # ---------------------------------------------------------------- end-to-end on the frozen extract
@@ -214,3 +234,18 @@ def test_committed_outputs_match(built):
     assert json.load(open(os.path.join(HERE, "out", "bands.json"))) == built[0]["bands"]
     committed = json.load(open(os.path.join(HERE, "out", "results.json")))
     assert committed["matched"] == json.loads(json.dumps(built[0]["matched"]))
+
+
+def test_lineage_kept_for_every_record(built):
+    res, rows = built
+    for r in rows:
+        assert r["config_key"] and r["lineage"]
+        if r["model"] == "timesfm":
+            assert set(r["lineage"]) >= {"checkpoint", "context_length", "forecast_horizon_steps", "production_chosen_variant"}
+        else:
+            assert set(r["lineage"]) >= {"model_revision", "code_sha", "context_sha256", "quantile_levels", "resolution_price_ts"}
+    for key, c in res["coverage"].items():
+        assert sum(v["records"] for v in c["config_keys"].values()) == c["records"]
+        assert sum(v["scored_primary"] for v in c["config_keys"].values()) == c["scored_primary"]
+    # TimesFM model configuration is constant; only the production label varies
+    assert len(res["coverage"]["timesfm_12h"]["config_keys"]) == 1 and len(res["coverage"]["timesfm_24h"]["config_keys"]) == 1

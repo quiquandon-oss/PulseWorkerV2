@@ -2,24 +2,21 @@
  "by_horizon": {
   "12h": {
    "ape_equivalent_at_median_vol_pct": {
-    "excellent_max_z": 0.269809,
-    "good_max_z": 0.968832,
-    "middle_max_z": 1.59218
+    "q1_max_z": 0.269809,
+    "q2_max_z": 0.968832,
+    "q3_max_z": 1.59218
    },
    "calibration_median_vol_pct": 1.320521,
-   "excellent_max_z": 0.20432,
-   "good_max_z": 0.733675,
-   "middle_max_z": 1.205721,
    "n_by_model": {
     "chronos": 12,
     "timesfm": 49
    },
    "n_calibration": 61,
    "no_change_share_by_band": {
-    "Excellent": 0.285714,
-    "Good": 0.285714,
-    "Middle": 0.244898,
-    "Poor": 0.183673,
+    "Q1_best": 0.285714,
+    "Q2": 0.285714,
+    "Q3": 0.244898,
+    "Q4_worst": 0.183673,
     "unclassified_no_vol": 0.0
    },
    "no_change_z_quartiles": [
@@ -27,28 +24,28 @@
     0.486471,
     1.138016
    ],
+   "q1_max_z": 0.20432,
+   "q2_max_z": 0.733675,
+   "q3_max_z": 1.205721,
    "sha_input": "8b7e2db0801eff06746bcc1d30fa6eacfefb60403f6320f12d70e41838fdb79a"
   },
   "24h": {
    "ape_equivalent_at_median_vol_pct": {
-    "excellent_max_z": 0.685077,
-    "good_max_z": 1.370698,
-    "middle_max_z": 2.107967
+    "q1_max_z": 0.685077,
+    "q2_max_z": 1.370698,
+    "q3_max_z": 2.107967
    },
    "calibration_median_vol_pct": 1.871671,
-   "excellent_max_z": 0.366024,
-   "good_max_z": 0.732339,
-   "middle_max_z": 1.126249,
    "n_by_model": {
     "chronos": 12,
     "timesfm": 49
    },
    "n_calibration": 61,
    "no_change_share_by_band": {
-    "Excellent": 0.306122,
-    "Good": 0.22449,
-    "Middle": 0.142857,
-    "Poor": 0.326531,
+    "Q1_best": 0.306122,
+    "Q2": 0.22449,
+    "Q3": 0.142857,
+    "Q4_worst": 0.326531,
     "unclassified_no_vol": 0.0
    },
    "no_change_z_quartiles": [
@@ -56,6 +53,9 @@
     0.657915,
     1.214316
    ],
+   "q1_max_z": 0.366024,
+   "q2_max_z": 0.732339,
+   "q3_max_z": 1.126249,
    "sha_input": "2a17fe4e6273f0322b7620270598fc953552ad2d756491bfc7ed0a5b39782f36"
   }
  },

@@ -3,24 +3,21 @@
   "by_horizon": {
    "12h": {
     "ape_equivalent_at_median_vol_pct": {
-     "excellent_max_z": 0.269809,
-     "good_max_z": 0.968832,
-     "middle_max_z": 1.59218
+     "q1_max_z": 0.269809,
+     "q2_max_z": 0.968832,
+     "q3_max_z": 1.59218
     },
     "calibration_median_vol_pct": 1.320521,
-    "excellent_max_z": 0.20432,
-    "good_max_z": 0.733675,
-    "middle_max_z": 1.205721,
     "n_by_model": {
      "chronos": 12,
      "timesfm": 49
     },
     "n_calibration": 61,
     "no_change_share_by_band": {
-     "Excellent": 0.285714,
-     "Good": 0.285714,
-     "Middle": 0.244898,
-     "Poor": 0.183673,
+     "Q1_best": 0.285714,
+     "Q2": 0.285714,
+     "Q3": 0.244898,
+     "Q4_worst": 0.183673,
      "unclassified_no_vol": 0.0
     },
     "no_change_z_quartiles": [
@@ -28,28 +25,28 @@
      0.486471,
      1.138016
     ],
+    "q1_max_z": 0.20432,
+    "q2_max_z": 0.733675,
+    "q3_max_z": 1.205721,
     "sha_input": "8b7e2db0801eff06746bcc1d30fa6eacfefb60403f6320f12d70e41838fdb79a"
    },
    "24h": {
     "ape_equivalent_at_median_vol_pct": {
-     "excellent_max_z": 0.685077,
-     "good_max_z": 1.370698,
-     "middle_max_z": 2.107967
+     "q1_max_z": 0.685077,
+     "q2_max_z": 1.370698,
+     "q3_max_z": 2.107967
     },
     "calibration_median_vol_pct": 1.871671,
-    "excellent_max_z": 0.366024,
-    "good_max_z": 0.732339,
-    "middle_max_z": 1.126249,
     "n_by_model": {
      "chronos": 12,
      "timesfm": 49
     },
     "n_calibration": 61,
     "no_change_share_by_band": {
-     "Excellent": 0.306122,
-     "Good": 0.22449,
-     "Middle": 0.142857,
-     "Poor": 0.326531,
+     "Q1_best": 0.306122,
+     "Q2": 0.22449,
+     "Q3": 0.142857,
+     "Q4_worst": 0.326531,
      "unclassified_no_vol": 0.0
     },
     "no_change_z_quartiles": [
@@ -57,15 +54,32 @@
      0.657915,
      1.214316
     ],
+    "q1_max_z": 0.366024,
+    "q2_max_z": 0.732339,
+    "q3_max_z": 1.126249,
     "sha_input": "2a17fe4e6273f0322b7620270598fc953552ad2d756491bfc7ed0a5b39782f36"
    }
   },
   "calibration_end_utc": "2026-11-20T00:00:00Z",
   "version": "bands-2"
  },
- "config_version": "qui44-scorecard-config-2",
+ "config_version": "qui44-scorecard-config-3",
  "coverage": {
   "chronos_12h": {
+   "config_keys": {
+    "amazon/chronos-2|29ec3766d36d6f73f0696f85560a422f50e8498c|torch-cpu|128|4|[0.1, 0.5, 0.9]": {
+     "first_origin": "2026-11-15T12:01:03Z",
+     "last_origin": "2026-12-14T03:00:56Z",
+     "records": 29,
+     "scored_primary": 23
+    },
+    "amazon/chronos-2|main (unpinned)|torch-cpu|128|4|[0.1, 0.5, 0.9]": {
+     "first_origin": "2026-10-30T12:00:29Z",
+     "last_origin": "2026-11-14T12:01:10Z",
+     "records": 15,
+     "scored_primary": 9
+    }
+   },
    "duplicate_audit": [],
    "excluded_records": [
     {
@@ -86,6 +100,14 @@
     "not_due": 1,
     "ok": 43
    },
+   "join_offset_audit": {
+    "at_or_after_target": 18,
+    "before_target": 25,
+    "max_abs_min": 0.84075,
+    "median_abs_min": 0.117433,
+    "n": 43,
+    "p90_abs_min": 0.30798
+   },
    "join_offset_min": {
     "max": 0.37885,
     "median_abs": 0.117433,
@@ -104,6 +126,7 @@
     "retrospective": 1,
     "stale": 10
    },
+   "production_variant_label": null,
    "records": 44,
    "scored_primary": 32,
    "stale_issue_lag_h": [
@@ -147,6 +170,20 @@
    ]
   },
   "chronos_24h": {
+   "config_keys": {
+    "amazon/chronos-2|29ec3766d36d6f73f0696f85560a422f50e8498c|torch-cpu|128|8|[0.1, 0.5, 0.9]": {
+     "first_origin": "2026-11-15T12:01:03Z",
+     "last_origin": "2026-12-14T03:00:56Z",
+     "records": 29,
+     "scored_primary": 22
+    },
+    "amazon/chronos-2|main (unpinned)|torch-cpu|128|8|[0.1, 0.5, 0.9]": {
+     "first_origin": "2026-10-30T12:00:29Z",
+     "last_origin": "2026-11-14T12:01:10Z",
+     "records": 15,
+     "scored_primary": 9
+    }
+   },
    "duplicate_audit": [],
    "excluded_records": [],
    "first_origin": "2026-10-30T12:00:29Z",
@@ -158,6 +195,14 @@
     "no_price_within_tolerance": 2,
     "not_due": 2,
     "ok": 40
+   },
+   "join_offset_audit": {
+    "at_or_after_target": 20,
+    "before_target": 20,
+    "max_abs_min": 0.713133,
+    "median_abs_min": 0.111817,
+    "n": 40,
+    "p90_abs_min": 0.484145
    },
    "join_offset_min": {
     "max": 0.713133,
@@ -177,6 +222,7 @@
     "retrospective": 0,
     "stale": 11
    },
+   "production_variant_label": null,
    "records": 44,
    "scored_primary": 31,
    "stale_issue_lag_h": [
@@ -256,6 +302,14 @@
    ]
   },
   "timesfm_12h": {
+   "config_keys": {
+    "google/timesfm-2.5-200m-pytorch|torch-cpu|128|4": {
+     "first_origin": "2026-09-06T15:00:12Z",
+     "last_origin": "2026-12-14T03:00:56Z",
+     "records": 100,
+     "scored_primary": 69
+    }
+   },
    "duplicate_audit": [
     {
      "origin": "2026-12-04T15:01:14Z",
@@ -294,6 +348,14 @@
     "not_due": 1,
     "ok": 98
    },
+   "join_offset_audit": {
+    "at_or_after_target": 43,
+    "before_target": 55,
+    "max_abs_min": 1.67305,
+    "median_abs_min": 0.080808,
+    "n": 98,
+    "p90_abs_min": 0.350337
+   },
    "join_offset_min": {
     "max": 1.67305,
     "median_abs": 0.080808,
@@ -311,6 +373,20 @@
     "live": 71,
     "retrospective": 0,
     "stale": 28
+   },
+   "production_variant_label": {
+    "calibrated": {
+     "records": 2,
+     "scored_primary": 1
+    },
+    "experimental": {
+     "records": 6,
+     "scored_primary": 5
+    },
+    "original": {
+     "records": 92,
+     "scored_primary": 63
+    }
    },
    "records": 100,
    "scored_primary": 69,
@@ -394,6 +470,14 @@
    ]
   },
   "timesfm_24h": {
+   "config_keys": {
+    "google/timesfm-2.5-200m-pytorch|torch-cpu|128|8": {
+     "first_origin": "2026-09-06T15:00:12Z",
+     "last_origin": "2026-12-14T03:00:56Z",
+     "records": 100,
+     "scored_primary": 68
+    }
+   },
    "duplicate_audit": [
     {
      "origin": "2026-12-04T15:01:14Z",
@@ -432,6 +516,14 @@
     "not_due": 2,
     "ok": 95
    },
+   "join_offset_audit": {
+    "at_or_after_target": 52,
+    "before_target": 43,
+    "max_abs_min": 1.104717,
+    "median_abs_min": 0.096383,
+    "n": 95,
+    "p90_abs_min": 0.593893
+   },
    "join_offset_min": {
     "max": 1.104717,
     "median_abs": 0.096383,
@@ -449,6 +541,24 @@
     "live": 71,
     "retrospective": 0,
     "stale": 28
+   },
+   "production_variant_label": {
+    "calibrated": {
+     "records": 2,
+     "scored_primary": 2
+    },
+    "challenger_calibrated": {
+     "records": 4,
+     "scored_primary": 1
+    },
+    "experimental": {
+     "records": 1,
+     "scored_primary": 1
+    },
+    "original": {
+     "records": 93,
+     "scored_primary": 64
+    }
    },
    "records": 100,
    "scored_primary": 68,
@@ -570,6 +680,304 @@
  },
  "matched": {
   "12h": {
+   "chronos_pinned_revision_only": {
+    "chronos": {
+     "abs_error_usd": {
+      "max": 7323.554688,
+      "mean": 1427.152276,
+      "median": 663.535156,
+      "p90": 3097.0875
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.680672,
+      "median_abs_pred_ret": 0.68905
+     },
+     "ape_pct": {
+      "max": 16.62272,
+      "mean": 2.802123,
+      "median": 1.177222,
+      "p90": 6.145726
+     },
+     "direction": {
+      "hits": 12,
+      "rate": 0.521739,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.329627,
+       0.707628
+      ]
+     },
+     "n": 23,
+     "signed_bias_pct": {
+      "mean": 1.359984,
+      "median": 0.815364,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 1.079527,
+      "median": 0.479007,
+      "n": 23,
+      "p90": 2.902903
+     }
+    },
+    "chronos_interval": {
+     "above_q90": 3,
+     "below_q10": 5,
+     "coverage_wilson95": [
+      0.448903,
+      0.811887
+     ],
+     "n": 23,
+     "nominal": 0.8,
+     "q10_q90_coverage": 0.652174,
+     "width_pct": {
+      "mean": 6.435464,
+      "median": 5.851928
+     }
+    },
+    "chronos_vs_no_change": {
+     "cluster_signflip_mean": {
+      "clusters": 22,
+      "method": "monte_carlo_20000",
+      "p_two_sided": 0.531823,
+      "seed": 44
+     },
+     "day_block_bootstrap": {
+      "B": 10000,
+      "ci95": [
+       -0.258201,
+       0.568282
+      ],
+      "clusters": 22,
+      "median_ci95": [
+       -0.483054,
+       0.567081
+      ],
+      "seed": 44
+     },
+     "day_clusters": 22,
+     "direction": {
+      "chronos_hits": 12,
+      "discordant_a_only": 4,
+      "discordant_b_only": 8,
+      "no_change_hits": 16
+     },
+     "effect": {
+      "mean_diff_pp": 0.139279,
+      "median_diff_pp": 0.119832,
+      "sd_pp": 1.026525,
+      "share_a_worse": 0.521739,
+      "standardised_dz": 0.13568
+     },
+     "label": "diff = APE(chronos) - APE(no_change), percentage points; negative = chronos better",
+     "mean_diff_pp": 0.139279,
+     "median_diff_pp": 0.119832,
+     "n": 23,
+     "sign_test": {
+      "neg": 11,
+      "p_two_sided": 1.0,
+      "pos": 12,
+      "ties": 0
+     },
+     "sign_test_day_means": {
+      "neg": 10,
+      "p_two_sided": 0.831812,
+      "pos": 12,
+      "ties": 0
+     }
+    },
+    "cohort": {
+     "chronos_only": 0,
+     "chronos_scored": 23,
+     "matched": 23,
+     "timesfm_only": 46,
+     "timesfm_scored": 69,
+     "window": [
+      "2026-11-15T18:01:02Z",
+      "2026-12-13T03:01:21Z"
+     ]
+    },
+    "no_change": {
+     "abs_error_usd": {
+      "max": 7489.5,
+      "mean": 1352.16087,
+      "median": 1010.0,
+      "p90": 3290.6
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.680672,
+      "median_abs_pred_ret": 0.0
+     },
+     "ape_pct": {
+      "max": 16.999376,
+      "mean": 2.662843,
+      "median": 1.67804,
+      "p90": 6.129433
+     },
+     "direction": {
+      "hits": 16,
+      "rate": 0.695652,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.491342,
+       0.84396
+      ]
+     },
+     "n": 23,
+     "signed_bias_pct": {
+      "mean": 1.284754,
+      "median": 0.402361,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 1.040281,
+      "median": 0.656081,
+      "n": 23,
+      "p90": 2.369858
+     }
+    },
+    "timesfm": {
+     "abs_error_usd": {
+      "max": 7888.996094,
+      "mean": 1541.27269,
+      "median": 926.269531,
+      "p90": 3489.953906
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.680672,
+      "median_abs_pred_ret": 0.605552
+     },
+     "ape_pct": {
+      "max": 17.906137,
+      "mean": 3.066047,
+      "median": 1.902085,
+      "p90": 6.855205
+     },
+     "direction": {
+      "hits": 12,
+      "rate": 0.521739,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.329627,
+       0.707628
+      ]
+     },
+     "n": 23,
+     "signed_bias_pct": {
+      "mean": 1.787621,
+      "median": 0.87314,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 1.171575,
+      "median": 0.583213,
+      "n": 23,
+      "p90": 3.191527
+     }
+    },
+    "timesfm_vs_chronos": {
+     "cluster_signflip_mean": {
+      "clusters": 22,
+      "method": "monte_carlo_20000",
+      "p_two_sided": 0.40243,
+      "seed": 44
+     },
+     "day_block_bootstrap": {
+      "B": 10000,
+      "ci95": [
+       -0.178678,
+       0.852086
+      ],
+      "clusters": 22,
+      "median_ci95": [
+       -0.207204,
+       0.492642
+      ],
+      "seed": 44
+     },
+     "day_clusters": 22,
+     "direction": {
+      "chronos_hits": 12,
+      "discordant_a_only": 4,
+      "discordant_b_only": 4,
+      "timesfm_hits": 12
+     },
+     "effect": {
+      "mean_diff_pp": 0.263925,
+      "median_diff_pp": 0.057776,
+      "sd_pp": 1.292418,
+      "share_a_worse": 0.521739,
+      "standardised_dz": 0.20421
+     },
+     "label": "diff = APE(timesfm) - APE(chronos), percentage points; negative = timesfm better",
+     "mean_diff_pp": 0.263925,
+     "median_diff_pp": 0.057776,
+     "n": 23,
+     "sign_test": {
+      "neg": 11,
+      "p_two_sided": 1.0,
+      "pos": 12,
+      "ties": 0
+     },
+     "sign_test_day_means": {
+      "neg": 10,
+      "p_two_sided": 0.831812,
+      "pos": 12,
+      "ties": 0
+     }
+    },
+    "timesfm_vs_no_change": {
+     "cluster_signflip_mean": {
+      "clusters": 22,
+      "method": "monte_carlo_20000",
+      "p_two_sided": 0.107395,
+      "seed": 44
+     },
+     "day_block_bootstrap": {
+      "B": 10000,
+      "ci95": [
+       -0.015732,
+       0.89699
+      ],
+      "clusters": 22,
+      "median_ci95": [
+       -0.110433,
+       0.616284
+      ],
+      "seed": 44
+     },
+     "day_clusters": 22,
+     "direction": {
+      "discordant_a_only": 4,
+      "discordant_b_only": 8,
+      "no_change_hits": 16,
+      "timesfm_hits": 12
+     },
+     "effect": {
+      "mean_diff_pp": 0.403204,
+      "median_diff_pp": 0.091043,
+      "sd_pp": 1.153957,
+      "share_a_worse": 0.565217,
+      "standardised_dz": 0.34941
+     },
+     "label": "diff = APE(timesfm) - APE(no_change), percentage points; negative = timesfm better",
+     "mean_diff_pp": 0.403204,
+     "median_diff_pp": 0.091043,
+     "n": 23,
+     "sign_test": {
+      "neg": 10,
+      "p_two_sided": 0.677639,
+      "pos": 13,
+      "ties": 0
+     },
+     "sign_test_day_means": {
+      "neg": 9,
+      "p_two_sided": 0.523467,
+      "pos": 13,
+      "ties": 0
+     }
+    }
+   },
    "experiment_join_rule": {
     "chronos": {
      "abs_error_usd": {
@@ -1411,18 +1819,28 @@
        },
        "definition": "Pearson r between signed error (predicted - actual return, pp) and the BTC return over the 24 h before the origin",
        "model": {
-        "ci95": [
+        "ci95_day_block": [
+         -0.46887,
+         0.154484
+        ],
+        "ci95_fisher_indicative": [
          -0.457052,
          0.230137
         ],
+        "clusters": 31,
         "n": 32,
         "r": -0.128901
        },
        "no_change": {
-        "ci95": [
+        "ci95_day_block": [
+         -0.472494,
+         -0.027559
+        ],
+        "ci95_fisher_indicative": [
          -0.520995,
          0.149089
         ],
+        "clusters": 31,
         "n": 32,
         "r": -0.210551
        },
@@ -1472,33 +1890,49 @@
       ],
       "response_to_prior_move": {
        "actual": {
-        "ci95": [
+        "ci95_day_block": [
+         0.027559,
+         0.472494
+        ],
+        "ci95_fisher_indicative": [
          -0.149089,
          0.520995
         ],
+        "clusters": 31,
         "n": 32,
         "r": 0.210551
        },
        "definition": "Pearson r of predicted return, and of actual return, with the BTC return over the 24 h before the origin",
        "predicted": {
-        "ci95": [
+        "ci95_day_block": [
+         -0.348821,
+         0.714953
+        ],
+        "ci95_fisher_indicative": [
          -0.059819,
          0.583677
         ],
+        "clusters": 31,
         "n": 32,
         "r": 0.295029
        },
        "reading": "predicted r < 0 = the model forecasts a reversal of the prior move; > 0 = it extends the move. Compare with the actual r (what BTC did)."
       },
       "return_correlation": {
-       "ci95": [
+       "ci95_day_block": [
+        -0.481632,
+        0.339294
+       ],
+       "ci95_fisher_indicative": [
         -0.369798,
         0.32723
        ],
+       "clusters": 31,
        "definition": "Pearson r between predicted and actual return",
        "n": 32,
        "r": -0.024228
       },
+      "status": "exploratory: many pattern statistics are reported; no multiplicity adjustment; day-block CIs lead, Fisher CIs are indicative only",
       "weekly": {
        "2026-W44": {
         "model_ape_median": 0.27591,
@@ -1578,18 +2012,28 @@
        },
        "definition": "Pearson r between signed error (predicted - actual return, pp) and the BTC return over the 24 h before the origin",
        "model": {
-        "ci95": [
+        "ci95_day_block": [
+         -0.626593,
+         0.01946
+        ],
+        "ci95_fisher_indicative": [
          -0.59239,
          0.046538
         ],
+        "clusters": 31,
         "n": 32,
         "r": -0.30714
        },
        "no_change": {
-        "ci95": [
+        "ci95_day_block": [
+         -0.472494,
+         -0.027559
+        ],
+        "ci95_fisher_indicative": [
          -0.520995,
          0.149089
         ],
+        "clusters": 31,
         "n": 32,
         "r": -0.210551
        },
@@ -1639,33 +2083,49 @@
       ],
       "response_to_prior_move": {
        "actual": {
-        "ci95": [
+        "ci95_day_block": [
+         0.027559,
+         0.472494
+        ],
+        "ci95_fisher_indicative": [
          -0.149089,
          0.520995
         ],
+        "clusters": 31,
         "n": 32,
         "r": 0.210551
        },
        "definition": "Pearson r of predicted return, and of actual return, with the BTC return over the 24 h before the origin",
        "predicted": {
-        "ci95": [
+        "ci95_day_block": [
+         -0.845227,
+         0.360602
+        ],
+        "ci95_fisher_indicative": [
          -0.696719,
          -0.132205
         ],
+        "clusters": 31,
         "n": 32,
         "r": -0.459707
        },
        "reading": "predicted r < 0 = the model forecasts a reversal of the prior move; > 0 = it extends the move. Compare with the actual r (what BTC did)."
       },
       "return_correlation": {
-       "ci95": [
+       "ci95_day_block": [
+        -0.524396,
+        0.066879
+       ],
+       "ci95_fisher_indicative": [
         -0.530969,
         0.135579
        ],
+       "clusters": 31,
        "definition": "Pearson r between predicted and actual return",
        "n": 32,
        "r": -0.22369
       },
+      "status": "exploratory: many pattern statistics are reported; no multiplicity adjustment; day-block CIs lead, Fisher CIs are indicative only",
       "weekly": {
        "2026-W44": {
         "model_ape_median": 0.05003,
@@ -1846,9 +2306,605 @@
       "ties": 0
      }
     }
+   },
+   "timesfm_label_original_only": {
+    "chronos": {
+     "abs_error_usd": {
+      "max": 7323.554688,
+      "mean": 1308.089038,
+      "median": 818.257812,
+      "p90": 2861.501172
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.613514,
+      "median_abs_pred_ret": 0.561429
+     },
+     "ape_pct": {
+      "max": 16.62272,
+      "mean": 2.394693,
+      "median": 1.272726,
+      "p90": 5.704934
+     },
+     "direction": {
+      "hits": 15,
+      "rate": 0.46875,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.308694,
+       0.635505
+      ]
+     },
+     "n": 32,
+     "signed_bias_pct": {
+      "mean": 1.134452,
+      "median": 0.919695,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 1.054874,
+      "median": 0.727618,
+      "n": 32,
+      "p90": 2.129174
+     }
+    },
+    "chronos_interval": {
+     "above_q90": 4,
+     "below_q10": 7,
+     "coverage_wilson95": [
+      0.483111,
+      0.795896
+     ],
+     "n": 32,
+     "nominal": 0.8,
+     "q10_q90_coverage": 0.65625,
+     "width_pct": {
+      "mean": 5.663042,
+      "median": 4.937168
+     }
+    },
+    "chronos_vs_no_change": {
+     "cluster_signflip_mean": {
+      "clusters": 31,
+      "method": "monte_carlo_20000",
+      "p_two_sided": 0.498775,
+      "seed": 44
+     },
+     "day_block_bootstrap": {
+      "B": 10000,
+      "ci95": [
+       -0.191817,
+       0.442612
+      ],
+      "clusters": 31,
+      "median_ci95": [
+       -0.021322,
+       0.330631
+      ],
+      "seed": 44
+     },
+     "day_clusters": 31,
+     "direction": {
+      "chronos_hits": 15,
+      "discordant_a_only": 5,
+      "discordant_b_only": 12,
+      "no_change_hits": 22
+     },
+     "effect": {
+      "mean_diff_pp": 0.113134,
+      "median_diff_pp": 0.151143,
+      "sd_pp": 0.916145,
+      "share_a_worse": 0.59375,
+      "standardised_dz": 0.123489
+     },
+     "label": "diff = APE(chronos) - APE(no_change), percentage points; negative = chronos better",
+     "mean_diff_pp": 0.113134,
+     "median_diff_pp": 0.151143,
+     "n": 32,
+     "sign_test": {
+      "neg": 13,
+      "p_two_sided": 0.377086,
+      "pos": 19,
+      "ties": 0
+     },
+     "sign_test_day_means": {
+      "neg": 12,
+      "p_two_sided": 0.281042,
+      "pos": 19,
+      "ties": 0
+     }
+    },
+    "cohort": {
+     "chronos_only": 0,
+     "chronos_scored": 32,
+     "matched": 32,
+     "timesfm_only": 31,
+     "timesfm_scored": 63,
+     "window": [
+      "2026-10-31T12:01:10Z",
+      "2026-12-13T03:01:21Z"
+     ]
+    },
+    "no_change": {
+     "abs_error_usd": {
+      "max": 7489.5,
+      "mean": 1244.36875,
+      "median": 1030.0,
+      "p90": 3189.8
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.613514,
+      "median_abs_pred_ret": 0.0
+     },
+     "ape_pct": {
+      "max": 16.999376,
+      "mean": 2.281559,
+      "median": 1.639938,
+      "p90": 5.564979
+     },
+     "direction": {
+      "hits": 22,
+      "rate": 0.6875,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.514333,
+       0.820475
+      ]
+     },
+     "n": 32,
+     "signed_bias_pct": {
+      "mean": 1.134202,
+      "median": 0.886296,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 1.01564,
+      "median": 0.712573,
+      "n": 32,
+      "p90": 2.280604
+     }
+    },
+    "timesfm": {
+     "abs_error_usd": {
+      "max": 7888.996094,
+      "mean": 1444.356006,
+      "median": 1208.027344,
+      "p90": 3197.733203
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.613514,
+      "median_abs_pred_ret": 0.521091
+     },
+     "ape_pct": {
+      "max": 17.906137,
+      "mean": 2.659784,
+      "median": 1.860117,
+      "p90": 6.129884
+     },
+     "direction": {
+      "hits": 15,
+      "rate": 0.46875,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.308694,
+       0.635505
+      ]
+     },
+     "n": 32,
+     "signed_bias_pct": {
+      "mean": 1.578973,
+      "median": 0.958497,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 1.171868,
+      "median": 0.950276,
+      "n": 32,
+      "p90": 2.403319
+     }
+    },
+    "timesfm_vs_chronos": {
+     "cluster_signflip_mean": {
+      "clusters": 31,
+      "method": "monte_carlo_20000",
+      "p_two_sided": 0.219539,
+      "seed": 44
+     },
+     "day_block_bootstrap": {
+      "B": 10000,
+      "ci95": [
+       -0.088467,
+       0.691936
+      ],
+      "clusters": 31,
+      "median_ci95": [
+       -0.180847,
+       0.437807
+      ],
+      "seed": 44
+     },
+     "day_clusters": 31,
+     "direction": {
+      "chronos_hits": 15,
+      "discordant_a_only": 5,
+      "discordant_b_only": 5,
+      "timesfm_hits": 15
+     },
+     "effect": {
+      "mean_diff_pp": 0.265092,
+      "median_diff_pp": -0.020783,
+      "sd_pp": 1.171812,
+      "share_a_worse": 0.5,
+      "standardised_dz": 0.226224
+     },
+     "label": "diff = APE(timesfm) - APE(chronos), percentage points; negative = timesfm better",
+     "mean_diff_pp": 0.265092,
+     "median_diff_pp": -0.020783,
+     "n": 32,
+     "sign_test": {
+      "neg": 16,
+      "p_two_sided": 1.0,
+      "pos": 16,
+      "ties": 0
+     },
+     "sign_test_day_means": {
+      "neg": 15,
+      "p_two_sided": 1.0,
+      "pos": 16,
+      "ties": 0
+     }
+    },
+    "timesfm_vs_no_change": {
+     "cluster_signflip_mean": {
+      "clusters": 31,
+      "method": "monte_carlo_20000",
+      "p_two_sided": 0.033648,
+      "seed": 44
+     },
+     "day_block_bootstrap": {
+      "B": 10000,
+      "ci95": [
+       0.066226,
+       0.744871
+      ],
+      "clusters": 31,
+      "median_ci95": [
+       -0.062136,
+       0.616284
+      ],
+      "seed": 44
+     },
+     "day_clusters": 31,
+     "direction": {
+      "discordant_a_only": 6,
+      "discordant_b_only": 13,
+      "no_change_hits": 22,
+      "timesfm_hits": 15
+     },
+     "effect": {
+      "mean_diff_pp": 0.378226,
+      "median_diff_pp": 0.168843,
+      "sd_pp": 1.005636,
+      "share_a_worse": 0.59375,
+      "standardised_dz": 0.376106
+     },
+     "label": "diff = APE(timesfm) - APE(no_change), percentage points; negative = timesfm better",
+     "mean_diff_pp": 0.378226,
+     "median_diff_pp": 0.168843,
+     "n": 32,
+     "sign_test": {
+      "neg": 13,
+      "p_two_sided": 0.377086,
+      "pos": 19,
+      "ties": 0
+     },
+     "sign_test_day_means": {
+      "neg": 12,
+      "p_two_sided": 0.281042,
+      "pos": 19,
+      "ties": 0
+     }
+    }
    }
   },
   "24h": {
+   "chronos_pinned_revision_only": {
+    "chronos": {
+     "abs_error_usd": {
+      "max": 8878.105469,
+      "mean": 1864.543146,
+      "median": 1198.605469,
+      "p90": 4010.703906
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.468247,
+      "median_abs_pred_ret": 0.946481
+     },
+     "ape_pct": {
+      "max": 20.684277,
+      "mean": 3.696312,
+      "median": 1.988369,
+      "p90": 8.475931
+     },
+     "direction": {
+      "hits": 10,
+      "rate": 0.454545,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.269203,
+       0.653402
+      ]
+     },
+     "n": 22,
+     "signed_bias_pct": {
+      "mean": 1.280634,
+      "median": -0.258824,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 0.960999,
+      "median": 0.644363,
+      "n": 22,
+      "p90": 2.124242
+     }
+    },
+    "chronos_interval": {
+     "above_q90": 2,
+     "below_q10": 3,
+     "coverage_wilson95": [
+      0.5656,
+      0.89877
+     ],
+     "n": 22,
+     "nominal": 0.8,
+     "q10_q90_coverage": 0.772727,
+     "width_pct": {
+      "mean": 9.468188,
+      "median": 8.669332
+     }
+    },
+    "chronos_vs_no_change": {
+     "cluster_signflip_mean": {
+      "clusters": 21,
+      "method": "monte_carlo_20000",
+      "p_two_sided": 0.059747,
+      "seed": 44
+     },
+     "day_block_bootstrap": {
+      "B": 10000,
+      "ci95": [
+       0.04606,
+       1.163318
+      ],
+      "clusters": 21,
+      "median_ci95": [
+       0.19739,
+       0.923551
+      ],
+      "seed": 44
+     },
+     "day_clusters": 21,
+     "direction": {
+      "chronos_hits": 10,
+      "discordant_a_only": 4,
+      "discordant_b_only": 6,
+      "no_change_hits": 12
+     },
+     "effect": {
+      "mean_diff_pp": 0.559387,
+      "median_diff_pp": 0.466304,
+      "sd_pp": 1.341023,
+      "share_a_worse": 0.727273,
+      "standardised_dz": 0.417134
+     },
+     "label": "diff = APE(chronos) - APE(no_change), percentage points; negative = chronos better",
+     "mean_diff_pp": 0.559387,
+     "median_diff_pp": 0.466304,
+     "n": 22,
+     "sign_test": {
+      "neg": 6,
+      "p_two_sided": 0.052479,
+      "pos": 16,
+      "ties": 0
+     },
+     "sign_test_day_means": {
+      "neg": 5,
+      "p_two_sided": 0.026604,
+      "pos": 16,
+      "ties": 0
+     }
+    },
+    "cohort": {
+     "chronos_only": 0,
+     "chronos_scored": 22,
+     "matched": 22,
+     "timesfm_only": 46,
+     "timesfm_scored": 68,
+     "window": [
+      "2026-11-15T18:01:02Z",
+      "2026-12-12T00:01:05Z"
+     ]
+    },
+    "no_change": {
+     "abs_error_usd": {
+      "max": 8625.0,
+      "mean": 1576.754545,
+      "median": 782.85,
+      "p90": 3545.6
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.468247,
+      "median_abs_pred_ret": 0.0
+     },
+     "ape_pct": {
+      "max": 20.09459,
+      "mean": 3.136926,
+      "median": 1.447002,
+      "p90": 7.492956
+     },
+     "direction": {
+      "hits": 12,
+      "rate": 0.545455,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.346598,
+       0.730797
+      ]
+     },
+     "n": 22,
+     "signed_bias_pct": {
+      "mean": 1.271822,
+      "median": 0.502202,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 0.826904,
+      "median": 0.375541,
+      "n": 22,
+      "p90": 1.898685
+     }
+    },
+    "timesfm": {
+     "abs_error_usd": {
+      "max": 9778.320312,
+      "mean": 2099.262074,
+      "median": 1508.152734,
+      "p90": 4555.623438
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.468247,
+      "median_abs_pred_ret": 0.769278
+     },
+     "ape_pct": {
+      "max": 22.781605,
+      "mean": 4.214387,
+      "median": 2.52576,
+      "p90": 10.387127
+     },
+     "direction": {
+      "hits": 7,
+      "rate": 0.318182,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.163606,
+       0.526814
+      ]
+     },
+     "n": 22,
+     "signed_bias_pct": {
+      "mean": 2.469872,
+      "median": 0.944533,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 1.08687,
+      "median": 0.811619,
+      "n": 22,
+      "p90": 2.380829
+     }
+    },
+    "timesfm_vs_chronos": {
+     "cluster_signflip_mean": {
+      "clusters": 21,
+      "method": "monte_carlo_20000",
+      "p_two_sided": 0.386031,
+      "seed": 44
+     },
+     "day_block_bootstrap": {
+      "B": 10000,
+      "ci95": [
+       -0.381127,
+       1.60916
+      ],
+      "clusters": 21,
+      "median_ci95": [
+       -0.161186,
+       0.761355
+      ],
+      "seed": 44
+     },
+     "day_clusters": 21,
+     "direction": {
+      "chronos_hits": 10,
+      "discordant_a_only": 2,
+      "discordant_b_only": 5,
+      "timesfm_hits": 7
+     },
+     "effect": {
+      "mean_diff_pp": 0.518074,
+      "median_diff_pp": 0.29014,
+      "sd_pp": 2.373426,
+      "share_a_worse": 0.681818,
+      "standardised_dz": 0.218281
+     },
+     "label": "diff = APE(timesfm) - APE(chronos), percentage points; negative = timesfm better",
+     "mean_diff_pp": 0.518074,
+     "median_diff_pp": 0.29014,
+     "n": 22,
+     "sign_test": {
+      "neg": 7,
+      "p_two_sided": 0.133801,
+      "pos": 15,
+      "ties": 0
+     },
+     "sign_test_day_means": {
+      "neg": 7,
+      "p_two_sided": 0.189247,
+      "pos": 14,
+      "ties": 0
+     }
+    },
+    "timesfm_vs_no_change": {
+     "cluster_signflip_mean": {
+      "clusters": 21,
+      "method": "monte_carlo_20000",
+      "p_two_sided": 0.058797,
+      "seed": 44
+     },
+     "day_block_bootstrap": {
+      "B": 10000,
+      "ci95": [
+       0.094453,
+       2.295745
+      ],
+      "clusters": 21,
+      "median_ci95": [
+       0.043208,
+       1.006206
+      ],
+      "seed": 44
+     },
+     "day_clusters": 21,
+     "direction": {
+      "discordant_a_only": 5,
+      "discordant_b_only": 10,
+      "no_change_hits": 12,
+      "timesfm_hits": 7
+     },
+     "effect": {
+      "mean_diff_pp": 1.077461,
+      "median_diff_pp": 0.314706,
+      "sd_pp": 2.661876,
+      "share_a_worse": 0.772727,
+      "standardised_dz": 0.404775
+     },
+     "label": "diff = APE(timesfm) - APE(no_change), percentage points; negative = timesfm better",
+     "mean_diff_pp": 1.077461,
+     "median_diff_pp": 0.314706,
+     "n": 22,
+     "sign_test": {
+      "neg": 5,
+      "p_two_sided": 0.016901,
+      "pos": 17,
+      "ties": 0
+     },
+     "sign_test_day_means": {
+      "neg": 5,
+      "p_two_sided": 0.026604,
+      "pos": 16,
+      "ties": 0
+     }
+    }
+   },
    "experiment_join_rule": {
     "chronos": {
      "abs_error_usd": {
@@ -2679,18 +3735,28 @@
        },
        "definition": "Pearson r between signed error (predicted - actual return, pp) and the BTC return over the 24 h before the origin",
        "model": {
-        "ci95": [
+        "ci95_day_block": [
+         -0.500609,
+         0.336041
+        ],
+        "ci95_fisher_indicative": [
          -0.398853,
          0.308162
         ],
+        "clusters": 30,
         "n": 31,
         "r": -0.051839
        },
        "no_change": {
-        "ci95": [
+        "ci95_day_block": [
+         -0.473133,
+         0.101274
+        ],
+        "ci95_fisher_indicative": [
          -0.475731,
          0.219704
         ],
+        "clusters": 30,
         "n": 31,
         "r": -0.146002
        },
@@ -2740,33 +3806,49 @@
       ],
       "response_to_prior_move": {
        "actual": {
-        "ci95": [
+        "ci95_day_block": [
+         -0.101274,
+         0.473133
+        ],
+        "ci95_fisher_indicative": [
          -0.219704,
          0.475731
         ],
+        "clusters": 30,
         "n": 31,
         "r": 0.146002
        },
        "definition": "Pearson r of predicted return, and of actual return, with the BTC return over the 24 h before the origin",
        "predicted": {
-        "ci95": [
+        "ci95_day_block": [
+         -0.457776,
+         0.70426
+        ],
+        "ci95_fisher_indicative": [
          -0.103171,
          0.563029
         ],
+        "clusters": 30,
         "n": 31,
         "r": 0.2607
        },
        "reading": "predicted r < 0 = the model forecasts a reversal of the prior move; > 0 = it extends the move. Compare with the actual r (what BTC did)."
       },
       "return_correlation": {
-       "ci95": [
+       "ci95_day_block": [
+        -0.557553,
+        0.093125
+       ],
+       "ci95_fisher_indicative": [
         -0.564258,
         0.101388
        ],
+       "clusters": 30,
        "definition": "Pearson r between predicted and actual return",
        "n": 31,
        "r": -0.262378
       },
+      "status": "exploratory: many pattern statistics are reported; no multiplicity adjustment; day-block CIs lead, Fisher CIs are indicative only",
       "weekly": {
        "2026-W44": {
         "model_ape_median": 0.805852,
@@ -2846,18 +3928,28 @@
        },
        "definition": "Pearson r between signed error (predicted - actual return, pp) and the BTC return over the 24 h before the origin",
        "model": {
-        "ci95": [
+        "ci95_day_block": [
+         -0.705666,
+         0.135704
+        ],
+        "ci95_fisher_indicative": [
          -0.643861,
          -0.02394
         ],
+        "clusters": 30,
         "n": 31,
         "r": -0.375098
        },
        "no_change": {
-        "ci95": [
+        "ci95_day_block": [
+         -0.473133,
+         0.101274
+        ],
+        "ci95_fisher_indicative": [
          -0.475731,
          0.219704
         ],
+        "clusters": 30,
         "n": 31,
         "r": -0.146002
        },
@@ -2907,33 +3999,49 @@
       ],
       "response_to_prior_move": {
        "actual": {
-        "ci95": [
+        "ci95_day_block": [
+         -0.101274,
+         0.473133
+        ],
+        "ci95_fisher_indicative": [
          -0.219704,
          0.475731
         ],
+        "clusters": 30,
         "n": 31,
         "r": 0.146002
        },
        "definition": "Pearson r of predicted return, and of actual return, with the BTC return over the 24 h before the origin",
        "predicted": {
-        "ci95": [
+        "ci95_day_block": [
+         -0.895586,
+         0.373395
+        ],
+        "ci95_fisher_indicative": [
          -0.76262,
          -0.255839
         ],
+        "clusters": 30,
         "n": 31,
         "r": -0.559462
        },
        "reading": "predicted r < 0 = the model forecasts a reversal of the prior move; > 0 = it extends the move. Compare with the actual r (what BTC did)."
       },
       "return_correlation": {
-       "ci95": [
+       "ci95_day_block": [
+        -0.554606,
+        0.254287
+       ],
+       "ci95_fisher_indicative": [
         -0.450826,
         0.24967
        ],
+       "clusters": 30,
        "definition": "Pearson r between predicted and actual return",
        "n": 31,
        "r": -0.114829
       },
+      "status": "exploratory: many pattern statistics are reported; no multiplicity adjustment; day-block CIs lead, Fisher CIs are indicative only",
       "weekly": {
        "2026-W44": {
         "model_ape_median": 0.723158,
@@ -3114,6 +4222,304 @@
       "ties": 0
      }
     }
+   },
+   "timesfm_label_original_only": {
+    "chronos": {
+     "abs_error_usd": {
+      "max": 8878.105469,
+      "mean": 1732.134025,
+      "median": 1241.421875,
+      "p90": 3070.19375
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.654826,
+      "median_abs_pred_ret": 0.883753
+     },
+     "ape_pct": {
+      "max": 20.684277,
+      "mean": 3.190141,
+      "median": 1.966665,
+      "p90": 6.568899
+     },
+     "direction": {
+      "hits": 13,
+      "rate": 0.448276,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.284132,
+       0.62452
+      ]
+     },
+     "n": 29,
+     "signed_bias_pct": {
+      "mean": 1.090442,
+      "median": -0.01349,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 0.96063,
+      "median": 0.70649,
+      "n": 29,
+      "p90": 1.890442
+     }
+    },
+    "chronos_interval": {
+     "above_q90": 3,
+     "below_q10": 6,
+     "coverage_wilson95": [
+      0.507699,
+      0.827244
+     ],
+     "n": 29,
+     "nominal": 0.8,
+     "q10_q90_coverage": 0.689655,
+     "width_pct": {
+      "mean": 7.911542,
+      "median": 6.452219
+     }
+    },
+    "chronos_vs_no_change": {
+     "cluster_signflip_mean": {
+      "clusters": 28,
+      "method": "monte_carlo_20000",
+      "p_two_sided": 0.265487,
+      "seed": 44
+     },
+     "day_block_bootstrap": {
+      "B": 10000,
+      "ci95": [
+       -0.154261,
+       0.732839
+      ],
+      "clusters": 28,
+      "median_ci95": [
+       0.160553,
+       0.487156
+      ],
+      "seed": 44
+     },
+     "day_clusters": 28,
+     "direction": {
+      "chronos_hits": 13,
+      "discordant_a_only": 5,
+      "discordant_b_only": 8,
+      "no_change_hits": 16
+     },
+     "effect": {
+      "mean_diff_pp": 0.263744,
+      "median_diff_pp": 0.367324,
+      "sd_pp": 1.22051,
+      "share_a_worse": 0.689655,
+      "standardised_dz": 0.216093
+     },
+     "label": "diff = APE(chronos) - APE(no_change), percentage points; negative = chronos better",
+     "mean_diff_pp": 0.263744,
+     "median_diff_pp": 0.367324,
+     "n": 29,
+     "sign_test": {
+      "neg": 9,
+      "p_two_sided": 0.061428,
+      "pos": 20,
+      "ties": 0
+     },
+     "sign_test_day_means": {
+      "neg": 8,
+      "p_two_sided": 0.035698,
+      "pos": 20,
+      "ties": 0
+     }
+    },
+    "cohort": {
+     "chronos_only": 2,
+     "chronos_scored": 31,
+     "matched": 29,
+     "timesfm_only": 35,
+     "timesfm_scored": 64,
+     "window": [
+      "2026-10-31T12:01:10Z",
+      "2026-12-12T00:01:05Z"
+     ]
+    },
+    "no_change": {
+     "abs_error_usd": {
+      "max": 8625.0,
+      "mean": 1611.889655,
+      "median": 1254.0,
+      "p90": 2823.6
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.654826,
+      "median_abs_pred_ret": 0.0
+     },
+     "ape_pct": {
+      "max": 20.09459,
+      "mean": 2.926397,
+      "median": 1.682671,
+      "p90": 5.782699
+     },
+     "direction": {
+      "hits": 16,
+      "rate": 0.551724,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.37548,
+       0.715868
+      ]
+     },
+     "n": 29,
+     "signed_bias_pct": {
+      "mean": 1.258192,
+      "median": 0.713587,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 0.92102,
+      "median": 0.740724,
+      "n": 29,
+      "p90": 1.835332
+     }
+    },
+    "timesfm": {
+     "abs_error_usd": {
+      "max": 9778.320312,
+      "mean": 1993.087554,
+      "median": 1568.328125,
+      "p90": 3883.878125
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.654826,
+      "median_abs_pred_ret": 0.74592
+     },
+     "ape_pct": {
+      "max": 22.781605,
+      "mean": 3.679221,
+      "median": 2.392586,
+      "p90": 6.459454
+     },
+     "direction": {
+      "hits": 10,
+      "rate": 0.344828,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.199407,
+       0.526549
+      ]
+     },
+     "n": 29,
+     "signed_bias_pct": {
+      "mean": 2.138574,
+      "median": 0.85044,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "vol_normalised_error": {
+      "mean": 1.117848,
+      "median": 0.866508,
+      "n": 29,
+      "p90": 2.406542
+     }
+    },
+    "timesfm_vs_chronos": {
+     "cluster_signflip_mean": {
+      "clusters": 28,
+      "method": "monte_carlo_20000",
+      "p_two_sided": 0.255637,
+      "seed": 44
+     },
+     "day_block_bootstrap": {
+      "B": 10000,
+      "ci95": [
+       -0.180299,
+       1.306542
+      ],
+      "clusters": 28,
+      "median_ci95": [
+       -0.082694,
+       0.732576
+      ],
+      "seed": 44
+     },
+     "day_clusters": 28,
+     "direction": {
+      "chronos_hits": 13,
+      "discordant_a_only": 3,
+      "discordant_b_only": 6,
+      "timesfm_hits": 10
+     },
+     "effect": {
+      "mean_diff_pp": 0.489081,
+      "median_diff_pp": 0.157105,
+      "sd_pp": 2.108012,
+      "share_a_worse": 0.655172,
+      "standardised_dz": 0.23201
+     },
+     "label": "diff = APE(timesfm) - APE(chronos), percentage points; negative = timesfm better",
+     "mean_diff_pp": 0.489081,
+     "median_diff_pp": 0.157105,
+     "n": 29,
+     "sign_test": {
+      "neg": 10,
+      "p_two_sided": 0.136046,
+      "pos": 19,
+      "ties": 0
+     },
+     "sign_test_day_means": {
+      "neg": 10,
+      "p_two_sided": 0.184933,
+      "pos": 18,
+      "ties": 0
+     }
+    },
+    "timesfm_vs_no_change": {
+     "cluster_signflip_mean": {
+      "clusters": 28,
+      "method": "monte_carlo_20000",
+      "p_two_sided": 0.068997,
+      "seed": 44
+     },
+     "day_block_bootstrap": {
+      "B": 10000,
+      "ci95": [
+       0.037127,
+       1.656768
+      ],
+      "clusters": 28,
+      "median_ci95": [
+       0.010786,
+       0.771739
+      ],
+      "seed": 44
+     },
+     "day_clusters": 28,
+     "direction": {
+      "discordant_a_only": 7,
+      "discordant_b_only": 13,
+      "no_change_hits": 16,
+      "timesfm_hits": 10
+     },
+     "effect": {
+      "mean_diff_pp": 0.752824,
+      "median_diff_pp": 0.25309,
+      "sd_pp": 2.291048,
+      "share_a_worse": 0.724138,
+      "standardised_dz": 0.328594
+     },
+     "label": "diff = APE(timesfm) - APE(no_change), percentage points; negative = timesfm better",
+     "mean_diff_pp": 0.752824,
+     "median_diff_pp": 0.25309,
+     "n": 29,
+     "sign_test": {
+      "neg": 8,
+      "p_two_sided": 0.02412,
+      "pos": 21,
+      "ties": 0
+     },
+     "sign_test_day_means": {
+      "neg": 8,
+      "p_two_sided": 0.035698,
+      "pos": 20,
+      "ties": 0
+     }
+    }
    }
   }
  },
@@ -3143,52 +4549,52 @@
    },
    "bands_calibration": {
     "counts": {
-     "Excellent": 0,
-     "Good": 4,
-     "Middle": 4,
-     "Poor": 4,
+     "Q1_best": 0,
+     "Q2": 4,
+     "Q3": 4,
+     "Q4_worst": 4,
      "unclassified_no_vol": 0
     },
     "n": 12,
     "share": {
-     "Excellent": 0.0,
-     "Good": 0.333333,
-     "Middle": 0.333333,
-     "Poor": 0.333333,
+     "Q1_best": 0.0,
+     "Q2": 0.333333,
+     "Q3": 0.333333,
+     "Q4_worst": 0.333333,
      "unclassified_no_vol": 0.0
     }
    },
    "bands_holdout": {
     "counts": {
-     "Excellent": 4,
-     "Good": 8,
-     "Middle": 2,
-     "Poor": 6,
+     "Q1_best": 4,
+     "Q2": 8,
+     "Q3": 2,
+     "Q4_worst": 6,
      "unclassified_no_vol": 0
     },
     "n": 20,
     "share": {
-     "Excellent": 0.2,
-     "Good": 0.4,
-     "Middle": 0.1,
-     "Poor": 0.3,
+     "Q1_best": 0.2,
+     "Q2": 0.4,
+     "Q3": 0.1,
+     "Q4_worst": 0.3,
      "unclassified_no_vol": 0.0
     }
    },
    "baseline_bands_holdout": {
     "counts": {
-     "Excellent": 6,
-     "Good": 7,
-     "Middle": 2,
-     "Poor": 5,
+     "Q1_best": 6,
+     "Q2": 7,
+     "Q3": 2,
+     "Q4_worst": 5,
      "unclassified_no_vol": 0
     },
     "n": 20,
     "share": {
-     "Excellent": 0.3,
-     "Good": 0.35,
-     "Middle": 0.1,
-     "Poor": 0.25,
+     "Q1_best": 0.3,
+     "Q2": 0.35,
+     "Q3": 0.1,
+     "Q4_worst": 0.25,
      "unclassified_no_vol": 0.0
     }
    },
@@ -3229,6 +4635,88 @@
      "median": 0.712573,
      "n": 32,
      "p90": 2.280604
+    }
+   },
+   "by_configuration_segment": {
+    "revision_pinned": {
+     "abs_error_usd": {
+      "max": 7323.554688,
+      "mean": 1427.152276,
+      "median": 663.535156,
+      "p90": 3097.0875
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.680672,
+      "median_abs_pred_ret": 0.68905
+     },
+     "ape_pct": {
+      "max": 16.62272,
+      "mean": 2.802123,
+      "median": 1.177222,
+      "p90": 6.145726
+     },
+     "direction": {
+      "hits": 12,
+      "rate": 0.521739,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.329627,
+       0.707628
+      ]
+     },
+     "n": 23,
+     "signed_bias_pct": {
+      "mean": 1.359984,
+      "median": 0.815364,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "status": "estimate",
+     "vol_normalised_error": {
+      "mean": 1.079527,
+      "median": 0.479007,
+      "n": 23,
+      "p90": 2.902903
+     }
+    },
+    "revision_unpinned": {
+     "abs_error_usd": {
+      "max": 1557.4375,
+      "mean": 1003.816319,
+      "median": 1294.390625,
+      "p90": 1528.4125
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.407621,
+      "median_abs_pred_ret": 0.315557
+     },
+     "ape_pct": {
+      "max": 1.998996,
+      "mean": 1.353483,
+      "median": 1.758348,
+      "p90": 1.949504
+     },
+     "direction": {
+      "hits": 3,
+      "rate": 0.333333,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.120584,
+       0.645798
+      ]
+     },
+     "n": 9,
+     "signed_bias_pct": {
+      "mean": 0.558093,
+      "median": 1.024026,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "status": "insufficient (n < 20): descriptive only",
+     "vol_normalised_error": {
+      "mean": 0.991872,
+      "median": 1.187164,
+      "n": 9,
+      "p90": 1.631964
+     }
     }
    },
    "by_trend": {
@@ -3492,18 +4980,28 @@
      },
      "definition": "Pearson r between signed error (predicted - actual return, pp) and the BTC return over the 24 h before the origin",
      "model": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.46887,
+       0.154484
+      ],
+      "ci95_fisher_indicative": [
        -0.457052,
        0.230137
       ],
+      "clusters": 31,
       "n": 32,
       "r": -0.128901
      },
      "no_change": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.472494,
+       -0.027559
+      ],
+      "ci95_fisher_indicative": [
        -0.520995,
        0.149089
       ],
+      "clusters": 31,
       "n": 32,
       "r": -0.210551
      },
@@ -3553,33 +5051,49 @@
     ],
     "response_to_prior_move": {
      "actual": {
-      "ci95": [
+      "ci95_day_block": [
+       0.027559,
+       0.472494
+      ],
+      "ci95_fisher_indicative": [
        -0.149089,
        0.520995
       ],
+      "clusters": 31,
       "n": 32,
       "r": 0.210551
      },
      "definition": "Pearson r of predicted return, and of actual return, with the BTC return over the 24 h before the origin",
      "predicted": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.348821,
+       0.714953
+      ],
+      "ci95_fisher_indicative": [
        -0.059819,
        0.583677
       ],
+      "clusters": 31,
       "n": 32,
       "r": 0.295029
      },
      "reading": "predicted r < 0 = the model forecasts a reversal of the prior move; > 0 = it extends the move. Compare with the actual r (what BTC did)."
     },
     "return_correlation": {
-     "ci95": [
+     "ci95_day_block": [
+      -0.481632,
+      0.339294
+     ],
+     "ci95_fisher_indicative": [
       -0.369798,
       0.32723
      ],
+     "clusters": 31,
      "definition": "Pearson r between predicted and actual return",
      "n": 32,
      "r": -0.024228
     },
+    "status": "exploratory: many pattern statistics are reported; no multiplicity adjustment; day-block CIs lead, Fisher CIs are indicative only",
     "weekly": {
      "2026-W44": {
       "model_ape_median": 0.27591,
@@ -3895,18 +5409,28 @@
      },
      "definition": "Pearson r between signed error (predicted - actual return, pp) and the BTC return over the 24 h before the origin",
      "model": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.431937,
+       0.14543
+      ],
+      "ci95_fisher_indicative": [
        -0.425788,
        0.171246
       ],
+      "clusters": 40,
       "n": 42,
       "r": -0.13997
      },
      "no_change": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.429384,
+       0.003258
+      ],
+      "ci95_fisher_indicative": [
        -0.485879,
        0.096736
       ],
+      "clusters": 40,
       "n": 42,
       "r": -0.213472
      },
@@ -3956,33 +5480,49 @@
     ],
     "response_to_prior_move": {
      "actual": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.003258,
+       0.429384
+      ],
+      "ci95_fisher_indicative": [
        -0.096736,
        0.485879
       ],
+      "clusters": 40,
       "n": 42,
       "r": 0.213472
      },
      "definition": "Pearson r of predicted return, and of actual return, with the BTC return over the 24 h before the origin",
      "predicted": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.277712,
+       0.661582
+      ],
+      "ci95_fisher_indicative": [
        -0.044746,
        0.524781
       ],
+      "clusters": 40,
       "n": 42,
       "r": 0.262759
      },
      "reading": "predicted r < 0 = the model forecasts a reversal of the prior move; > 0 = it extends the move. Compare with the actual r (what BTC did)."
     },
     "return_correlation": {
-     "ci95": [
+     "ci95_day_block": [
+      -0.350391,
+      0.392608
+     ],
+     "ci95_fisher_indicative": [
       -0.256411,
       0.349986
      ],
+     "clusters": 40,
      "definition": "Pearson r between predicted and actual return",
      "n": 42,
      "r": 0.051537
     },
+    "status": "exploratory: many pattern statistics are reported; no multiplicity adjustment; day-block CIs lead, Fisher CIs are indicative only",
     "weekly": {
      "2026-W44": {
       "model_ape_median": 0.404198,
@@ -4068,52 +5608,52 @@
    },
    "bands_calibration": {
     "counts": {
-     "Excellent": 2,
-     "Good": 3,
-     "Middle": 3,
-     "Poor": 4,
+     "Q1_best": 2,
+     "Q2": 3,
+     "Q3": 3,
+     "Q4_worst": 4,
      "unclassified_no_vol": 0
     },
     "n": 12,
     "share": {
-     "Excellent": 0.166667,
-     "Good": 0.25,
-     "Middle": 0.25,
-     "Poor": 0.333333,
+     "Q1_best": 0.166667,
+     "Q2": 0.25,
+     "Q3": 0.25,
+     "Q4_worst": 0.333333,
      "unclassified_no_vol": 0.0
     }
    },
    "bands_holdout": {
     "counts": {
-     "Excellent": 5,
-     "Good": 6,
-     "Middle": 3,
-     "Poor": 5,
+     "Q1_best": 5,
+     "Q2": 6,
+     "Q3": 3,
+     "Q4_worst": 5,
      "unclassified_no_vol": 0
     },
     "n": 19,
     "share": {
-     "Excellent": 0.263158,
-     "Good": 0.315789,
-     "Middle": 0.157895,
-     "Poor": 0.263158,
+     "Q1_best": 0.263158,
+     "Q2": 0.315789,
+     "Q3": 0.157895,
+     "Q4_worst": 0.263158,
      "unclassified_no_vol": 0.0
     }
    },
    "baseline_bands_holdout": {
     "counts": {
-     "Excellent": 9,
-     "Good": 2,
-     "Middle": 5,
-     "Poor": 3,
+     "Q1_best": 9,
+     "Q2": 2,
+     "Q3": 5,
+     "Q4_worst": 3,
      "unclassified_no_vol": 0
     },
     "n": 19,
     "share": {
-     "Excellent": 0.473684,
-     "Good": 0.105263,
-     "Middle": 0.263158,
-     "Poor": 0.157895,
+     "Q1_best": 0.473684,
+     "Q2": 0.105263,
+     "Q3": 0.263158,
+     "Q4_worst": 0.157895,
      "unclassified_no_vol": 0.0
     }
    },
@@ -4154,6 +5694,88 @@
      "median": 0.740724,
      "n": 31,
      "p90": 1.950579
+    }
+   },
+   "by_configuration_segment": {
+    "revision_pinned": {
+     "abs_error_usd": {
+      "max": 8878.105469,
+      "mean": 1864.543146,
+      "median": 1198.605469,
+      "p90": 4010.703906
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.468247,
+      "median_abs_pred_ret": 0.946481
+     },
+     "ape_pct": {
+      "max": 20.684277,
+      "mean": 3.696312,
+      "median": 1.988369,
+      "p90": 8.475931
+     },
+     "direction": {
+      "hits": 10,
+      "rate": 0.454545,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.269203,
+       0.653402
+      ]
+     },
+     "n": 22,
+     "signed_bias_pct": {
+      "mean": 1.280634,
+      "median": -0.258824,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "status": "estimate",
+     "vol_normalised_error": {
+      "mean": 0.960999,
+      "median": 0.644363,
+      "n": 22,
+      "p90": 2.124242
+     }
+    },
+    "revision_unpinned": {
+     "abs_error_usd": {
+      "max": 3607.017187,
+      "mean": 1620.665104,
+      "median": 1454.671875,
+      "p90": 2938.584687
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 2.66889,
+      "median_abs_pred_ret": 0.378587
+     },
+     "ape_pct": {
+      "max": 5.473089,
+      "mean": 2.271019,
+      "median": 1.979334,
+      "p90": 4.312354
+     },
+     "direction": {
+      "hits": 3,
+      "rate": 0.333333,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.120584,
+       0.645798
+      ]
+     },
+     "n": 9,
+     "signed_bias_pct": {
+      "mean": 1.410317,
+      "median": 1.77856,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "status": "insufficient (n < 20): descriptive only",
+     "vol_normalised_error": {
+      "mean": 1.10148,
+      "median": 0.943399,
+      "n": 9,
+      "p90": 1.915095
+     }
     }
    },
    "by_trend": {
@@ -4370,18 +5992,28 @@
      },
      "definition": "Pearson r between signed error (predicted - actual return, pp) and the BTC return over the 24 h before the origin",
      "model": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.500609,
+       0.336041
+      ],
+      "ci95_fisher_indicative": [
        -0.398853,
        0.308162
       ],
+      "clusters": 30,
       "n": 31,
       "r": -0.051839
      },
      "no_change": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.473133,
+       0.101274
+      ],
+      "ci95_fisher_indicative": [
        -0.475731,
        0.219704
       ],
+      "clusters": 30,
       "n": 31,
       "r": -0.146002
      },
@@ -4431,33 +6063,49 @@
     ],
     "response_to_prior_move": {
      "actual": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.101274,
+       0.473133
+      ],
+      "ci95_fisher_indicative": [
        -0.219704,
        0.475731
       ],
+      "clusters": 30,
       "n": 31,
       "r": 0.146002
      },
      "definition": "Pearson r of predicted return, and of actual return, with the BTC return over the 24 h before the origin",
      "predicted": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.457776,
+       0.70426
+      ],
+      "ci95_fisher_indicative": [
        -0.103171,
        0.563029
       ],
+      "clusters": 30,
       "n": 31,
       "r": 0.2607
      },
      "reading": "predicted r < 0 = the model forecasts a reversal of the prior move; > 0 = it extends the move. Compare with the actual r (what BTC did)."
     },
     "return_correlation": {
-     "ci95": [
+     "ci95_day_block": [
+      -0.557553,
+      0.093125
+     ],
+     "ci95_fisher_indicative": [
       -0.564258,
       0.101388
      ],
+     "clusters": 30,
      "definition": "Pearson r between predicted and actual return",
      "n": 31,
      "r": -0.262378
     },
+    "status": "exploratory: many pattern statistics are reported; no multiplicity adjustment; day-block CIs lead, Fisher CIs are indicative only",
     "weekly": {
      "2026-W44": {
       "model_ape_median": 0.805852,
@@ -4773,18 +6421,28 @@
      },
      "definition": "Pearson r between signed error (predicted - actual return, pp) and the BTC return over the 24 h before the origin",
      "model": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.390744,
+       0.311435
+      ],
+      "ci95_fisher_indicative": [
        -0.33553,
        0.287084
       ],
+      "clusters": 38,
       "n": 40,
       "r": -0.026824
      },
      "no_change": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.377029,
+       0.136214
+      ],
+      "ci95_fisher_indicative": [
        -0.404505,
        0.212138
       ],
+      "clusters": 38,
       "n": 40,
       "r": -0.106403
      },
@@ -4834,33 +6492,49 @@
     ],
     "response_to_prior_move": {
      "actual": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.136214,
+       0.377029
+      ],
+      "ci95_fisher_indicative": [
        -0.212138,
        0.404505
       ],
+      "clusters": 38,
       "n": 40,
       "r": 0.106403
      },
      "definition": "Pearson r of predicted return, and of actual return, with the BTC return over the 24 h before the origin",
      "predicted": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.336626,
+       0.619665
+      ],
+      "ci95_fisher_indicative": [
        -0.102461,
        0.494206
       ],
+      "clusters": 38,
       "n": 40,
       "r": 0.215941
      },
      "reading": "predicted r < 0 = the model forecasts a reversal of the prior move; > 0 = it extends the move. Compare with the actual r (what BTC did)."
     },
     "return_correlation": {
-     "ci95": [
+     "ci95_day_block": [
+      -0.477295,
+      0.157148
+     ],
+     "ci95_fisher_indicative": [
       -0.483099,
       0.116876
      ],
+     "clusters": 38,
      "definition": "Pearson r between predicted and actual return",
      "n": 40,
      "r": -0.201987
     },
+    "status": "exploratory: many pattern statistics are reported; no multiplicity adjustment; day-block CIs lead, Fisher CIs are indicative only",
     "weekly": {
      "2026-W44": {
       "model_ape_median": 0.448623,
@@ -4946,52 +6620,52 @@
    },
    "bands_calibration": {
     "counts": {
-     "Excellent": 15,
-     "Good": 12,
-     "Middle": 10,
-     "Poor": 12,
+     "Q1_best": 15,
+     "Q2": 12,
+     "Q3": 10,
+     "Q4_worst": 12,
      "unclassified_no_vol": 0
     },
     "n": 49,
     "share": {
-     "Excellent": 0.306122,
-     "Good": 0.244898,
-     "Middle": 0.204082,
-     "Poor": 0.244898,
+     "Q1_best": 0.306122,
+     "Q2": 0.244898,
+     "Q3": 0.204082,
+     "Q4_worst": 0.244898,
      "unclassified_no_vol": 0.0
     }
    },
    "bands_holdout": {
     "counts": {
-     "Excellent": 5,
-     "Good": 6,
-     "Middle": 3,
-     "Poor": 6,
+     "Q1_best": 5,
+     "Q2": 6,
+     "Q3": 3,
+     "Q4_worst": 6,
      "unclassified_no_vol": 0
     },
     "n": 20,
     "share": {
-     "Excellent": 0.25,
-     "Good": 0.3,
-     "Middle": 0.15,
-     "Poor": 0.3,
+     "Q1_best": 0.25,
+     "Q2": 0.3,
+     "Q3": 0.15,
+     "Q4_worst": 0.3,
      "unclassified_no_vol": 0.0
     }
    },
    "baseline_bands_holdout": {
     "counts": {
-     "Excellent": 6,
-     "Good": 7,
-     "Middle": 2,
-     "Poor": 5,
+     "Q1_best": 6,
+     "Q2": 7,
+     "Q3": 2,
+     "Q4_worst": 5,
      "unclassified_no_vol": 0
     },
     "n": 20,
     "share": {
-     "Excellent": 0.3,
-     "Good": 0.35,
-     "Middle": 0.1,
-     "Poor": 0.25,
+     "Q1_best": 0.3,
+     "Q2": 0.35,
+     "Q3": 0.1,
+     "Q4_worst": 0.25,
      "unclassified_no_vol": 0.0
     }
    },
@@ -5032,6 +6706,88 @@
      "median": 0.510147,
      "n": 69,
      "p90": 1.763105
+    }
+   },
+   "by_configuration_segment": {
+    "label_non_original": {
+     "abs_error_usd": {
+      "max": 1021.742188,
+      "mean": 503.674479,
+      "median": 492.09375,
+      "p90": 986.707031
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 0.449694,
+      "median_abs_pred_ret": 0.160477
+     },
+     "ape_pct": {
+      "max": 1.257219,
+      "mean": 0.633866,
+      "median": 0.624678,
+      "p90": 1.236722
+     },
+     "direction": {
+      "hits": 3,
+      "rate": 0.5,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.187616,
+       0.812384
+      ]
+     },
+     "n": 6,
+     "signed_bias_pct": {
+      "mean": 0.187995,
+      "median": 0.277165,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "status": "insufficient (n < 20): descriptive only",
+     "vol_normalised_error": {
+      "mean": 0.47412,
+      "median": 0.440072,
+      "n": 6,
+      "p90": 0.951138
+     }
+    },
+    "label_original": {
+     "abs_error_usd": {
+      "max": 7888.996094,
+      "mean": 1073.829985,
+      "median": 650.484375,
+      "p90": 2326.51875
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.143474,
+      "median_abs_pred_ret": 0.234171
+     },
+     "ape_pct": {
+      "max": 17.906137,
+      "mean": 1.767235,
+      "median": 1.043853,
+      "p90": 3.769228
+     },
+     "direction": {
+      "hits": 29,
+      "rate": 0.460317,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.343089,
+       0.582107
+      ]
+     },
+     "n": 63,
+     "signed_bias_pct": {
+      "mean": 0.770677,
+      "median": 0.108092,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "status": "estimate",
+     "vol_normalised_error": {
+      "mean": 0.939337,
+      "median": 0.583213,
+      "n": 63,
+      "p90": 1.948229
+     }
     }
    },
    "by_trend": {
@@ -5238,18 +6994,28 @@
      },
      "definition": "Pearson r between signed error (predicted - actual return, pp) and the BTC return over the 24 h before the origin",
      "model": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.567401,
+       0.044751
+      ],
+      "ci95_fisher_indicative": [
        -0.506561,
        -0.075439
       ],
+      "clusters": 67,
       "n": 69,
       "r": -0.306645
      },
      "no_change": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.421047,
+       -0.00372
+      ],
+      "ci95_fisher_indicative": [
        -0.428718,
        0.02418
       ],
+      "clusters": 67,
       "n": 69,
       "r": -0.213724
      },
@@ -5299,33 +7065,49 @@
     ],
     "response_to_prior_move": {
      "actual": {
-      "ci95": [
+      "ci95_day_block": [
+       0.00372,
+       0.421047
+      ],
+      "ci95_fisher_indicative": [
        -0.02418,
        0.428718
       ],
+      "clusters": 67,
       "n": 69,
       "r": 0.213724
      },
      "definition": "Pearson r of predicted return, and of actual return, with the BTC return over the 24 h before the origin",
      "predicted": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.801248,
+       0.297464
+      ],
+      "ci95_fisher_indicative": [
        -0.622346,
        -0.241452
       ],
+      "clusters": 67,
       "n": 69,
       "r": -0.452286
      },
      "reading": "predicted r < 0 = the model forecasts a reversal of the prior move; > 0 = it extends the move. Compare with the actual r (what BTC did)."
     },
     "return_correlation": {
-     "ci95": [
+     "ci95_day_block": [
+      -0.492941,
+      0.054005
+     ],
+     "ci95_fisher_indicative": [
       -0.470302,
       -0.027941
      ],
+     "clusters": 67,
      "definition": "Pearson r between predicted and actual return",
      "n": 69,
      "r": -0.262883
     },
+    "status": "exploratory: many pattern statistics are reported; no multiplicity adjustment; day-block CIs lead, Fisher CIs are indicative only",
     "weekly": {
      "2026-W36": {
       "model_ape_median": 0.241521,
@@ -5681,18 +7463,28 @@
      },
      "definition": "Pearson r between signed error (predicted - actual return, pp) and the BTC return over the 24 h before the origin",
      "model": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.54922,
+       -0.021957
+      ],
+      "ci95_fisher_indicative": [
        -0.493412,
        -0.135414
       ],
+      "clusters": 94,
       "n": 97,
       "r": -0.326053
      },
      "no_change": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.389107,
+       -0.008405
+      ],
+      "ci95_fisher_indicative": [
        -0.397851,
        -0.016782
       ],
+      "clusters": 94,
       "n": 97,
       "r": -0.215506
      },
@@ -5742,33 +7534,49 @@
     ],
     "response_to_prior_move": {
      "actual": {
-      "ci95": [
+      "ci95_day_block": [
+       0.008405,
+       0.389107
+      ],
+      "ci95_fisher_indicative": [
        0.016782,
        0.397851
       ],
+      "clusters": 94,
       "n": 97,
       "r": 0.215506
      },
      "definition": "Pearson r of predicted return, and of actual return, with the BTC return over the 24 h before the origin",
      "predicted": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.773813,
+       0.064488
+      ],
+      "ci95_fisher_indicative": [
        -0.620044,
        -0.3102
       ],
+      "clusters": 94,
       "n": 97,
       "r": -0.479952
      },
      "reading": "predicted r < 0 = the model forecasts a reversal of the prior move; > 0 = it extends the move. Compare with the actual r (what BTC did)."
     },
     "return_correlation": {
-     "ci95": [
+     "ci95_day_block": [
+      -0.430121,
+      0.082615
+     ],
+     "ci95_fisher_indicative": [
       -0.388131,
       -0.005287
      ],
+     "clusters": 94,
      "definition": "Pearson r between predicted and actual return",
      "n": 97,
      "r": -0.204517
     },
+    "status": "exploratory: many pattern statistics are reported; no multiplicity adjustment; day-block CIs lead, Fisher CIs are indicative only",
     "weekly": {
      "2026-W36": {
       "model_ape_median": 0.241521,
@@ -5894,52 +7702,52 @@
    },
    "bands_calibration": {
     "counts": {
-     "Excellent": 13,
-     "Good": 12,
-     "Middle": 13,
-     "Poor": 11,
+     "Q1_best": 13,
+     "Q2": 12,
+     "Q3": 13,
+     "Q4_worst": 11,
      "unclassified_no_vol": 0
     },
     "n": 49,
     "share": {
-     "Excellent": 0.265306,
-     "Good": 0.244898,
-     "Middle": 0.265306,
-     "Poor": 0.22449,
+     "Q1_best": 0.265306,
+     "Q2": 0.244898,
+     "Q3": 0.265306,
+     "Q4_worst": 0.22449,
      "unclassified_no_vol": 0.0
     }
    },
    "bands_holdout": {
     "counts": {
-     "Excellent": 4,
-     "Good": 4,
-     "Middle": 6,
-     "Poor": 5,
+     "Q1_best": 4,
+     "Q2": 4,
+     "Q3": 6,
+     "Q4_worst": 5,
      "unclassified_no_vol": 0
     },
     "n": 19,
     "share": {
-     "Excellent": 0.210526,
-     "Good": 0.210526,
-     "Middle": 0.315789,
-     "Poor": 0.263158,
+     "Q1_best": 0.210526,
+     "Q2": 0.210526,
+     "Q3": 0.315789,
+     "Q4_worst": 0.263158,
      "unclassified_no_vol": 0.0
     }
    },
    "baseline_bands_holdout": {
     "counts": {
-     "Excellent": 9,
-     "Good": 2,
-     "Middle": 5,
-     "Poor": 3,
+     "Q1_best": 9,
+     "Q2": 2,
+     "Q3": 5,
+     "Q4_worst": 3,
      "unclassified_no_vol": 0
     },
     "n": 19,
     "share": {
-     "Excellent": 0.473684,
-     "Good": 0.105263,
-     "Middle": 0.263158,
-     "Poor": 0.157895,
+     "Q1_best": 0.473684,
+     "Q2": 0.105263,
+     "Q3": 0.263158,
+     "Q4_worst": 0.157895,
      "unclassified_no_vol": 0.0
     }
    },
@@ -5980,6 +7788,88 @@
      "median": 0.62713,
      "n": 68,
      "p90": 1.735207
+    }
+   },
+   "by_configuration_segment": {
+    "label_non_original": {
+     "abs_error_usd": {
+      "max": 3828.907812,
+      "mean": 2109.023828,
+      "median": 2132.171875,
+      "p90": 3381.640156
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.236602,
+      "median_abs_pred_ret": 1.06885
+     },
+     "ape_pct": {
+      "max": 5.809773,
+      "mean": 3.378108,
+      "median": 3.633496,
+      "p90": 5.56365
+     },
+     "direction": {
+      "hits": 0,
+      "rate": 0.0,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0,
+       0.489891
+      ]
+     },
+     "n": 4,
+     "signed_bias_pct": {
+      "mean": 2.239293,
+      "median": 2.712515,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "status": "insufficient (n < 20): descriptive only",
+     "vol_normalised_error": {
+      "mean": 1.236067,
+      "median": 1.116659,
+      "n": 4,
+      "p90": 2.080664
+     }
+    },
+    "label_original": {
+     "abs_error_usd": {
+      "max": 9778.320312,
+      "mean": 1479.896851,
+      "median": 1153.839844,
+      "p90": 2518.8875
+     },
+     "amplitude": {
+      "median_abs_actual_ret": 1.263141,
+      "median_abs_pred_ret": 0.316003
+     },
+     "ape_pct": {
+      "max": 22.781605,
+      "mean": 2.37513,
+      "median": 1.467487,
+      "p90": 4.180212
+     },
+     "direction": {
+      "hits": 25,
+      "rate": 0.390625,
+      "rule": "UP if predicted return > 0 (both experiments)",
+      "wilson95": [
+       0.280556,
+       0.513081
+      ]
+     },
+     "n": 64,
+     "signed_bias_pct": {
+      "mean": 0.988943,
+      "median": 0.473505,
+      "note": "(predicted - actual) / actual; positive = over-prediction"
+     },
+     "status": "estimate",
+     "vol_normalised_error": {
+      "mean": 0.923762,
+      "median": 0.722405,
+      "n": 64,
+      "p90": 1.850386
+     }
     }
    },
    "by_trend": {
@@ -6186,18 +8076,28 @@
      },
      "definition": "Pearson r between signed error (predicted - actual return, pp) and the BTC return over the 24 h before the origin",
      "model": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.642228,
+       0.128518
+      ],
+      "ci95_fisher_indicative": [
        -0.542135,
        -0.120381
       ],
+      "clusters": 66,
       "n": 68,
       "r": -0.348795
      },
      "no_change": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.38126,
+       0.117631
+      ],
+      "ci95_fisher_indicative": [
        -0.359868,
        0.109038
       ],
+      "clusters": 66,
       "n": 68,
       "r": -0.132841
      },
@@ -6247,33 +8147,49 @@
     ],
     "response_to_prior_move": {
      "actual": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.117631,
+       0.38126
+      ],
+      "ci95_fisher_indicative": [
        -0.109038,
        0.359868
       ],
+      "clusters": 66,
       "n": 68,
       "r": 0.132841
      },
      "definition": "Pearson r of predicted return, and of actual return, with the BTC return over the 24 h before the origin",
      "predicted": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.875823,
+       0.270706
+      ],
+      "ci95_fisher_indicative": [
        -0.693838,
        -0.353215
       ],
+      "clusters": 66,
       "n": 68,
       "r": -0.545685
      },
      "reading": "predicted r < 0 = the model forecasts a reversal of the prior move; > 0 = it extends the move. Compare with the actual r (what BTC did)."
     },
     "return_correlation": {
-     "ci95": [
+     "ci95_day_block": [
+      -0.520661,
+      0.239053
+     ],
+     "ci95_fisher_indicative": [
       -0.37565,
       0.090969
      ],
+     "clusters": 66,
      "definition": "Pearson r between predicted and actual return",
      "n": 68,
      "r": -0.150725
     },
+    "status": "exploratory: many pattern statistics are reported; no multiplicity adjustment; day-block CIs lead, Fisher CIs are indicative only",
     "weekly": {
      "2026-W36": {
       "model_ape_median": 0.537727,
@@ -6629,18 +8545,28 @@
      },
      "definition": "Pearson r between signed error (predicted - actual return, pp) and the BTC return over the 24 h before the origin",
      "model": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.602805,
+       0.077541
+      ],
+      "ci95_fisher_indicative": [
        -0.500368,
        -0.137991
       ],
+      "clusters": 91,
       "n": 94,
       "r": -0.331344
      },
      "no_change": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.321819,
+       0.119404
+      ],
+      "ci95_fisher_indicative": [
        -0.305302,
        0.095274
       ],
+      "clusters": 91,
       "n": 94,
       "r": -0.109456
      },
@@ -6690,33 +8616,49 @@
     ],
     "response_to_prior_move": {
      "actual": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.119404,
+       0.321819
+      ],
+      "ci95_fisher_indicative": [
        -0.095274,
        0.305302
       ],
+      "clusters": 91,
       "n": 94,
       "r": 0.109456
      },
      "definition": "Pearson r of predicted return, and of actual return, with the BTC return over the 24 h before the origin",
      "predicted": {
-      "ci95": [
+      "ci95_day_block": [
+       -0.853105,
+       0.104959
+      ],
+      "ci95_fisher_indicative": [
        -0.682815,
        -0.399833
       ],
+      "clusters": 91,
       "n": 94,
       "r": -0.557301
      },
      "reading": "predicted r < 0 = the model forecasts a reversal of the prior move; > 0 = it extends the move. Compare with the actual r (what BTC did)."
     },
     "return_correlation": {
-     "ci95": [
+     "ci95_day_block": [
+      -0.500245,
+      0.226304
+     ],
+     "ci95_fisher_indicative": [
       -0.340399,
       0.056317
      ],
+     "clusters": 91,
      "definition": "Pearson r between predicted and actual return",
      "n": 94,
      "r": -0.147989
     },
+    "status": "exploratory: many pattern statistics are reported; no multiplicity adjustment; day-block CIs lead, Fisher CIs are indicative only",
     "weekly": {
      "2026-W36": {
       "model_ape_median": 0.537727,
@@ -6853,5 +8795,5 @@
   ],
   "status": "not measurable"
  },
- "version": "qui44-scorecard-2"
+ "version": "qui44-scorecard-3"
 }

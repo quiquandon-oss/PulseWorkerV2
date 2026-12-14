@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { classifyRow, buildRegimeScorecard, buildDailyRegimeReport, populationCheck, calibrationBins, clusterBootstrap, wilson,
-  handleRegimeScorecardRoute, COVERAGE_CLASSES } from '../glm/scorecard.js';
+  handleRegimeScorecardRoute, COVERAGE_CLASSES, scorable, validDate } from '../glm/scorecard.js';
 
 const FX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'qui16-lanes-2026-12-14.json');
 const raw = readFileSync(FX);
@@ -103,6 +103,31 @@ describe('fail closed', () => {
     const rs = mut((r) => fn(r[active]));
     expect(classifyRow(rs[active])).toMatchObject({ coverage: 'unavailable', reason });
   });
+  // ChatGPT f20b072a §1: a missing / null term must never be read as 0 or slip through a NaN comparison.
+  const setLane = (r, lane, v) => { const L = JSON.parse(r.lanes_json); const l = L.lanes.find((x) => x.lane === lane); l.validity = 'valid'; if (v === undefined) delete l.term; else l.term = v; r.lanes_json = JSON.stringify(L); };
+  const setG = (r, v) => { const L = JSON.parse(r.lanes_json); if (v === undefined) delete L.glm.raw_term; else L.glm.raw_term = v; r.lanes_json = JSON.stringify(L); };
+  it.each([
+    ['valid non-regime lane, term missing', (r) => setLane(r, 'macrogeo', undefined), 'missing_lane_field'],
+    ['valid non-regime lane, term null', (r) => setLane(r, 'positioning', null), 'missing_lane_field'],
+    ['valid non-regime lane, term NaN', (r) => setLane(r, 'foufi', NaN), 'missing_lane_field'],
+    ['glm.raw_term missing', (r) => setG(r, undefined), 'missing_glm_term'],
+    ['glm.raw_term null', (r) => setG(r, null), 'missing_glm_term'],
+  ])('%s -> unavailable, not verified, in no score denominator', (_, fn, reason) => {
+    const rs = mut((r) => fn(r[active]));
+    const c = classifyRow(rs[active]);
+    expect(c).toMatchObject({ coverage: 'unavailable', reason, verified: false });
+    expect(scorable({ ...c, resolved: true })).toBe(false);
+    const clean = buildRegimeScorecard(ROWS, { now: NOW, B: 200 }).buckets.bearish.secondary_all_ticks;
+    const sc = buildRegimeScorecard(rs, { now: NOW, B: 200 });
+    const b = sc.buckets.bearish.secondary_all_ticks;
+    expect(b.scored).toBe(clean.scored - 1);
+    expect(b.scores.n).toBe(clean.scored - 1);
+    expect(sc.objective_60pct.n).toBe(buildRegimeScorecard(ROWS, { now: NOW, B: 200 }).objective_60pct.n - 1);
+  });
+  it('a NaN replay output can never pass the gate', () => {
+    const rs = mut((r) => { const L = JSON.parse(r[active].lanes_json); L.caps.total = 0.1; r[active].baseline_p_up = Number.NaN; r[active].lanes_json = JSON.stringify(L); });
+    expect(classifyRow(rs[active])).toMatchObject({ coverage: 'unavailable', verified: false });
+  });
   it('a deleted tick is reported as a missing slot', () => {
     const rs = ROWS.filter((_, i) => i !== active);
     expect(populationCheck(rs.map(classifyRow)).missing_3h_slots).toEqual([new Date(Math.floor(ROWS[active].prediction_ts / 10800e3) * 10800e3).toISOString()]);
@@ -151,7 +176,20 @@ describe('daily report', () => {
     expect(Object.keys(d)).toEqual(expect.arrayContaining(['data_as_of_utc', 'report_generated_utc', 'outcome_cutoff_utc']));
     expect(d.D_guard.latest_record).toMatchObject({ n: 8, off: false, origins_until_minN: 22 });
   });
-  it('an invalid date is refused', () => { expect(buildDailyRegimeReport(ROWS, { date: 'x' }).ok).toBe(false); });
+  it('an invalid or impossible date is refused', () => {
+    for (const d of ['x', '2026-02-30', '2026-13-01', '2026-12-32']) expect(buildDailyRegimeReport(ROWS, { date: d }).ok).toBe(false);
+    expect(validDate('2026-12-13')).toBe(true);
+  });
+  // ChatGPT f20b072a §2: versions are never mixed, also in the daily outcomes section.
+  it('a resolved, replayable glm-regime-1 row resolving on the report date is not scored', () => {
+    const v1 = ROWS.find((r) => r.prediction_ts === Date.parse('2026-12-04T15:01:15.864Z'));
+    expect(classifyRow(v1)).toMatchObject({ coverage: 'version_excluded', verified: true });
+    expect(v1.realized_up === 0 || v1.realized_up === 1).toBe(true);
+    const rs = ROWS.map((r) => ({ ...r, resolved_ts: r === v1 ? Date.parse('2026-12-05T15:05:00Z') : r.resolved_ts }));
+    const rep = buildDailyRegimeReport(rs, { date: '2026-12-05', now: NOW });
+    expect(rep.E_outcomes.resolved_during_day.map((x) => x.prediction_ts)).not.toContain('2026-12-04T15:01:15.864Z');
+    expect(rep.E_outcomes.resolved_not_scored).toContainEqual({ prediction_ts: '2026-12-04T15:01:15.864Z', coverage: 'version_excluded', reason: 'regime:glm-regime-1' });
+  });
 });
 
 describe('route', () => {
@@ -166,9 +204,24 @@ describe('route', () => {
   it('daily view defaults to yesterday (UTC)', async () => {
     expect((await (await get('?view=daily', env(ROWS))).json()).date).toBe('2026-12-13');
   });
+  it('at the row cap: newest rows kept, output marked INCOMPLETE, uncovered dates refused', async () => {
+    const cap = 40; // emulate the cap: the DB returns the newest cap + 1 rows
+    const desc = ROWS.slice().sort((a, b) => b.prediction_ts - a.prediction_ts).slice(0, cap + 1);
+    const e = { DB: { prepare: () => ({ bind: () => ({ all: async () => ({ results: desc }) }) }) } };
+    const { regimeScorecardRead } = await import('../glm/scorecard.js');
+    const read = await regimeScorecardRead(e, { limit: cap });
+    expect(read.truncated).toBe(true); expect(read.rows).toHaveLength(cap);
+    expect(read.rows[read.rows.length - 1].prediction_ts).toBe(desc[0].prediction_ts);   // newest kept
+    const sc = buildRegimeScorecard(read.rows, { now: NOW, B: 200, truncated: true });
+    expect(sc.complete).toBe(false); expect(sc.incomplete).toMatch(/^INCOMPLETE/);
+    expect(sc.pipeline.missing_3h_slots).toEqual([]);
+    expect(buildDailyRegimeReport(read.rows, { date: '2026-12-13', now: NOW, truncated: true }).complete).toBe(false);
+    expect(buildDailyRegimeReport(read.rows, { date: '2026-12-05', now: NOW, truncated: true })).toMatchObject({ ok: false });
+  });
   it('bad input -> 400; failed read -> 503 unavailable; other paths -> null', async () => {
     expect((await get('?view=nope', env([]))).status).toBe(400);
     expect((await get('?view=daily&date=2026-1-1', env([]))).status).toBe(400);
+    expect((await get('?view=daily&date=2026-02-30', env([]))).status).toBe(400);
     const bad = { DB: { prepare: () => { throw new Error('boom'); } } };
     const r = await get('', bad); expect(r.status).toBe(503); expect((await r.json()).unavailable).toMatch(/read failed/);
     expect(await handleRegimeScorecardRoute(new Request('https://w/api/glm/status'), {}, new URL('https://w/api/glm/status'))).toBeNull();

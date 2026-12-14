@@ -12,7 +12,7 @@ Specification: QUI-16 comments 7901f45d, cc3819d3 (v2) and 2dcddeb9 (v2.1). Evid
 | none, or `view=scorecard` | Full scorecard. Optional `seed` (default 7) and `b` (bootstrap replicates, 200-10000, default 10000). |
 | `view=daily&date=YYYY-MM-DD` | Daily report for that UTC day (default: yesterday). |
 
-- **Read-only.** One bounded D1 read (at most 3000 ledger rows from the population start), joined to `predictions`, `glm_adjustment_lanes` and `glm_regime`.
+- **Read-only.** One bounded D1 read (the newest 3000 ledger rows from the population start; at the cap the output says INCOMPLETE and gives the period it covers), joined to `predictions`, `glm_adjustment_lanes` and `glm_regime`.
 - **Private.** `Cache-Control: private, no-store`; it never goes through the GLM edge cache.
 - **Fail closed.** A failed read answers 503 `unavailable`, never 0.
 
@@ -24,7 +24,7 @@ It adds no table, no migration, no cron and no frontend.
 ## Rules implemented (from the specification)
 
 - **Population.** Starts at 2026-12-04 15:00 UTC: the first scheduled tick after the regime lane deploy (`6254ec6`, Deploy Worker run 47341006210). It checks every expected 3-hour slot for missing or duplicate rows. A deploy or dashboard change outside GitHub Actions is not observable.
-- **Replay gate.** Each row is replayed with `composeLanes()` from its own lane record. A difference of more than 1e-9, or a missing field, makes the row `unavailable`.
+- **Replay gate.** Each row is replayed with `composeLanes()` from its own lane record. Every term read must be a finite number (a missing or null term is never read as 0), and the replay output must be finite before it is compared. A difference of more than 1e-9, or a missing field, makes the row `unavailable` and not verified.
 - **Regime-only counterfactual.** A replay with g = 0 and every non-regime term set to 0. The language-model increment is a difference of score deltas, not causal attribution.
 - **Versions are never mixed.** Rows written under another `GLM_REGIME_VERSION` or `GLM_LANES_VERSION` are `version_excluded`.
 - **Cohorts.**

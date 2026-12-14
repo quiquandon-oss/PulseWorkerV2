@@ -69,14 +69,17 @@ export function classifyRow(row) {
   if (!num(row.baseline_p_up)) return fail('missing_baseline_p_up');
   if (!num(row.final_p_up)) return fail('missing_final_p_up');
   if (!L.caps || !num(L.caps.total)) return fail('missing_caps_total');
-  if (!L.glm || (L.glm.raw_term != null && !num(L.glm.raw_term))) return fail('missing_glm_term');
-  if (L.lanes.some((l) => !l || !l.lane || (l.term != null && !num(l.term)) || !l.validity)) return fail('missing_lane_field');
+  // Every term the composition reads must be a finite number: a missing or null term is never read as 0 (ChatGPT f20b072a §1).
+  if (!L.glm || !num(L.glm.raw_term)) return fail('missing_glm_term');
+  if (L.lanes.some((l) => !l || !l.lane || !num(l.term) || !l.validity)) return fail('missing_lane_field');
   // Replay gate (all recorded terms). allowFlip = false: GLM_ALLOW_FLIP default; a served flip would fail here, never be approximated.
-  const g = L.glm.raw_term || 0;
+  const g = L.glm.raw_term;
   const full = composeLanes({ baseline_p_up: row.baseline_p_up, g, lanes: L.lanes, totalCap: L.caps.total, allowFlip: false });
-  if (Math.abs(full.final_p_up - row.final_p_up) > SCORECARD_LIMITS.replayTol) return fail('replay_mismatch_gt_1e-9');
-  out.verified = true;
   const cf = composeLanes({ baseline_p_up: row.baseline_p_up, g: 0, lanes: L.lanes.map((l) => (l.lane === 'regime' ? l : { ...l, term: 0 })), totalCap: L.caps.total, allowFlip: false });
+  // Finite outputs are required BEFORE the comparison: |NaN - x| > tol is false and would otherwise pass the gate.
+  if (![full.final_p_up, full.applied, cf.final_p_up, cf.applied].every(num)) return fail('replay_non_finite');
+  if (!(Math.abs(full.final_p_up - row.final_p_up) <= SCORECARD_LIMITS.replayTol)) return fail('replay_mismatch_gt_1e-9');
+  out.verified = true;
   Object.assign(out, { p0: row.baseline_p_up, final: row.final_p_up, regime_only: cf.final_p_up, applied: full.applied, g: r6(g),
     flip_capped: full.flip_capped, total_capped: full.total_capped,
     lane_capped: num(reg.p_a) && num(reg.would_term) ? Math.abs(reg.p_a - row.baseline_p_up) > Math.abs(reg.would_term) + 1e-6 : false });
@@ -91,11 +94,14 @@ export function classifyRow(row) {
   if (reg.state === 'neutral' || reg.state === 'mixed') return Object.assign(out, { coverage: 'neutral_or_mixed', reason: reg.state });
   // directional from here
   if (reg.term === 0 && (ar === 'direction_switched_off' || ar === 'direction_disabled_config')) return Object.assign(out, { coverage: 'direction_off', reason: ar });
-  if (reg.term === 0 && (ar === 'no_baseline' || ar === 'no_fit')) return Object.assign(out, { coverage: 'unavailable', reason: 'regime_abstain:' + ar });
+  if (reg.term === 0 && (ar === 'no_baseline' || ar === 'no_fit')) return Object.assign(out, { coverage: 'unavailable', reason: 'regime_abstain:' + ar, verified: false });
   if (full.flip_capped) return Object.assign(out, { coverage: 'no_flip_boundary_capped', reason: 'flip_capped' });
   if (full.applied === 0) return Object.assign(out, { coverage: 'zero_applied_other', reason: reg.term === 0 ? 'regime_term_zero' : full.raw === 0 ? 'terms_cancel' : 'other' });
   return Object.assign(out, { coverage: 'applied', reason: full.reason });
 }
+
+// The only rows that enter any score: replay-verified, same versions, not unavailable, outcome known.
+export const scorable = (c) => c.verified === true && c.resolved === true && c.coverage !== 'unavailable' && c.coverage !== 'version_excluded';
 
 // Mutually exclusive safeguard path of a regime-active row (552bffab); lane_capped is an overlapping attribute.
 export function safeguardPath(c) {
@@ -178,7 +184,7 @@ function countBy(rows, f) { const o = {}; for (const r of rows) { const k = f(r)
 
 function cohortBlock(rows, cohort, opts) {
   const ticks = rows.length;
-  const scored = rows.filter((c) => c.verified && c.resolved && c.coverage !== 'version_excluded' && c.coverage !== 'unavailable');
+  const scored = rows.filter(scorable);
   const pending = rows.filter((c) => !c.resolved).length;
   const cov = Object.fromEntries(COVERAGE_CLASSES.map((k) => [k, 0]));
   const reasons = {};
@@ -219,8 +225,16 @@ function header(rows, now) {
 }
 
 // Full scorecard over the population (descriptive only).
-export function buildRegimeScorecard(rows, { now = Date.now(), seed = SCORECARD_LIMITS.defaultSeed, B = SCORECARD_LIMITS.bootstrapB, start = SCORECARD_POPULATION_START, truncated = false, override = null } = {}) {
+// At the row cap only the newest rows were read: the population then starts at the first slot read, and the output says so.
+function capStart(sorted, start, truncated) {
+  if (!truncated || !sorted.length) return { start, incomplete: null };
+  const s = Math.max(start, Math.ceil(sorted[0].prediction_ts / H3) * H3);
+  return { start: s, incomplete: `INCOMPLETE: row cap ${SCORECARD_LIMITS.rows} reached; rows before ${iso(s)} were not read, so this covers ${iso(s)} onward only` };
+}
+
+export function buildRegimeScorecard(rows, { now = Date.now(), seed = SCORECARD_LIMITS.defaultSeed, B = SCORECARD_LIMITS.bootstrapB, start: start0 = SCORECARD_POPULATION_START, truncated = false, override = null } = {}) {
   const sorted = (rows || []).slice().sort((a, b) => a.prediction_ts - b.prediction_ts);
+  const { start, incomplete } = capStart(sorted, start0, truncated);
   const all = sorted.map((r) => ({ ...classifyRow(r), y: r.realized_up }));
   const pop = all.filter((c) => num(c.prediction_ts) && c.prediction_ts >= start);
   const buckets = {};
@@ -229,9 +243,9 @@ export function buildRegimeScorecard(rows, { now = Date.now(), seed = SCORECARD_
     buckets[b] = { primary_09utc_origins: cohortBlock(rs.filter((c) => c.origin), 'primary_09utc_origins', { seed, B }),
       secondary_all_ticks: cohortBlock(rs, 'secondary_all_ticks', { seed, B }) };
   }
-  const scoredAll = pop.filter((c) => c.verified && c.resolved && c.coverage !== 'version_excluded' && c.coverage !== 'unavailable');
+  const scoredAll = pop.filter(scorable);
   return { ok: true, version: SCORECARD_VERSION, lanes_version: GLM_LANES_VERSION, regime_version: GLM_REGIME_VERSION, descriptive_only: true,
-    ...header(sorted, now), truncated, seed, B,
+    complete: !incomplete, ...(incomplete ? { incomplete } : {}), ...header(sorted, now), truncated, seed, B,
     pipeline: { ...populationCheck(all, { start }), unavailable: countBy(pop.filter((c) => c.coverage === 'unavailable'), (c) => c.reason),
       read_errors_rows: pop.filter((c) => c.read_errors > 0).length, regime_audit_failures: pop.filter((c) => c.regime_audit).length,
       origin_flag_missing: pop.filter((c) => c.origin_known === false).length,
@@ -243,11 +257,16 @@ export function buildRegimeScorecard(rows, { now = Date.now(), seed = SCORECARD_
 }
 
 // Daily report for one UTC day (spec 7901f45d §2 + cc3819d3 §3). Pending rows are listed, never scored.
-export function buildDailyRegimeReport(rows, { date, now = Date.now(), start = SCORECARD_POPULATION_START, override = null, truncated = false } = {}) {
+export const validDate = (date) => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && num(Date.parse(date + 'T00:00:00Z'))
+  && new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) === date;   // rejects 2026-02-30, 2026-13-01
+
+export function buildDailyRegimeReport(rows, { date, now = Date.now(), start: start0 = SCORECARD_POPULATION_START, override = null, truncated = false } = {}) {
   const sorted = (rows || []).slice().sort((a, b) => a.prediction_ts - b.prediction_ts);
+  if (!validDate(date)) return { ok: false, error: 'invalid date' };
   const d0 = Date.parse(date + 'T00:00:00Z');
-  if (!num(d0)) return { ok: false, error: 'invalid date' };
   const d1 = d0 + DAY;
+  const { start, incomplete } = capStart(sorted, start0, truncated);
+  if (incomplete && d0 < start) return { ok: false, error: 'date not covered: ' + incomplete };
   const all = sorted.map((r) => ({ ...classifyRow(r), y: r.realized_up, resolved_ts: r.resolved_ts ?? null, created_ts: r.created_ts ?? null }));
   const day = all.filter((c) => c.prediction_ts >= d0 && c.prediction_ts < d1);
   const expected = []; for (let s = Math.max(d0, start); s < d1 && s <= now; s += H3) expected.push(s);
@@ -261,9 +280,10 @@ export function buildDailyRegimeReport(rows, { date, now = Date.now(), start = S
     regime_term: c.regime ? c.regime.term : null, lane_capped: c.lane_capped ?? null, flip_capped: c.flip_capped ?? null, lm_term: c.g ?? null,
     applied: c.applied ?? null, final: c.final ?? null, regime_only: c.regime_only ?? null, safeguard_path: safeguardPath(c),
     outcome: c.resolved ? c.y : 'pending' });
-  const resolvedToday = all.filter((c) => num(c.resolved_ts) && c.resolved_ts >= d0 && c.resolved_ts < d1 && c.verified)
+  const resolvedInDay = all.filter((c) => num(c.resolved_ts) && c.resolved_ts >= d0 && c.resolved_ts < d1);
+  const resolvedToday = resolvedInDay.filter(scorable)
     .map((c) => ({ prediction_ts: iso(c.prediction_ts), origin: c.origin, realized_up: c.y, brier_baseline: r6(brier(c.p0, c.y)), brier_served: r6(brier(c.final, c.y)), brier_regime_only: r6(brier(c.regime_only, c.y)) }));
-  return { ok: true, version: SCORECARD_VERSION, descriptive_only: true, date, ...header(sorted, now), truncated,
+  return { ok: true, version: SCORECARD_VERSION, descriptive_only: true, date, complete: !incomplete, ...(incomplete ? { incomplete } : {}), ...header(sorted, now), truncated,
     A_pipeline: { expected_ticks: expected.length, written_ticks: day.length, lane_rows: day.filter((c) => c.reason !== 'missing_lane_row').length,
       missing_slots: expected.filter((s) => !have[s]).map(iso), duplicate_slots: Object.keys(have).filter((k) => have[k] > 1).map((k) => iso(Number(k))),
       origin_09utc: originRow ? iso(originRow.prediction_ts) : null, regime_audit_failures: day.filter((c) => c.regime_audit).length,
@@ -273,6 +293,7 @@ export function buildDailyRegimeReport(rows, { date, now = Date.now(), start = S
     D_guard: { rule: GLM_REGIME_GUARD, manual_override_GLM_REGIME_DIRECTIONS: override,
       latest_record: guard ? { direction: last.bucket, ...guard, origins_until_minN: Math.max(0, GLM_REGIME_GUARD.minN - (guard.n || 0)), note: 'arithmetic at one origin per day, not a forecast' } : null },
     E_outcomes: { resolved_during_day: resolvedToday,
+      resolved_not_scored: resolvedInDay.filter((c) => !scorable(c)).map((c) => ({ prediction_ts: iso(c.prediction_ts), coverage: c.coverage, reason: c.reason })),
       pending: all.filter((c) => c.prediction_ts >= start && !c.resolved).map((c) => ({ prediction_ts: iso(c.prediction_ts), target_utc: iso(c.prediction_ts + DAY), coverage: c.coverage })) } };
 }
 
@@ -287,10 +308,11 @@ export async function regimeScorecardRead(env, { start = SCORECARD_POPULATION_ST
      LEFT JOIN glm_adjustment_lanes l ON l.coin = a.coin AND l.horizon_hours = a.horizon_hours AND l.prediction_ts = a.prediction_ts
      LEFT JOIN glm_regime g ON g.coin = a.coin AND g.horizon_hours = a.horizon_hours AND g.prediction_ts = a.prediction_ts AND g.regime_version = ?
      WHERE a.coin = 'BTC' AND a.horizon_hours = 24 AND a.chosen_variant IS NOT 'staging_probe' AND a.prediction_ts >= ?
-     ORDER BY a.prediction_ts ASC LIMIT ?`,
+     ORDER BY a.prediction_ts DESC LIMIT ?`,
   ).bind(GLM_REGIME_VERSION, start, limit + 1).all();
-  const rows = r.results || [];
-  return { rows: rows.slice(0, limit), truncated: rows.length > limit };
+  // Newest rows first, so that at the cap the report stays current and the OLDEST rows are the ones left out (stated, never silent).
+  const rows = (r.results || []).slice(0, limit).reverse();
+  return { rows, truncated: (r.results || []).length > limit };
 }
 
 const PRIVATE_HEADERS = { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' };
@@ -306,8 +328,9 @@ export async function handleRegimeScorecardRoute(request, env, url, corsHeaders 
     const { rows, truncated } = await regimeScorecardRead(env);
     if (view === 'daily') {
       const date = url.searchParams.get('date') || dayOf(now - DAY);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return send({ ok: false, error: 'invalid date' }, 400);
-      return send(buildDailyRegimeReport(rows, { date, now, override, truncated }));
+      if (!validDate(date)) return send({ ok: false, error: 'invalid date' }, 400);
+      const rep = buildDailyRegimeReport(rows, { date, now, override, truncated });
+      return send(rep, rep.ok ? 200 : 422);
     }
     if (view !== 'scorecard') return send({ ok: false, error: 'invalid view' }, 400);
     const int = (k, d, lo, hi) => { const v = parseInt(url.searchParams.get(k) || '', 10); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };

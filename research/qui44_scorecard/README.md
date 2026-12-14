@@ -16,13 +16,13 @@ Research only. The scorer reads a frozen extract and writes `out/`. No productio
 | What is evaluated | Every stored EXP-004 and EXP-008 forecast, from the first record (TimesFM 2026-09-06; Chronos 2026-10-30) to the extract date |
 | Assets / horizons | BTC; 12 h and 24 h (the only ones either experiment ever stored) |
 | Not evaluable | LINK, ETH, SOL, HYPE; 1 h and 4 h. No V2 record exists. Coverage of these is **not** claimed. |
-| Owner decision (2026-12-14) | QUI-44 to be evaluated on CryptoPulse V2 data, "based on the history since active in V2" |
+| Owner decision (2026-12-14, reconfirmed after the ChatGPT review) | QUI-44 is evaluated on CryptoPulse V2 data, "based on the history since active in V2". No CryptoPredict X / QUI-38 evaluation path is in scope. |
 
-**Reuse for CryptoPredict X (open question for the owner):**
+**Reuse for CryptoPredict X (not claimed):**
 - The *evaluator* is model-agnostic. It needs, per forecast: origin, issue time, target, price at origin, forecast, optional quantiles, and a price series.
 - Whether the *data* can stand in for CryptoPredict X depends on compatibility evidence this folder does not have: the same model versions, context length, input series and cadence, and the same issue pipeline as the QUI-38 production records.
 - Until that is shown, this is V2 evidence only.
-- A CryptoPredict X evaluation path (QUI-38 production records, 1 h / 4 h / 24 h, supported assets) is not built here. It is pending the owner's decision on scope.
+- A CryptoPredict X evaluation path (QUI-38 production records, 1 h / 4 h / 24 h, supported assets) is out of scope by owner decision (2026-12-14).
 
 ### Data lineage (frozen 2026-12-14; hashes in `SHA256SUMS`; sources in `extract/PROVENANCE.json`)
 
@@ -253,7 +253,7 @@ Ranked by measured impact on the primary cohort. Every model change needs its ow
 
 ## 11. Changes from v1 (after the ChatGPT review, 2026-12-14)
 
-1. **Label and scope.** The report is labelled CryptoPulse V2 evidence. The CryptoPredict X reuse question is stated as open (§1).
+1. **Label and scope.** The report is labelled CryptoPulse V2 evidence. The owner reconfirmed CryptoPulse V2 scope; no CryptoPredict X path (§1).
 2. **Join.** v1 used the first price at or after the target within 185 min; v2 uses the nearest price within ±5 min. About half of the v1 joins were the row 3 h late. The old rule is kept as a sensitivity.
 3. **Stale records.** Now excluded from the primary score and reported separately and as a sensitivity.
 4. **Duplicate audit.** An audit trail is kept, and population precedence is explicit.

@@ -45,7 +45,12 @@ INFERENCE_BACKEND = "torch-cpu"
 CONTEXT_LENGTH = 128                      # same as EXP-004, so both models see the same inputs
 RECENT_CADENCE_WINDOW = 60                # same as EXP-004
 DEDUP_TOLERANCE_MS = 60000                # same as EXP-004
-QUANTILE_LEVELS = [0.1, 0.5, 0.9]         # all are Chronos-2 training quantiles: no interpolation
+QUANTILE_LEVELS = [0.1, 0.5, 0.9]         # headline quantiles (frozen EXP-008 plan); unchanged
+# QUI-45: all 21 quantile levels Chronos-2 was trained on (config.chronos_config.quantiles of the pinned
+# revision), stored for every forecast step. They come from the same single model call as the headline values,
+# which are a slice of the same output, so forecast_median / forecast_q10 / forecast_q90 are unchanged.
+FULL_QUANTILE_LEVELS = [0.01, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5,
+                        0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 0.99]
 FEATURES_USED = "univariate: btc_price only, no covariates"
 MAX_ANCHOR_AGE_MS = 48 * 3600000          # do not forecast from an origin older than this (no backfill)
 LOAD_ATTEMPTS = 3
@@ -171,18 +176,37 @@ def runtime_versions():
     return out
 
 
-def forecast_point(pipeline, context_prices, horizon_steps):
-    """Returns (median, q10, q90) of the last forecast step. Chronos-2's point forecast is
-    its median (predict_quantiles returns the median as the 'mean')."""
+def forecast_quantiles(pipeline, context_prices, horizon_steps):
+    """One model call. Returns (median, q10, q90, path): the headline values of the last step, and `path`,
+    one list of FULL_QUANTILE_LEVELS values per forecast step (step 1 .. horizon_steps).
+
+    Fails closed (raises) when the model's training-quantile metadata is missing, or does not include every
+    level in FULL_QUANTILE_LEVELS, so no interpolated, clamped or unverified quantile is ever stored."""
     import numpy as np
+    trained = getattr(pipeline, "quantiles", None)
+    if trained is None:
+        raise RuntimeError("model exposes no training quantiles: cannot verify the stored quantile levels")
+    if not set(FULL_QUANTILE_LEVELS).issubset({round(float(q), 6) for q in trained}):
+        raise RuntimeError(f"model training quantiles {list(trained)} do not include all of {FULL_QUANTILE_LEVELS}")
     quantiles, _ = pipeline.predict_quantiles(
         [np.asarray(context_prices, dtype="float32")],
         prediction_length=horizon_steps,
-        quantile_levels=QUANTILE_LEVELS,
+        quantile_levels=FULL_QUANTILE_LEVELS,
     )
-    last = quantiles[0][0, -1, :]          # (n_variates=1, horizon, quantiles) -> final step
-    q10, q50, q90 = (float(v) for v in last)
-    return q50, q10, q90
+    arr = quantiles[0][0]                  # (n_variates=1, horizon, quantiles) -> (horizon, quantiles)
+    if tuple(arr.shape) != (horizon_steps, len(FULL_QUANTILE_LEVELS)):
+        raise RuntimeError(f"unexpected quantile output shape {tuple(arr.shape)}")
+    path = [[float(v) for v in step] for step in arr]
+    last = path[-1]
+    q10, q50, q90 = (last[FULL_QUANTILE_LEVELS.index(q)] for q in QUANTILE_LEVELS)
+    return q50, q10, q90, path
+
+
+def forecast_point(pipeline, context_prices, horizon_steps):
+    """Returns (median, q10, q90) of the last forecast step. Chronos-2's point forecast is
+    its median (predict_quantiles returns the median as the 'mean')."""
+    median, q10, q90, _ = forecast_quantiles(pipeline, context_prices, horizon_steps)
+    return median, q10, q90
 
 
 # ---------------------------------------------------------------- run
@@ -253,7 +277,7 @@ def make_forecasts(store, d1, pipeline_loader, now_ms, code_sha=None):
             context = [p for _, p in hist[-CONTEXT_LENGTH:]]
             step_ms = median_delta_ms(hist)
             steps = max(1, round(h * 3600000 / step_ms))
-            median, q10, q90 = forecast_point(pipeline, context, steps)
+            median, q10, q90, path = forecast_quantiles(pipeline, context, steps)
             ret = (median - last_price) / last_price * 100
             prev = hist[-2][1]
             last_tick_ret = (last_price - prev) / prev * 100
@@ -270,6 +294,9 @@ def make_forecasts(store, d1, pipeline_loader, now_ms, code_sha=None):
                 "model_revision_resolved": resolved_revision,
                 "inference_backend": INFERENCE_BACKEND, "runtime": versions, "quantile_levels": QUANTILE_LEVELS,
                 "context_length": len(context), "forecast_horizon_steps": steps, "step_ms": step_ms,
+                # QUI-45, additive: quantile_path[k] holds the FULL_QUANTILE_LEVELS values for step k+1, at
+                # input_end_ts + (k+1) * step_ms. The last step is the headline forecast above.
+                "quantile_path_levels": FULL_QUANTILE_LEVELS, "quantile_path": path,
                 "context_sha256": hashlib.sha256(json.dumps(context).encode()).hexdigest(),
                 "features_used": FEATURES_USED,
                 "anchor": {"source": "experiment_4_timesfm", "timesfm_ts": int(a["ts"]), "timesfm_target_ts": int(a["target_ts"])},

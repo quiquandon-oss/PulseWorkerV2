@@ -29,7 +29,9 @@ FORECAST_FIELDS = ("id", "coin", "horizon_hours", "issued_ts", "input_end_ts", "
                    "forecast_median", "forecast_q10", "forecast_q90", "quantile_levels", "predicted_return_pct",
                    "direction", "last_tick_return_pct", "persistence_direction", "model_id", "model_version",
                    "model_revision", "model_revision_resolved", "context_length", "forecast_horizon_steps",
-                   "context_sha256", "code_sha", "inference_backend")
+                   "context_sha256", "code_sha", "inference_backend",
+                   # QUI-45, additive (forecasts made after the change only; older files lack them)
+                   "step_ms", "quantile_path_levels", "quantile_path")
 # Copied verbatim from each resolution file.
 RESOLUTION_FIELDS = ("actual_price", "actual_return_pct", "actual_direction", "correct", "persistence_correct",
                      "absolute_error", "signed_error", "resolution_price_ts", "resolved_ts")

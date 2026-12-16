@@ -20,7 +20,7 @@
    "with_gaps": []
   },
   "binance_oi_archive": {
-   "complete": 68,
+   "complete": 69,
    "files": {
     "2026-10-08": "43e220f6400fefd897939ff9eddaefaa04383ae9f90ae61b539ffdcb30eb4c63",
     "2026-10-09": "e72681a67d992f975d340fda4929b01736e40e177d4e8eaa24327c58dfe90dc3",
@@ -89,13 +89,14 @@
     "2026-12-11": "45625f753ed57a2c2e81261d25d9b64cc8f706b87fd7a9ab3b52cfd591007bfc",
     "2026-12-12": "f80a5e9643ab253c110cd0c9808d4567c02ac55a43b488be41714b587a388700",
     "2026-12-13": "b5454757496d9a7da7ae9f02208c5efcdd2fcf12d717c36d60a62b522a922473",
-    "2026-12-14": "3a2980f459b7daf1b6a5db67688814d1bae5ebe144f5ff4a6a373d762d72d344"
+    "2026-12-14": "3a2980f459b7daf1b6a5db67688814d1bae5ebe144f5ff4a6a373d762d72d344",
+    "2026-12-15": "04228504420236cf23501ecba74b0e1ea887e3d5f72b166a6600fa2e071d87e5"
    },
    "first": "2026-10-08",
-   "last": "2026-12-14",
-   "latest_complete": "2026-12-14",
-   "observations": 39168,
-   "partitions": 68,
+   "last": "2026-12-15",
+   "latest_complete": "2026-12-15",
+   "observations": 39744,
+   "partitions": 69,
    "retention": "archive keeps daily files back to 2021-12; no expiry is documented",
    "stale": false,
    "units": {

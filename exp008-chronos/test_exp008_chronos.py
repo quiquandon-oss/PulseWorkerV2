@@ -65,6 +65,9 @@ def series(n=200, end=T0, start_price=100000.0, step=10.0):
 
 class FakePipeline:
     """Returns quantiles whose median is `factor` x the last context value at every step."""
+    quantiles = [0.01, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5,
+                 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 0.99]     # Chronos-2 training levels
+
     def __init__(self, factor=1.01):
         self.factor, self.calls = factor, []
 
@@ -337,3 +340,16 @@ def test_resolved_model_revision_is_none_without_a_cached_snapshot(monkeypatch, 
     assert rx.resolved_model_revision() is None
     hub.snapshot_download = lambda *a, **k: str(tmp_path / "snapshots" / ("b" * 40))
     assert rx.resolved_model_revision() == "b" * 40
+
+
+def test_fails_closed_when_the_model_exposes_no_training_quantiles(tmp_path):
+    class NoMetadata(FakePipeline):
+        quantiles = None
+    with pytest.raises(RuntimeError, match="no training quantiles"):
+        rx.forecast_quantiles(NoMetadata(), [100000.0 + i for i in range(128)], 4)
+    d1 = FakeD1()
+    pts = series()
+    d1.prices(pts)
+    d1.anchor(12, T0, pts[-2][1]); d1.anchor(24, T0, pts[-2][1])
+    assert run(tmp_path, d1, NoMetadata(), T0 + 3 * H) != 0                 # run fails, nothing written
+    assert files(tmp_path, "forecasts") == []

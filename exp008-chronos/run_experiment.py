@@ -180,11 +180,13 @@ def forecast_quantiles(pipeline, context_prices, horizon_steps):
     """One model call. Returns (median, q10, q90, path): the headline values of the last step, and `path`,
     one list of FULL_QUANTILE_LEVELS values per forecast step (step 1 .. horizon_steps).
 
-    Refuses (raises) when the model was not trained on every level in FULL_QUANTILE_LEVELS, so no
-    interpolated or clamped quantile is ever stored."""
+    Fails closed (raises) when the model's training-quantile metadata is missing, or does not include every
+    level in FULL_QUANTILE_LEVELS, so no interpolated, clamped or unverified quantile is ever stored."""
     import numpy as np
     trained = getattr(pipeline, "quantiles", None)
-    if trained is not None and not set(FULL_QUANTILE_LEVELS).issubset({round(float(q), 6) for q in trained}):
+    if trained is None:
+        raise RuntimeError("model exposes no training quantiles: cannot verify the stored quantile levels")
+    if not set(FULL_QUANTILE_LEVELS).issubset({round(float(q), 6) for q in trained}):
         raise RuntimeError(f"model training quantiles {list(trained)} do not include all of {FULL_QUANTILE_LEVELS}")
     quantiles, _ = pipeline.predict_quantiles(
         [np.asarray(context_prices, dtype="float32")],

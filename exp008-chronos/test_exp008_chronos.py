@@ -73,8 +73,10 @@ class FakePipeline:
         ctx = np.asarray(inputs[0])
         self.calls.append((len(ctx), prediction_length, list(quantile_levels)))
         last = float(ctx[-1]) * self.factor
-        q = np.tile(np.array([last * 0.99, last, last * 1.01], dtype="float32"), (1, prediction_length, 1))
-        return [q], [q[..., 1]]
+        # monotone in the level: q10 = 0.99x, median = 1x, q90 = 1.01x of `last` (as before), others in between
+        row = np.array([last * (1 + (q - 0.5) / 40) for q in quantile_levels], dtype="float32")
+        q = np.tile(row, (1, prediction_length, 1))
+        return [q], [q[..., list(quantile_levels).index(0.5)]]
 
 
 def run(store, d1, pipe, now):
@@ -214,21 +216,65 @@ def test_unresolvable_forecast_stays_pending(tmp_path):
 # ------------------------------------------------------------------ real Chronos-2 code, tiny random model
 
 def test_real_chronos2_pipeline_shapes_with_a_tiny_random_model():
+    pipe = _tiny_chronos2(rx.FULL_QUANTILE_LEVELS)
+    median, q10, q90 = rx.forecast_point(pipe, [100000.0 + i for i in range(128)], 4)
+    # random weights: only the plumbing is checked (finite floats from the final step), not quantile order
+    import math
+    assert all(isinstance(v, float) and math.isfinite(v) for v in (median, q10, q90))
+
+
+def _tiny_chronos2(qs):
     torch = pytest.importorskip("torch")
     chronos = pytest.importorskip("chronos")
     from chronos.chronos2.config import Chronos2CoreConfig
     from chronos.chronos2.model import Chronos2Model
     torch.manual_seed(0)
-    qs = [round(0.05 * i, 2) for i in range(1, 20)]
     cfg = Chronos2CoreConfig(d_model=32, d_ff=64, num_layers=1, num_heads=2, d_kv=16, dropout_rate=0.0,
                              chronos_config={"context_length": 256, "input_patch_size": 16, "output_patch_size": 16,
                                              "input_patch_stride": 16, "quantiles": qs, "max_output_patches": 4,
                                              "use_reg_token": True})
-    pipe = chronos.Chronos2Pipeline(Chronos2Model(cfg).eval())
-    median, q10, q90 = rx.forecast_point(pipe, [100000.0 + i for i in range(128)], 4)
-    # random weights: only the plumbing is checked (finite floats from the final step), not quantile order
-    import math
-    assert all(isinstance(v, float) and math.isfinite(v) for v in (median, q10, q90))
+    return chronos.Chronos2Pipeline(Chronos2Model(cfg).eval())
+
+
+def test_full_quantile_path_leaves_the_headline_values_unchanged_on_real_chronos2_code():
+    """QUI-45: requesting all 21 training levels is one model call whose headline values equal, exactly, the
+    values the original 3-level request returns (both are slices of the same prediction tensor)."""
+    import numpy as np
+    pipe = _tiny_chronos2(rx.FULL_QUANTILE_LEVELS)
+    ctx = [100000.0 + 37 * ((i * 7) % 11) for i in range(128)]
+    median, q10, q90, path = rx.forecast_quantiles(pipe, ctx, 8)
+    ref, _ = pipe.predict_quantiles([np.asarray(ctx, dtype="float32")], prediction_length=8,
+                                    quantile_levels=rx.QUANTILE_LEVELS)
+    r10, r50, r90 = (float(v) for v in ref[0][0, -1, :])
+    assert (median, q10, q90) == (r50, r10, r90)
+    assert len(path) == 8 and all(len(step) == 21 for step in path)
+    assert path[-1][rx.FULL_QUANTILE_LEVELS.index(0.5)] == median
+
+
+def test_refuses_a_model_not_trained_on_every_stored_level():
+    pipe = _tiny_chronos2([round(0.05 * i, 2) for i in range(1, 20)])   # no 0.01 / 0.99: would be clamped
+    with pytest.raises(RuntimeError, match="training quantiles"):
+        rx.forecast_quantiles(pipe, [100000.0 + i for i in range(128)], 4)
+
+
+def test_forecast_file_stores_the_full_quantile_path(tmp_path):
+    d1 = FakeD1()
+    pts = series()
+    d1.prices(pts)
+    d1.anchor(12, T0, pts[-2][1]); d1.anchor(24, T0, pts[-2][1])
+    pipe = FakePipeline(1.01)
+    assert run(tmp_path, d1, pipe, T0 + 3 * H) == 0
+    assert all(c[2] == rx.FULL_QUANTILE_LEVELS for c in pipe.calls)      # one call per horizon, all 21 levels
+    for p in files(tmp_path, "forecasts"):
+        f = json.loads(p.read_text())
+        assert f["quantile_levels"] == [0.1, 0.5, 0.9]                  # headline field unchanged
+        assert f["quantile_path_levels"] == rx.FULL_QUANTILE_LEVELS
+        path = f["quantile_path"]
+        assert len(path) == f["forecast_horizon_steps"] and all(len(s) == 21 for s in path)
+        last = path[-1]
+        idx = rx.FULL_QUANTILE_LEVELS.index
+        assert (last[idx(0.1)], last[idx(0.5)], last[idx(0.9)]) == (f["forecast_q10"], f["forecast_median"], f["forecast_q90"])
+        assert all(a <= b for s in path for a, b in zip(s, s[1:]))         # fake pipeline is monotone
 
 
 # ------------------------------------------------------------------ evaluation

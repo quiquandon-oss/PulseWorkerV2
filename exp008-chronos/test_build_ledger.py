@@ -99,3 +99,15 @@ def test_unchanged_store_keeps_the_existing_ledger_byte_for_byte(tmp_path):
     _write(s, "resolutions/BTC/12h/a.json", {"actual_price": 1.5, "actual_return_pct": 0.1, "correct": 1})
     assert bl.main(["--store", str(s)]) == 0          # a real change is written
     assert json.loads(out.read_text())["forecasts"][0]["status"] == "resolved"
+
+
+def test_full_quantile_path_is_copied_verbatim_and_absent_on_older_files(tmp_path):
+    s = tmp_path / "exp008_chronos"
+    levels = [0.01, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 0.99]
+    path = [[64000.0 + 10 * i + k for i in range(21)] for k in range(4)]
+    _write(s, "forecasts/BTC/12h/new.json", _fc(NOV2, step_ms=3 * H, quantile_path_levels=levels, quantile_path=path))
+    _write(s, "forecasts/BTC/12h/old.json", _fc(NOV2 + 24 * H))
+    rows = {r["forecast_file"]: r for r in bl.build(s, now_ms=NOV2 + 48 * H)["forecasts"]}
+    new, old = rows["forecasts/BTC/12h/new.json"], rows["forecasts/BTC/12h/old.json"]
+    assert new["quantile_path_levels"] == levels and new["quantile_path"] == path and new["step_ms"] == 3 * H
+    assert not any(k in old for k in ("quantile_path_levels", "quantile_path", "step_ms"))

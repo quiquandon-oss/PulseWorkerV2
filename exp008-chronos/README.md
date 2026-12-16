@@ -44,6 +44,16 @@ rewritten.
 | `runs/<time>.json` | per-run record: resolved, pending, forecasts made, notes, errors |
 | `derived/ledger.json` | **derived, rebuilt every run** by `build_ledger.py`: each forecast merged with its resolution (fields copied verbatim, file paths kept for traceability), sealed origins excluded. Read by the CryptoPulseV2 Forecasting Lab. |
 
+**Full quantile path (QUI-45, additive, from the first forecast after this change).** Each new forecast
+file also stores `quantile_path_levels` (the 21 levels Chronos-2 was trained on: 0.01, 0.05, 0.10 … 0.95, 0.99)
+and `quantile_path`: one list of those 21 values per forecast step, step k+1 at `input_end_ts + (k+1) * step_ms`.
+They come from the same single model call as the headline values; `forecast_median`, `forecast_q10` and
+`forecast_q90` are taken from the last step of that output and are unchanged, as is `quantile_levels`
+([0.1, 0.5, 0.9]). The run refuses to forecast if the loaded model was not trained on all 21 levels, so no
+interpolated or clamped quantile is stored. Earlier files are not backfilled and have no path. The frozen
+evaluation plan is unaffected: it reads only the headline fields. Purpose: model-derived probabilities for the
+QUI-45 cone, which still need their own calibration evidence before they are shown.
+
 **Duplicate prevention:** an origin that already has a forecast file is skipped, and the model isn't loaded.
 
 **Failure handling:** a model or forecast failure writes no forecast, records the error and fails the job.

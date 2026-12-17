@@ -1,0 +1,233 @@
+{
+  "schema_version": "cryptopulse-v1-source-weight-candidate-v1",
+  "profile_id": "v1-btc-recent30d-candidate-2026-12-17",
+  "status": "RESEARCH_ONLY_NOT_ACTIVE",
+  "project": "CryptoPulseV2",
+  "reference_asset": "BTC",
+  "evidence_window_utc": "2026-11-17/2026-12-17",
+  "source_weight_semantics": "The runtime effective contribution remains candidate_weight * confidence. The 19 adjusted effective weights sum to 100.0 relative units; global and foufi retain baseline effective weights and are added separately. Shares therefore must be renormalised over all 21 sources before display or composite use.",
+  "baseline_methodology": "v1-defaults@0a1dfb8c",
+  "adjusted_subset_total_effective_weight": 100,
+  "unchanged_sources_effective_weight": 8.4,
+  "total_effective_weight": 108.4,
+  "sources": [
+    {
+      "id": "fng",
+      "label": "Fear & Greed Index",
+      "group": "BREADTH",
+      "confidence": 1,
+      "candidate_effective_weight": 13.5,
+      "candidate_weight": 13.5,
+      "adjusted": true,
+      "share_basis": "relative percentage within 19 archive-observed sources"
+    },
+    {
+      "id": "funding",
+      "label": "Funding rate (BTC/ETH perps)",
+      "group": "DERIVATIVES",
+      "confidence": 1,
+      "candidate_effective_weight": 15.6,
+      "candidate_weight": 15.6,
+      "adjusted": true,
+      "share_basis": "relative percentage within 19 archive-observed sources"
+    },
+    {
+      "id": "longshort",
+      "label": "Long/short positioning proxy",
+      "group": "DERIVATIVES",
+      "confidence": 0.5,
+      "candidate_effective_weight": 4.2,
+      "candidate_weight": 8.4,
+      "adjusted": true,
+      "share_basis": "relative percentage within 19 archive-observed sources"
+    },
+    {
+      "id": "cryptonews",
+      "label": "Crypto news (CoinTelegraph)",
+      "group": "NEWS",
+      "confidence": 0.7,
+      "candidate_effective_weight": 7.2,
+      "candidate_weight": 10.285714,
+      "adjusted": true,
+      "share_basis": "relative percentage within 19 archive-observed sources"
+    },
+    {
+      "id": "macrogeo",
+      "label": "Macro economy news",
+      "group": "MACRO",
+      "confidence": 0.7,
+      "candidate_effective_weight": 5.4,
+      "candidate_weight": 7.714286,
+      "adjusted": true,
+      "share_basis": "relative percentage within 19 archive-observed sources"
+    },
+    {
+      "id": "geopolitics",
+      "label": "Geopolitics news",
+      "group": "NEWS",
+      "confidence": 0.6,
+      "candidate_effective_weight": 3.8,
+      "candidate_weight": 6.333333,
+      "adjusted": true,
+      "share_basis": "relative percentage within 19 archive-observed sources"
+    },
+    {
+      "id": "regulatory",
+      "label": "Crypto regulation news",
+      "group": "NEWS",
+      "confidence": 0.6,
+      "candidate_effective_weight": 4.3,
+      "candidate_weight": 7.166667,
+      "adjusted": true,
+      "share_basis": "relative percentage within 19 archive-observed sources"
+    },
+    {
+      "id": "sosovalue",
+      "label": "Macro news (SoSoValue)",
+      "group": "NEWS",
+      "confidence": 0.7,
+      "candidate_effective_weight": 11.4,
+      "candidate_weight": 16.285714,
+      "adjusted": true,
+      "share_basis": "relative percentage within 19 archive-observed sources"
+    },
+    {
+      "id": "onchain",
+      "label": "On-chain activity (BTC)",
+      "group": "ONCHAIN",
+      "confidence": 0.5,
+      "candidate_effective_weight": 4.2,
+      "candidate_weight": 8.4,
+      "adjusted": true,
+      "share_basis": "relative percentage within 19 archive-observed sources"
+    },
+    {
+      "id": "oil",
+      "label": "Brent oil",
+      "group": "MACRO",
+      "confidence": 0.6,
+      "candidate_effective_weight": 1.7,
+      "candidate_weight": 2.833333,
+      "adjusted": true,
+      "share_basis": "relative percentage within 19 archive-observed sources"
+    },
+    {
+      "id": "yield10y",
+      "label": "10Y Treasury yield",
+      "group": "MACRO",
+      "confidence": 0.6,
+      "candidate_effective_weight": 2.8,
+      "candidate_weight": 4.666667,
+      "adjusted": true,
+      "share_basis": "relative percentage within 19 archive-observed sources"
+    },
+    {
+      "id": "usd",
+      "label": "US dollar strength",
+      "group": "MACRO",
+      "confidence": 0.6,
+      "candidate_effective_weight": 3.9,
+      "candidate_weight": 6.5,
+      "adjusted": true,
+      "share_basis": "relative percentage within 19 archive-observed sources"
+    },
+    {
+      "id": "nasdaq",
+      "label": "Nasdaq",
+      "group": "EQUITIES",
+      "confidence": 0.7,
+      "candidate_effective_weight": 3.7,
+      "candidate_weight": 5.285714,
+      "adjusted": true,
+      "share_basis": "relative percentage within 19 archive-observed sources"
+    },
+    {
+      "id": "sp500",
+      "label": "S&P 500",
+      "group": "EQUITIES",
+      "confidence": 0.7,
+      "candidate_effective_weight": 3.5,
+      "candidate_weight": 5,
+      "adjusted": true,
+      "share_basis": "relative percentage within 19 archive-observed sources"
+    },
+    {
+      "id": "ninemag",
+      "label": "Big-tech / AI basket",
+      "group": "EQUITIES",
+      "confidence": 0.6,
+      "candidate_effective_weight": 2.7,
+      "candidate_weight": 4.5,
+      "adjusted": true,
+      "share_basis": "relative percentage within 19 archive-observed sources"
+    },
+    {
+      "id": "etfflows",
+      "label": "BTC ETF flows",
+      "group": "FLOWS",
+      "confidence": 0.8,
+      "candidate_effective_weight": 8.7,
+      "candidate_weight": 10.875,
+      "adjusted": true,
+      "share_basis": "relative percentage within 19 archive-observed sources"
+    },
+    {
+      "id": "hypefunding",
+      "label": "HYPE perp funding",
+      "group": "DERIVATIVES",
+      "confidence": 0.4,
+      "candidate_effective_weight": 1.2,
+      "candidate_weight": 3,
+      "adjusted": true,
+      "share_basis": "relative percentage within 19 archive-observed sources"
+    },
+    {
+      "id": "gold",
+      "label": "Gold",
+      "group": "MACRO",
+      "confidence": 0.5,
+      "candidate_effective_weight": 1.4,
+      "candidate_weight": 2.8,
+      "adjusted": true,
+      "share_basis": "relative percentage within 19 archive-observed sources"
+    },
+    {
+      "id": "strc",
+      "label": "STRC (Strategy treasury health)",
+      "group": "TREASURY",
+      "confidence": 0.35,
+      "candidate_effective_weight": 0.9,
+      "candidate_weight": 2.571429,
+      "adjusted": true,
+      "share_basis": "relative percentage within 19 archive-observed sources"
+    },
+    {
+      "id": "global",
+      "label": "Total crypto market cap (24h)",
+      "group": "BREADTH",
+      "confidence": 1,
+      "candidate_effective_weight": 6,
+      "candidate_weight": 6,
+      "adjusted": false,
+      "share_basis": "unchanged V1 baseline; no matched archive evidence in reviewed extract"
+    },
+    {
+      "id": "foufi",
+      "label": "Foufi daily (analyst)",
+      "group": "NEWS",
+      "confidence": 0.4,
+      "candidate_effective_weight": 2.4,
+      "candidate_weight": 6,
+      "adjusted": false,
+      "share_basis": "unchanged V1 baseline; no matched archive evidence in reviewed extract"
+    }
+  ],
+  "caveats": [
+    "This is a market-evidence-informed heuristic candidate, not an empirically fitted or statistically validated optimum.",
+    "The 30-day public market reports support relative relevance judgements; they do not supply a complete point-in-time panel for all 21 sources.",
+    "global and foufi were absent from the reviewed 605-row archive extract; their weights are retained, not set to zero.",
+    "SoSoValue and ETF flows may overlap and must be de-duplicated or jointly tested before activation.",
+    "No production default, active V1 composite, forecast, schedule, D1 record or deployment is changed by this file.",
+    "Preserve the frozen QUI-11 protocol and sealed holdout boundary; do not tune on protected observations."
+  ]
+}

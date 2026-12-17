@@ -4538,19 +4538,9 @@
   }
  ],
  "format": "exp008-chronos-ledger-v1",
- "generated_ts": 1797507906475,
+ "generated_ts": 1797512152650,
  "prospective_start_ts": 1793491200000,
  "recent_runs": [
-  {
-   "code_sha": "fd75511ed3eca93e2f4e0d0f610e146a8007c051",
-   "errors": 0,
-   "file": "runs/2026-12-14T224835Z.json",
-   "forecasts_made": 0,
-   "pending": 1,
-   "resolved": 0,
-   "run_id": "49412491756",
-   "run_ts": 1797288515905
-  },
   {
    "code_sha": "fd75511ed3eca93e2f4e0d0f610e146a8007c051",
    "errors": 0,
@@ -4740,6 +4730,16 @@
    "resolved": 0,
    "run_id": "50044997962",
    "run_ts": 1797507904649
+  },
+  {
+   "code_sha": "dfdb8c97e971f8701550029f6d434ff4252399be",
+   "errors": 0,
+   "file": "runs/2026-12-17T125550Z.json",
+   "forecasts_made": 0,
+   "pending": 2,
+   "resolved": 0,
+   "run_id": "50057673383",
+   "run_ts": 1797512150934
   }
  ],
  "seal_end_ts": 1791579600000,

@@ -89,10 +89,11 @@ class AsOfGridTests(unittest.TestCase):
         row = build_asof_grid([200], {"x": [{"ts": 100, "value": 7}]}, max_age_ms={"x": 100})[0]
         self.assertEqual((row["x_status"], row["x"]), ("ok", 7))
 
-    def test_source_unavailable_status_is_preserved(self):
+    def test_source_unavailable_status_is_preserved_without_observation_time(self):
         row = build_asof_grid(
-            [200], {"x": [{"ts": 150, "score": None, "status": "unavailable"}]},
+            [200], {"x": [{"fetched_at": 190, "observed_at": None, "score": None, "status": "unavailable"}]},
             max_age_ms={"x": 100}, value_fields={"x": "score"},
+            availability_fields={"x": "fetched_at"}, freshness_fields={"x": "observed_at"},
             record_status_fields={"x": "status"},
         )[0]
         self.assertEqual(row["x_status"], "unavailable")

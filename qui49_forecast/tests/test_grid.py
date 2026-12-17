@@ -37,6 +37,22 @@ class AsOfGridTests(unittest.TestCase):
         self.assertEqual(rows[1]["price_age_ms"], 100)
         self.assertEqual(rows[3]["price_status"], "stale")
 
+    def test_late_arriving_record_cannot_leak_before_available_at(self):
+        rows = build_asof_grid(
+            [200, 300],
+            {"source": [{"slot_ts": 100, "fetched_at": 250, "score": 88, "status": "ok"}]},
+            max_age_ms={"source": 100},
+            value_fields={"source": "score"},
+            availability_fields={"source": "fetched_at"},
+            event_timestamp_fields={"source": "slot_ts"},
+            record_status_fields={"source": "status"},
+        )
+        self.assertEqual(rows[0]["source_status"], "missing")
+        self.assertIsNone(rows[0]["source"])
+        self.assertEqual(rows[1]["source"], 88)
+        self.assertEqual(rows[1]["source_event_ts"], 100)
+        self.assertEqual(rows[1]["source_observed_at"], 250)
+
     def test_future_observation_perturbation_cannot_change_earlier_origin(self):
         baseline = build_asof_grid(self.origins, self.streams, max_age_ms=self.max_age,
                                    value_fields={"sentiment": "score"})
@@ -63,6 +79,23 @@ class AsOfGridTests(unittest.TestCase):
         row = build_asof_grid([200], {"x": [{"ts": 100, "value": 7}]}, max_age_ms={"x": 100})[0]
         self.assertEqual((row["x_status"], row["x"]), ("ok", 7))
 
+    def test_source_unavailable_status_is_preserved(self):
+        row = build_asof_grid(
+            [200], {"x": [{"ts": 150, "score": None, "status": "unavailable"}]},
+            max_age_ms={"x": 100}, value_fields={"x": "score"},
+            record_status_fields={"x": "status"},
+        )[0]
+        self.assertEqual(row["x_status"], "unavailable")
+        self.assertIsNone(row["x"])
+
+    def test_null_availability_is_not_eligible(self):
+        row = build_asof_grid([200], {"x": [{"ts": None, "score": 2}]}, max_age_ms={"x": 100})[0]
+        self.assertEqual(row["x_status"], "missing")
+
+    def test_null_value_without_source_status_is_missing(self):
+        row = build_asof_grid([200], {"x": [{"ts": 150, "value": None}]}, max_age_ms={"x": 100})[0]
+        self.assertEqual(row["x_status"], "missing")
+
     def test_input_order_does_not_change_join(self):
         ordered = build_asof_grid(self.origins, self.streams, max_age_ms=self.max_age,
                                   value_fields={"sentiment": "score"})
@@ -70,8 +103,8 @@ class AsOfGridTests(unittest.TestCase):
         self.assertEqual(ordered, build_asof_grid(self.origins, reversed_rows, max_age_ms=self.max_age,
                                                   value_fields={"sentiment": "score"}))
 
-    def test_duplicate_observation_timestamps_are_rejected(self):
-        with self.assertRaisesRegex(GridValidationError, "duplicate timestamp"):
+    def test_duplicate_availability_timestamps_are_rejected(self):
+        with self.assertRaisesRegex(GridValidationError, "duplicate availability timestamp"):
             build_asof_grid([100], {"x": [{"ts": 90, "value": 1}, {"ts": 90, "value": 2}]},
                             max_age_ms={"x": 20})
 

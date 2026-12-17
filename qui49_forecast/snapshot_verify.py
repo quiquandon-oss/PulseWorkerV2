@@ -23,7 +23,7 @@ class SnapshotVerificationError(ValueError):
 
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _SELECT_RE = re.compile(r"^SELECT\b", re.IGNORECASE)
-_LIMIT_RE = re.compile(r"\bLIMIT\s+(?:\d+|\?)\b?", re.IGNORECASE)
+_LIMIT_RE = re.compile(r"\bLIMIT\s+(?:\d+|\?)(?![\w])", re.IGNORECASE)
 _FORBIDDEN_SQL_RE = re.compile(
     r"\b(?:INSERT|UPDATE|DELETE|REPLACE|CREATE|DROP|ALTER|ATTACH|DETACH|"
     r"PRAGMA|VACUUM|REINDEX|BEGIN|COMMIT|ROLLBACK|SAVEPOINT|TRIGGER)\b",

@@ -65,7 +65,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'   # jax 0.12.1 (TimesFM XReg) requires Python >= 3.12
       - name: Install the pinned model runtime
         run: |
           pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu

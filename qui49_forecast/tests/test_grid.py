@@ -1,7 +1,8 @@
 """Synthetic tests for QUI-49 3-hour grids and point-in-time joins."""
 import unittest
 
-from qui49_forecast.grid import DEFAULT_GRID_STEP_MS, GridValidationError, build_asof_grid, make_origin_grid
+from qui49_forecast.grid import (DEFAULT_GRID_STEP_MS, GridValidationError, build_asof_grid, build_asof_grid_report,
+                                 make_origin_grid)
 
 
 class OriginGridTests(unittest.TestCase):
@@ -33,7 +34,7 @@ class AsOfGridTests(unittest.TestCase):
         rows = build_asof_grid(self.origins, self.streams, max_age_ms=self.max_age,
                                value_fields={"sentiment": "score"})
         self.assertEqual([r["price"] for r in rows], [10.0, 10.0, 12.5, None])
-        self.assertEqual([r["price_observed_at"] for r in rows], [100, 100, 250, 250])
+        self.assertEqual([r["price_available_at"] for r in rows], [100, 100, 250, 250])
         self.assertEqual(rows[1]["price_age_ms"], 100)
         self.assertEqual(rows[3]["price_status"], "stale")
 
@@ -52,7 +53,7 @@ class AsOfGridTests(unittest.TestCase):
         self.assertIsNone(rows[0]["source"])
         self.assertEqual(rows[1]["source"], 88)
         self.assertEqual(rows[1]["source_event_ts"], 100)
-        self.assertEqual(rows[1]["source_observed_at"], 250)
+        self.assertEqual(rows[1]["source_available_at"], 250)
 
     def test_recent_ingestion_does_not_make_old_observation_fresh(self):
         row = build_asof_grid(
@@ -77,13 +78,13 @@ class AsOfGridTests(unittest.TestCase):
         row = build_asof_grid([50], {"x": [{"ts": 60, "value": 1}]}, max_age_ms={"x": 10})[0]
         self.assertEqual(row["x_status"], "missing")
         self.assertIsNone(row["x"])
-        self.assertIsNone(row["x_observed_at"])
+        self.assertIsNone(row["x_available_at"])
 
     def test_over_age_observation_is_explicitly_stale(self):
         row = build_asof_grid([300], {"x": [{"ts": 100, "value": 7}]}, max_age_ms={"x": 199})[0]
         self.assertEqual(row["x_status"], "stale")
         self.assertIsNone(row["x"])
-        self.assertEqual((row["x_observed_at"], row["x_age_ms"]), (100, 200))
+        self.assertEqual((row["x_available_at"], row["x_age_ms"]), (100, 200))
 
     def test_exact_max_age_is_fresh(self):
         row = build_asof_grid([200], {"x": [{"ts": 100, "value": 7}]}, max_age_ms={"x": 100})[0]
@@ -102,6 +103,17 @@ class AsOfGridTests(unittest.TestCase):
     def test_null_availability_is_not_eligible(self):
         row = build_asof_grid([200], {"x": [{"ts": None, "score": 2}]}, max_age_ms={"x": 100})[0]
         self.assertEqual(row["x_status"], "missing")
+
+    def test_dropped_null_availability_is_counted_per_stream(self):
+        report = build_asof_grid_report(
+            [200], {"x": [{"ts": None, "value": 1}, {"ts": None, "value": 2}, {"ts": 150, "value": 3}],
+                    "y": [{"ts": 150, "value": 4}]},
+            max_age_ms={"x": 100, "y": 100})
+        self.assertEqual(report["dropped_null_availability"], {"x": 2, "y": 0})
+        self.assertEqual(report["rows"][0]["x"], 3)
+        self.assertEqual(report["rows"], build_asof_grid([200], {"x": [{"ts": None, "value": 1}, {"ts": None, "value": 2},
+                                                                     {"ts": 150, "value": 3}], "y": [{"ts": 150, "value": 4}]},
+                                                         max_age_ms={"x": 100, "y": 100}))
 
     def test_null_value_without_source_status_is_missing(self):
         row = build_asof_grid([200], {"x": [{"ts": 150, "value": None}]}, max_age_ms={"x": 100})[0]

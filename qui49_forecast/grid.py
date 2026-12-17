@@ -38,6 +38,7 @@ def make_origin_grid(start_ts: int, end_ts: int, *, step_ms: int = DEFAULT_GRID_
 def _prepare_series(name, rows, *, availability_field, event_time_field, freshness_field):
     prepared = []
     seen = set()
+    dropped = 0
     for index, row in enumerate(rows):
         if not isinstance(row, Mapping):
             raise GridValidationError(f"{name}[{index}] must be a mapping")
@@ -45,6 +46,7 @@ def _prepare_series(name, rows, *, availability_field, event_time_field, freshne
             raise GridValidationError(f"{name}[{index}] is missing {availability_field!r}")
         available_at = row[availability_field]
         if available_at is None:
+            dropped += 1
             continue
         available_ts = _timestamp(available_at, f"{name}[{index}].{availability_field}")
         if event_time_field is not None and row.get(event_time_field) is not None:
@@ -57,10 +59,15 @@ def _prepare_series(name, rows, *, availability_field, event_time_field, freshne
         seen.add(available_ts)
         prepared.append((available_ts, freshness_ts, row))
     prepared.sort(key=lambda item: item[0])
-    return prepared
+    return prepared, dropped
 
 
-def build_asof_grid(
+def build_asof_grid(origins: Sequence[int], observations: Mapping[str, Iterable[Mapping[str, Any]]], **kwargs: Any) -> list[dict[str, Any]]:
+    """Rows only; see build_asof_grid_report for the per-stream dropped-row counts."""
+    return build_asof_grid_report(origins, observations, **kwargs)["rows"]
+
+
+def build_asof_grid_report(
     origins: Sequence[int],
     observations: Mapping[str, Iterable[Mapping[str, Any]]],
     *,
@@ -71,12 +78,15 @@ def build_asof_grid(
     freshness_fields: Mapping[str, str] | None = None,
     event_timestamp_fields: Mapping[str, str] | None = None,
     record_status_fields: Mapping[str, str] | None = None,
-) -> list[dict[str, Any]]:
+) -> dict[str, Any]:
     """Join named streams by availability time; measure staleness by source time.
 
     timestamp_fields is a compatibility alias for availability_fields.
     Event timestamps are metadata only. Each stream requires an explicit max
     age. Status is ok, missing, stale, or the source's explicit non-ok status.
+    Returns {"rows": [...], "dropped_null_availability": {stream: count}}:
+    records with a null availability timestamp are never eligible and are
+    counted per stream instead of disappearing silently.
     """
     if not isinstance(observations, Mapping) or not observations:
         raise GridValidationError("observations must be a non-empty mapping")
@@ -99,13 +109,14 @@ def build_asof_grid(
         raise GridValidationError("origins must be strictly increasing and unique")
 
     prepared = {}
+    dropped = {}
     for name, rows in observations.items():
         if not isinstance(name, str) or not name:
             raise GridValidationError("observation stream names must be non-empty strings")
         age_limit = _timestamp(max_age_ms[name], f"max_age_ms[{name!r}]")
         if age_limit < 0:
             raise GridValidationError(f"max_age_ms[{name!r}] must be non-negative")
-        prepared[name] = _prepare_series(
+        prepared[name], dropped[name] = _prepare_series(
             name, rows,
             availability_field=availability.get(name, "ts"),
             event_time_field=event_times.get(name),
@@ -125,7 +136,7 @@ def build_asof_grid(
                     hi = mid
             if lo == 0:
                 output[name] = None
-                output[f"{name}_observed_at"] = None
+                output[f"{name}_available_at"] = None
                 output[f"{name}_age_ms"] = None
                 output[f"{name}_event_ts"] = None
                 output[f"{name}_status"] = "missing"
@@ -134,7 +145,7 @@ def build_asof_grid(
             available_at, freshness_ts, observation = series[lo - 1]
             event_field = event_times.get(name)
             event_ts = observation.get(event_field) if event_field else None
-            output[f"{name}_observed_at"] = available_at
+            output[f"{name}_available_at"] = available_at
             output[f"{name}_event_ts"] = event_ts
 
             status_field = statuses.get(name)
@@ -171,4 +182,4 @@ def build_asof_grid(
                 output[name] = value
                 output[f"{name}_status"] = "ok"
         result.append(output)
-    return result
+    return {"rows": result, "dropped_null_availability": dropped}

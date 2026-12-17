@@ -1,0 +1,46 @@
+name: QUI-49 forecast tests
+
+# Offline tests for the QUI-49 research package only. No secrets, no network beyond checkout,
+# no deploy. qui49_forecast/ is outside every deploy.yml path.
+on:
+  pull_request:
+    paths:
+      - 'qui49_forecast/**'
+      - '.github/workflows/qui49-tests.yml'
+  push:
+    branches: ['claude/qui49-**']
+    paths:
+      - 'qui49_forecast/**'
+      - '.github/workflows/qui49-tests.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check out the frozen G0 snapshot
+        uses: actions/checkout@v4
+        with:
+          ref: research-data/qui49
+          path: _snapshot
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --quiet pytest
+      - name: Verify the frozen snapshot
+        run: python -m qui49_forecast.snapshot_verify _snapshot/qui49/snapshot
+      - name: Unit and frozen-snapshot tests
+        env:
+          QUI49_SNAPSHOT_DIR: _snapshot/qui49/snapshot
+        run: python -m pytest -v qui49_forecast/tests
+      - name: Build the G1 dataset and print its report
+        run: |
+          python -m qui49_forecast.dataset _snapshot/qui49/snapshot --out _g1
+          python -c "import json; r=json.load(open('_g1/dataset_report.json')); r.pop('coverage'); print(json.dumps(r, indent=1))"

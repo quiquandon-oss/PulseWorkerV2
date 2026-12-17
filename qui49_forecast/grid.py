@@ -2,8 +2,8 @@
 
 Timestamps are Unix epoch milliseconds. Inputs are immutable mappings; these
 functions perform no I/O or writes. Eligibility is based on the time a value
-became available, not merely the period the value describes. This prevents
-late-arriving records from leaking into earlier forecast origins.
+became available, not merely the period the value describes. Freshness is
+measured from the source observation time, not the later ingestion time.
 """
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ def make_origin_grid(start_ts: int, end_ts: int, *, step_ms: int = DEFAULT_GRID_
     return list(range(start, end, step))
 
 
-def _prepare_series(name, rows, *, availability_field, event_time_field):
+def _prepare_series(name, rows, *, availability_field, event_time_field, freshness_field):
     prepared = []
     seen = set()
     for index, row in enumerate(rows):
@@ -46,13 +46,16 @@ def _prepare_series(name, rows, *, availability_field, event_time_field):
         available_at = row[availability_field]
         if available_at is None:
             continue
-        ts = _timestamp(available_at, f"{name}[{index}].{availability_field}")
+        available_ts = _timestamp(available_at, f"{name}[{index}].{availability_field}")
         if event_time_field is not None and row.get(event_time_field) is not None:
             _timestamp(row[event_time_field], f"{name}[{index}].{event_time_field}")
-        if ts in seen:
-            raise GridValidationError(f"{name} contains duplicate availability timestamp {ts}")
-        seen.add(ts)
-        prepared.append((ts, row))
+        freshness_ts = row.get(freshness_field) if freshness_field else available_ts
+        if freshness_ts is not None:
+            freshness_ts = _timestamp(freshness_ts, f"{name}[{index}].{freshness_field}")
+        if available_ts in seen:
+            raise GridValidationError(f"{name} contains duplicate availability timestamp {available_ts}")
+        seen.add(available_ts)
+        prepared.append((available_ts, freshness_ts, row))
     prepared.sort(key=lambda item: item[0])
     return prepared
 
@@ -65,15 +68,15 @@ def build_asof_grid(
     value_fields: Mapping[str, str] | None = None,
     timestamp_fields: Mapping[str, str] | None = None,
     availability_fields: Mapping[str, str] | None = None,
+    freshness_fields: Mapping[str, str] | None = None,
     event_timestamp_fields: Mapping[str, str] | None = None,
     record_status_fields: Mapping[str, str] | None = None,
 ) -> list[dict[str, Any]]:
-    """Join named streams to origins using information availability timestamps.
+    """Join named streams by availability time; measure staleness by source time.
 
     timestamp_fields is a compatibility alias for availability_fields.
-    Event timestamps are metadata only and never determine eligibility.
-    Each stream requires an explicit max age. Status is ok, missing, stale,
-    or the source's explicit non-ok status (for example unavailable).
+    Event timestamps are metadata only. Each stream requires an explicit max
+    age. Status is ok, missing, stale, or the source's explicit non-ok status.
     """
     if not isinstance(observations, Mapping) or not observations:
         raise GridValidationError("observations must be a non-empty mapping")
@@ -84,9 +87,10 @@ def build_asof_grid(
 
     values = value_fields or {}
     availability = {**(timestamp_fields or {}), **(availability_fields or {})}
+    freshness = freshness_fields or {}
     event_times = event_timestamp_fields or {}
     statuses = record_status_fields or {}
-    configured = set(values) | set(availability) | set(event_times) | set(statuses)
+    configured = set(values) | set(availability) | set(freshness) | set(event_times) | set(statuses)
     if configured - set(observations):
         raise GridValidationError("field configuration contains an unknown observation stream")
 
@@ -102,8 +106,10 @@ def build_asof_grid(
         if age_limit < 0:
             raise GridValidationError(f"max_age_ms[{name!r}] must be non-negative")
         prepared[name] = _prepare_series(
-            name, rows, availability_field=availability.get(name, "ts"),
-            event_time_field=event_times.get(name)
+            name, rows,
+            availability_field=availability.get(name, "ts"),
+            event_time_field=event_times.get(name),
+            freshness_field=freshness.get(name),
         )
 
     result = []
@@ -125,14 +131,20 @@ def build_asof_grid(
                 output[f"{name}_status"] = "missing"
                 continue
 
-            available_at, observation = series[lo - 1]
-            age = origin - available_at
+            available_at, freshness_ts, observation = series[lo - 1]
             event_field = event_times.get(name)
             event_ts = observation.get(event_field) if event_field else None
             output[f"{name}_observed_at"] = available_at
-            output[f"{name}_age_ms"] = age
             output[f"{name}_event_ts"] = event_ts
 
+            if freshness_ts is None or freshness_ts > origin:
+                output[name] = None
+                output[f"{name}_age_ms"] = None
+                output[f"{name}_status"] = "missing"
+                continue
+
+            age = origin - freshness_ts
+            output[f"{name}_age_ms"] = age
             if age > max_age_ms[name]:
                 output[name] = None
                 output[f"{name}_status"] = "stale"

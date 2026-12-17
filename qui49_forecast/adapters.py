@@ -13,6 +13,21 @@ Covariates:
   the origin) and a 0/1 "<name>__missing" indicator is added; never zero-filled. A covariate with no
   observed value in the window is dropped and listed in covariates_dropped.
 
+Target transformation (pre-registered 2026-12-17, QUI-49 G2, before any scoring):
+- every variant except timesfm-2.5/covariates forecasts the BTC price itself (target_transform "price");
+- timesfm-2.5/covariates forecasts 3-hour log returns r_t = ln(P_t / P_(t-3h)) with XReg in the
+  library-default mode "xreg + timesfm" and ridge 1.0 (fixed a priori, not tuned), and reconstructs
+  prices as P_hat(origin + k*3h) = P_origin * exp(r_hat_1 + ... + r_hat_k) (target_transform
+  "log_return_3h"). Interior price gaps in the context are linearly interpolated in log space (the same
+  interpolation TimesFM applies to a price context internally) and counted in missing_inputs. The level
+  regression of price on covariates was dropped: on the frozen data it extrapolated the context trend
+  (first-step jumps of -8 % / +7 %). TimesFM gives point forecasts only, so no quantile is transformed.
+
+Model identity: the runtime package is timesfm==3.0.2, which ships the TimesFM 2.5 model class
+(TimesFM_2p5_200M_torch); the model loaded is the TimesFM 2.5 checkpoint google/timesfm-2.5-200m-pytorch
+at the pinned revision below, never a TimesFM 3.0 model. Both checkpoints are loaded at pinned Hugging
+Face revisions and the loader fails closed if the revision on disk is not exactly the pin.
+
 The six sources that are never ok in the frozen snapshot are not covariates and are never imputed;
 every record discloses their share of the QUI-48 weights.
 """
@@ -31,15 +46,17 @@ COVARIATES = ("composite", "sv2_score", "evidence_count_24h", "glm24_direction",
 ABSENT_SOURCES = ("etfflows", "global", "nasdaq", "sosovalue", "sp500", "yield10y")
 TIMESFM_MODEL = "timesfm-2.5-200m"
 TIMESFM_CHECKPOINT = "google/timesfm-2.5-200m-pytorch"
+TIMESFM_REVISION = "1d952420fba87f3c6dee4f240de0f1a0fbc790e3"  # HF main since 2025-10-02; EXP-004 cache
 CHRONOS_MODEL = "chronos-2"
 CHRONOS_MODEL_ID = "amazon/chronos-2"
 CHRONOS_REVISION = "29ec3766d36d6f73f0696f85560a422f50e8498c"  # EXP-008 pin
 CHRONOS_QUANTILE_LEVELS = [0.01, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5,
                            0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 0.99]
-XREG_RIDGE = 1.0  # small ridge: indicator columns can be constant inside one window
-# Library default. G2 smoke found it unstable on the frozen data (level regression on a 16-day context with a
-# ~27 % price fall); the mode is an open G2 design decision and is recorded on every record.
-XREG_MODE = "xreg + timesfm"
+XREG_RIDGE = 1.0  # fixed a priori: indicator columns can be constant inside one window
+XREG_MODE = "xreg + timesfm"  # library default, fixed a priori; applied to log returns, not price levels
+TARGET_PRICE = "price"
+TARGET_LOG_RETURN = "log_return_3h"
+INVERSE_LOG_RETURN = "price_at_origin * exp(cumsum(predicted 3h log returns))"
 MODELS = (TIMESFM_MODEL, CHRONOS_MODEL)
 VARIANTS = ("univariate", "covariates")
 
@@ -121,12 +138,12 @@ class RealTimesFM:
         import torch
         torch.set_float32_matmul_precision("high")
         self._np = np
-        self.model = timesfm.TimesFM_2p5_200M_torch.from_pretrained(TIMESFM_CHECKPOINT)
-        self.model.compile(timesfm.ForecastConfig(
-            max_context=CONTEXT_STEPS, max_horizon=256, normalize_inputs=True,
-            use_continuous_quantile_head=False, force_flip_invariance=True, infer_is_positive=True,
-            fix_quantile_crossing=True, return_backcast=True))
-        self.revision = _hf_revision(TIMESFM_CHECKPOINT) or "unresolved"
+        self.model = timesfm.TimesFM_2p5_200M_torch.from_pretrained(TIMESFM_CHECKPOINT, revision=TIMESFM_REVISION)
+        self.config = dict(max_context=CONTEXT_STEPS, max_horizon=256, normalize_inputs=True,
+                           use_continuous_quantile_head=False, force_flip_invariance=True, infer_is_positive=True,
+                           fix_quantile_crossing=True, return_backcast=True)
+        self.model.compile(timesfm.ForecastConfig(**self.config))
+        self.revision = verified_revision(TIMESFM_CHECKPOINT, TIMESFM_REVISION)
         self.runtime = _versions("timesfm", "torch", "numpy", "jax", "sklearn")
 
     def point(self, context, horizon):
@@ -151,7 +168,8 @@ class RealChronos:
         if not set(CHRONOS_QUANTILE_LEVELS) <= trained:
             raise AdapterError("Chronos-2 training quantiles do not include every stored level")
         self.quantile_levels = list(CHRONOS_QUANTILE_LEVELS)
-        self.revision = _hf_revision(CHRONOS_MODEL_ID, revision) or revision
+        self.revision = verified_revision(CHRONOS_MODEL_ID, revision)
+        self.config = {"quantile_levels": self.quantile_levels, "device_map": "cpu"}
         self.runtime = _versions("chronos", "torch", "transformers", "numpy")
 
     def quantiles(self, target, past_covariates, horizon):
@@ -168,6 +186,14 @@ class RealChronos:
         return [[float(v) for v in step] for step in arr]
 
 
+def verified_revision(repo: str, pinned: str, resolve=None) -> str:
+    """The snapshot actually on disk for `repo` must be exactly `pinned`; otherwise refuse (fail closed)."""
+    got = (resolve or _hf_revision)(repo, pinned)
+    if got != pinned:
+        raise AdapterError(f"{repo}: loaded revision {got!r} is not the pinned revision {pinned}")
+    return got
+
+
 def _hf_revision(repo: str, revision: str | None = None) -> str | None:
     try:
         from pathlib import Path
@@ -181,14 +207,14 @@ def _hf_revision(repo: str, revision: str | None = None) -> str | None:
 
 # ---------------------------------------------------------------- record assembly
 
-def _lagged_covariates(rows, origin_ts, horizon):
+def _lagged_covariates(rows, origin_ts, horizon, length=CONTEXT_STEPS):
     """XReg inputs for TimesFM: each covariate lagged by `horizon` steps over context + horizon positions.
 
-    Position i (0 .. CONTEXT_STEPS + horizon - 1) stands for time context_start + i*STEP and carries the
-    covariate observed `horizon` steps earlier, i.e. dataset row i of the CONTEXT_STEPS + horizon rows
-    ending at the origin. Every value used is therefore known at the origin.
+    Position i (0 .. length + horizon - 1) stands for time context_start + i*STEP and carries the
+    covariate observed `horizon` steps earlier, i.e. dataset row i of the length + horizon rows ending
+    at the origin. Every value used is therefore known at the origin.
     """
-    win = window(rows, origin_ts, CONTEXT_STEPS + horizon)
+    win = window(rows, origin_ts, length + horizon)
     dynamic, used, dropped, filled = {}, [], [], {}
     for name in COVARIATES:
         vals = [_num(r.get(name)) for r in win]
@@ -204,6 +230,29 @@ def _lagged_covariates(rows, origin_ts, horizon):
             filled[name] = n_missing
         used.append(name)
     return dynamic, used, dropped, filled
+
+
+def log_returns(prices: list[float]) -> tuple[list[float], int]:
+    """3-hour log returns of a price context. Interior gaps are linearly interpolated in log space, leading
+    gaps are trimmed; returns (returns, number of interpolated prices). The last price must be present."""
+    if math.isnan(prices[-1]):
+        raise AdapterError("no price at the origin")
+    first = next(i for i, v in enumerate(prices) if not math.isnan(v))
+    logs = [math.log(v) if not math.isnan(v) else float("nan") for v in prices[first:]]
+    filled = 0
+    i = 0
+    while i < len(logs):
+        if math.isnan(logs[i]):
+            j = i
+            while math.isnan(logs[j]):
+                j += 1
+            a, b = logs[i - 1], logs[j]
+            for k in range(i, j):
+                logs[k] = a + (b - a) * (k - i + 1) / (j - i + 1)
+                filled += 1
+            i = j
+        i += 1
+    return [b - a for a, b in zip(logs, logs[1:])], filled
 
 
 def forecast_record(model: str, variant: str, rows: list[dict[str, Any]], origin_ts: int, horizon_hours: int,
@@ -225,16 +274,27 @@ def forecast_record(model: str, variant: str, rows: list[dict[str, Any]], origin
     covariates_filled: dict[str, int] = {}
     mode = None
     quantile_levels = quantiles = None
+    target_transform, inverse_transform, predicted_returns = TARGET_PRICE, None, None
 
     if model == TIMESFM_MODEL:
         if variant == "univariate":
             point = backend.point(target, horizon)
         else:
             mode = "lagged_known_future"
-            dynamic, covariates_used, covariates_dropped, covariates_filled = _lagged_covariates(rows, origin_ts, horizon)
+            target_transform, inverse_transform = TARGET_LOG_RETURN, INVERSE_LOG_RETURN
+            returns, interpolated = log_returns(target)
+            missing_inputs["btc_price_interpolated"] = interpolated
+            dynamic, covariates_used, covariates_dropped, covariates_filled = _lagged_covariates(
+                rows, origin_ts, horizon, len(returns))
             if not covariates_used:
                 raise AdapterError(f"origin {origin_ts}: no covariate observed in the window")
-            point = backend.point_with_xreg(target, dynamic, horizon)
+            predicted_returns = backend.point_with_xreg(returns, dynamic, horizon)
+            if len(predicted_returns) != horizon or not all(math.isfinite(v) for v in predicted_returns):
+                raise AdapterError(f"{model}/{variant}: non-finite or wrong-length return forecast")
+            p0, acc, point = float(origin_row["btc_price"]), 0.0, []
+            for r in predicted_returns:
+                acc += r
+                point.append(p0 * math.exp(acc))
             for name in covariates_used:
                 missing_inputs[name] = covariates_filled.get(name, 0)
     else:
@@ -267,6 +327,9 @@ def forecast_record(model: str, variant: str, rows: list[dict[str, Any]], origin
         "covariates_dropped": covariates_dropped,
         "covariates_filled": covariates_filled,
         "xreg": {"mode": XREG_MODE, "ridge": XREG_RIDGE} if model == TIMESFM_MODEL and variant == "covariates" else None,
+        "target_transform": target_transform,
+        "inverse_transform": inverse_transform,
+        "predicted_log_returns": predicted_returns,
         "composite_weights_version": origin_row.get("composite_weights_version") if "composite" in covariates_used else None,
         "origin_ts": origin_ts,
         "input_end_ts": origin_ts - int(origin_row["price_age_ms"]),
@@ -285,7 +348,10 @@ def forecast_record(model: str, variant: str, rows: list[dict[str, Any]], origin
         "absent_effective_weight_share": ABSENT_EFFECTIVE_SHARE,
         "dataset_sha256": dataset_sha256,
         "code_sha": code_sha,
+        "asset": "BTC",
+        "model_checkpoint": TIMESFM_CHECKPOINT if model == TIMESFM_MODEL else CHRONOS_MODEL_ID,
         "model_revision": backend.revision,
+        "model_config": getattr(backend, "config", None),
         "runtime": backend.runtime,
     }
 

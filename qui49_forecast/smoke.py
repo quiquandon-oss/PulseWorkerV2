@@ -27,7 +27,15 @@ def main(argv=None) -> int:
     ap.add_argument("--code-sha", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--models", default=",".join(A.MODELS))
+    ap.add_argument("--require-contract", action="store_true",
+                    help="fail unless qui49_forecast.contract exists and every record passes it")
     a = ap.parse_args(argv)
+    try:
+        from .contract import validate_forecast_record
+    except ImportError:
+        validate_forecast_record = None
+    if a.require_contract and validate_forecast_record is None:
+        raise SystemExit("qui49_forecast.contract is required but not available")
 
     raw = Path(a.dataset).read_bytes()
     sha = hashlib.sha256(raw).hexdigest()
@@ -51,16 +59,30 @@ def main(argv=None) -> int:
                     timings.setdefault(f"{model}:{variant}:max_forecast_s", 0)
                     timings[f"{model}:{variant}:max_forecast_s"] = max(timings[f"{model}:{variant}:max_forecast_s"],
                                                                       round(time.time() - t1, 2))
+    invalid = []
+    if validate_forecast_record is not None:
+        for r in records:
+            try:
+                validate_forecast_record(r)
+            except Exception as e:  # any validator failure makes the record invalid
+                invalid.append({"model": r["model"], "variant": r["variant"], "origin_ts": r["origin_ts"],
+                                "horizon_steps": r["horizon_steps"], "error": str(e)})
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     with open(out / "forecast_records.jsonl", "w", encoding="utf-8") as fh:
         for r in records:
             fh.write(json.dumps(r, sort_keys=True, separators=(",", ":")) + "\n")
     summary = {"dataset_sha256": sha, "origins": origins, "records": len(records), "refusals": refusals,
-               "timings": timings}
+               "contract": "validated" if validate_forecast_record is not None else "not available",
+               "invalid_records": invalid, "timings": timings,
+               "records_brief": [{"model": r["model"], "variant": r["variant"], "origin_ts": r["origin_ts"],
+                                  "horizon_steps": r["horizon_steps"], "target_transform": r["target_transform"],
+                                  "model_revision": r["model_revision"], "price_at_origin": r["price_at_origin"],
+                                  "point_first": round(r["point"][0], 2), "point_last": round(r["point"][-1], 2)}
+                                 for r in records]}
     (out / "smoke_summary.json").write_text(json.dumps(summary, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(summary, indent=1))
-    return 0 if records and not refusals else 1
+    return 0 if records and not refusals and not invalid else 1
 
 
 if __name__ == "__main__":

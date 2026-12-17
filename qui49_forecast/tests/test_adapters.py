@@ -116,8 +116,10 @@ class PointInTimeTests(unittest.TestCase):
         r, b = rec(A.TIMESFM_MODEL, "covariates", rows, 150, 24)
         _, ctx, dynamic, h = b.calls[0]
         self.assertEqual(r["covariate_mode"], "lagged_known_future")
-        self.assertEqual(len(dynamic["sv2_score"]), A.CONTEXT_STEPS + h)
-        expected = [rows[i]["sv2_score"] for i in range(150 - (A.CONTEXT_STEPS + h) + 1, 151)]
+        n = A.CONTEXT_STEPS - 1  # 128 prices -> 127 returns
+        self.assertEqual(len(ctx), n)
+        self.assertEqual(len(dynamic["sv2_score"]), n + h)
+        expected = [rows[i]["sv2_score"] for i in range(150 - (n + h) + 1, 151)]
         self.assertEqual(dynamic["sv2_score"], expected)
         self.assertEqual(dynamic["sv2_score"][-1], rows[150]["sv2_score"])  # last "future" slot = value at the origin
 
@@ -164,7 +166,7 @@ class MissingValueTests(unittest.TestCase):
         self.assertEqual(r["covariates_filled"], {"composite": 2})
         self.assertEqual(sum(dyn["composite__missing"]), 2)
         self.assertFalse(any(math.isnan(v) for v in dyn["composite"]))
-        observed = [rows[i]["composite"] for i in range(150 - 135, 151) if rows[i]["composite"] is not None]
+        observed = [rows[i]["composite"] for i in range(150 - 134, 151) if rows[i]["composite"] is not None]
         fill = sum(observed) / len(observed)
         self.assertTrue(all(abs(v - fill) < 1e-12 for v, m in zip(dyn["composite"], dyn["composite__missing"]) if m))
         self.assertNotIn("sv2_score__missing", dyn)
@@ -182,6 +184,61 @@ class MissingValueTests(unittest.TestCase):
         rows[150]["composite_weights_version"] = "2026-12-17-btc-30d-reweight"
         r, _ = rec(A.CHRONOS_MODEL, "covariates", rows, 150)
         self.assertEqual(r["composite_weights_version"], "2026-12-17-btc-30d-reweight")
+
+
+class ReturnSpaceTests(unittest.TestCase):
+    def test_timesfm_covariates_forecast_log_returns_and_reconstruct_price(self):
+        rows = make_rows()
+        r, b = rec(A.TIMESFM_MODEL, "covariates", rows, 150, 24)
+        kind, returns, _, h = b.calls[0]
+        prices = [rows[i]["btc_price"] for i in range(150 - 127, 151)]
+        expected = [math.log(q / p) for p, q in zip(prices, prices[1:])]
+        self.assertEqual(len(returns), 127)
+        for a, e in zip(returns, expected):
+            self.assertAlmostEqual(a, e, places=12)
+        self.assertEqual((r["target_transform"], r["inverse_transform"]), ("log_return_3h", A.INVERSE_LOG_RETURN))
+        p0, acc = rows[150]["btc_price"], 0.0
+        for k, ret in enumerate(r["predicted_log_returns"]):
+            acc += ret
+            self.assertAlmostEqual(r["point"][k], p0 * math.exp(acc), places=9)
+
+    def test_other_variants_stay_in_price_space(self):
+        rows = make_rows()
+        for model, variant in ((A.TIMESFM_MODEL, "univariate"), (A.CHRONOS_MODEL, "univariate"),
+                               (A.CHRONOS_MODEL, "covariates")):
+            r, _ = rec(model, variant, rows, 150)
+            self.assertEqual((r["target_transform"], r["inverse_transform"], r["predicted_log_returns"]),
+                             ("price", None, None))
+
+    def test_interior_price_gaps_interpolated_in_log_space_and_counted(self):
+        rets, filled = A.log_returns([100.0, float("nan"), float("nan"), 800.0])
+        self.assertEqual(filled, 2)
+        self.assertTrue(all(abs(x - math.log(2)) < 1e-12 for x in rets))
+        rets, filled = A.log_returns([float("nan"), 100.0, 110.0])
+        self.assertEqual((len(rets), filled), (1, 0))
+        with self.assertRaises(A.AdapterError):
+            A.log_returns([100.0, float("nan")])
+        r, _ = rec(A.TIMESFM_MODEL, "covariates", make_rows(gap_at={140, 141}), 150)
+        self.assertEqual(r["missing_inputs"]["btc_price_interpolated"], 2)
+
+
+class RevisionPinTests(unittest.TestCase):
+    def test_exact_pin_passes_anything_else_fails_closed(self):
+        pin = A.TIMESFM_REVISION
+        self.assertEqual(A.verified_revision("x", pin, resolve=lambda repo, rev: pin), pin)
+        for got in (None, "unresolved", "0" * 40):
+            with self.assertRaises(A.AdapterError):
+                A.verified_revision("x", pin, resolve=lambda repo, rev, g=got: g)
+
+    def test_pins_are_full_commit_shas(self):
+        for sha in (A.TIMESFM_REVISION, A.CHRONOS_REVISION):
+            self.assertRegex(sha, r"^[0-9a-f]{40}$")
+
+    def test_record_carries_checkpoint_identity(self):
+        r, _ = rec(A.TIMESFM_MODEL, "univariate", make_rows(), 150)
+        self.assertEqual((r["asset"], r["model_checkpoint"]), ("BTC", "google/timesfm-2.5-200m-pytorch"))
+        r, _ = rec(A.CHRONOS_MODEL, "univariate", make_rows(), 150)
+        self.assertEqual(r["model_checkpoint"], "amazon/chronos-2")
 
 
 if __name__ == "__main__":

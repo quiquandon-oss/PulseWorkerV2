@@ -1,0 +1,178 @@
+{
+ "database": "sentiment-history (D1, production)",
+ "access": "read-only SELECT via Cloudflare API, owner authorisation 2026-12-17 (QUI-49)",
+ "window_utc": [
+  "2026-10-09T21:00:00Z",
+  "2026-12-17T12:00:00Z"
+ ],
+ "window_ms": [
+  1791579600000,
+  1797508800000
+ ],
+ "page_limit": 5000,
+ "excluded": "free text (evidence titles, summaries, URLs; AI and usage JSON; event_json; error text; reasons/refs JSON)",
+ "tables": {
+  "btc_data": {
+   "file": "btc_data.jsonl",
+   "rows": 1074,
+   "sha256": "fb740d23b49b5f6aad0a4cf0b442dba5d22afeaac16acbeac39a892eee23c53c",
+   "time_column": "ts",
+   "queries": [
+    {
+     "executed_utc": "2026-12-17T13:10:05Z",
+     "wall_s": 0.68,
+     "rows_read": 2149,
+     "rows_written": 0,
+     "duration_ms": 5.1748,
+     "sql": "SELECT id, ts, btc_price, technical_score, id AS _k FROM btc_data WHERE ts >= ?1 AND ts < ?2 ORDER BY id LIMIT 5000",
+     "rows": 1074
+    }
+   ],
+   "rows_read_total": 2149
+  },
+  "server_source_observations": {
+   "file": "server_source_observations.jsonl",
+   "rows": 21436,
+   "sha256": "d360c169ca48465baa30d738b0a0be61ebb9d0e18f60d60c80c43b1694228330",
+   "time_column": "slot_ts",
+   "queries": [
+    {
+     "executed_utc": "2026-12-17T13:10:06Z",
+     "wall_s": 0.53,
+     "rows_read": 42873,
+     "rows_written": 0,
+     "duration_ms": 39.349,
+     "sql": "SELECT slot_ts, source_id, status, score, observed_at, fetched_at, attempts, collector_version, slot_ts||'|'||source_id AS _k FROM server_source_observations WHERE slot_ts >= ?1 AND slot_ts < ?2 ORDER BY slot_ts||'|'||source_id LIMIT 5000",
+     "rows": 5000
+    },
+    {
+     "executed_utc": "2026-12-17T13:10:08Z",
+     "wall_s": 0.45,
+     "rows_read": 37873,
+     "rows_written": 0,
+     "duration_ms": 38.4437,
+     "sql": "SELECT slot_ts, source_id, status, score, observed_at, fetched_at, attempts, collector_version, slot_ts||'|'||source_id AS _k FROM server_source_observations WHERE slot_ts >= ?1 AND slot_ts < ?2 AND slot_ts||'|'||source_id > ?3 ORDER BY slot_ts||'|'||source_id LIMIT 5000",
+     "rows": 5000
+    },
+    {
+     "executed_utc": "2026-12-17T13:10:09Z",
+     "wall_s": 0.56,
+     "rows_read": 32873,
+     "rows_written": 0,
+     "duration_ms": 69.2864,
+     "sql": "SELECT slot_ts, source_id, status, score, observed_at, fetched_at, attempts, collector_version, slot_ts||'|'||source_id AS _k FROM server_source_observations WHERE slot_ts >= ?1 AND slot_ts < ?2 AND slot_ts||'|'||source_id > ?3 ORDER BY slot_ts||'|'||source_id LIMIT 5000",
+     "rows": 5000
+    },
+    {
+     "executed_utc": "2026-12-17T13:10:11Z",
+     "wall_s": 0.53,
+     "rows_read": 27873,
+     "rows_written": 0,
+     "duration_ms": 41.2822,
+     "sql": "SELECT slot_ts, source_id, status, score, observed_at, fetched_at, attempts, collector_version, slot_ts||'|'||source_id AS _k FROM server_source_observations WHERE slot_ts >= ?1 AND slot_ts < ?2 AND slot_ts||'|'||source_id > ?3 ORDER BY slot_ts||'|'||source_id LIMIT 5000",
+     "rows": 5000
+    },
+    {
+     "executed_utc": "2026-12-17T13:10:12Z",
+     "wall_s": 0.38,
+     "rows_read": 22873,
+     "rows_written": 0,
+     "duration_ms": 12.9083,
+     "sql": "SELECT slot_ts, source_id, status, score, observed_at, fetched_at, attempts, collector_version, slot_ts||'|'||source_id AS _k FROM server_source_observations WHERE slot_ts >= ?1 AND slot_ts < ?2 AND slot_ts||'|'||source_id > ?3 ORDER BY slot_ts||'|'||source_id LIMIT 5000",
+     "rows": 1436
+    }
+   ],
+   "rows_read_total": 164365
+  },
+  "server_composite_readings": {
+   "file": "server_composite_readings.jsonl",
+   "rows": 932,
+   "sha256": "8844516ac5f7ef2b98f6d1c4bc7f99aa9ab590d596e5a64691f8f5c86b6ce420",
+   "time_column": "slot_ts",
+   "queries": [
+    {
+     "executed_utc": "2026-12-17T13:10:14Z",
+     "wall_s": 0.66,
+     "rows_read": 933,
+     "rows_written": 0,
+     "duration_ms": 19.1336,
+     "sql": "SELECT slot_ts, computed_ts, version, weights_version, composite, composite_exact, completeness, below_floor, n_ok, n_missing, provenance_json, slot_ts AS _k FROM server_composite_readings WHERE slot_ts >= ?1 AND slot_ts < ?2 ORDER BY slot_ts LIMIT 5000",
+     "rows": 932
+    }
+   ],
+   "rows_read_total": 933
+  },
+  "sentiment_v2_results": {
+   "file": "sentiment_v2_results.jsonl",
+   "rows": 537,
+   "sha256": "3c0b6bcf389950710725b488d4fc489a91d2f2551f09569a2ba32c58da72e09d",
+   "time_column": "decision_ts",
+   "queries": [
+    {
+     "executed_utc": "2026-12-17T13:10:15Z",
+     "wall_s": 0.66,
+     "rows_read": 1075,
+     "rows_written": 0,
+     "duration_ms": 26.2487,
+     "sql": "SELECT result_id, asset, decision_ts, calc_version, status, degraded_reason, sentiment_score, sentiment_class, confidence, evidence_coverage, market_regime, event_intensity, regime_json, family_json, predictive_json, created_ts, result_id AS _k FROM sentiment_v2_results WHERE decision_ts >= ?1 AND decision_ts < ?2 AND asset = 'BTC' ORDER BY result_id LIMIT 5000",
+     "rows": 537
+    }
+   ],
+   "rows_read_total": 1075
+  },
+  "sv2_evidence": {
+   "file": "sv2_evidence.jsonl",
+   "rows": 876,
+   "sha256": "b9eeee628d8df5e23acb82b7609d179f71e4e37a16ac01dda68db54b5e4fb0a5",
+   "time_column": "retrieved_ts",
+   "queries": [
+    {
+     "executed_utc": "2026-12-17T13:10:17Z",
+     "wall_s": 0.28,
+     "rows_read": 1752,
+     "rows_written": 0,
+     "duration_ms": 20.3152,
+     "sql": "SELECT evidence_id, source_id, family, published_ts, retrieved_ts, dup_of, collector_version, evidence_id AS _k FROM sv2_evidence WHERE retrieved_ts >= ?1 AND retrieved_ts < ?2 ORDER BY evidence_id LIMIT 5000",
+     "rows": 876
+    }
+   ],
+   "rows_read_total": 1752
+  },
+  "glm_signals": {
+   "file": "glm_signals.jsonl",
+   "rows": 454,
+   "sha256": "f1c9f998959e008b0e471ffc55efbc34285fd2fab3e53db69c61e4f8742125b4",
+   "time_column": "decision_cutoff_ts",
+   "queries": [
+    {
+     "executed_utc": "2026-12-17T13:10:18Z",
+     "wall_s": 0.43,
+     "rows_read": 910,
+     "rows_written": 0,
+     "duration_ms": 9.4697,
+     "sql": "SELECT signal_id, run_id, asset, horizon_hours, decision_cutoff_ts, valid_from_ts, valid_until_ts, direction, strength, eligibility, proposed_direction, proposed_strength, supporting_families_json, contradicting_families_json, models_live, would_apply, reference_cap, rule_version, created_ts, signal_id AS _k FROM glm_signals WHERE decision_cutoff_ts >= ?1 AND decision_cutoff_ts < ?2 AND asset = 'BTC' ORDER BY signal_id LIMIT 5000",
+     "rows": 454
+    }
+   ],
+   "rows_read_total": 910
+  },
+  "research_sentiment_archive": {
+   "file": "research_sentiment_archive.jsonl",
+   "rows": 368,
+   "sha256": "ad3c4407ead1498e3ff1498b2ed7f5990291ca4a66902eff728b60795faa3115",
+   "time_column": "observation_ts",
+   "queries": [
+    {
+     "executed_utc": "2026-12-17T13:10:20Z",
+     "wall_s": 0.37,
+     "rows_read": 736,
+     "rows_written": 0,
+     "duration_ms": 13.9175,
+     "sql": "SELECT archive_id, observation_ts, sources_json, score, technical_score, btc_price, gold_regime, source_weights_version, schema_version, content_hash, archived_ts, archive_id AS _k FROM research_sentiment_archive WHERE observation_ts >= ?1 AND observation_ts < ?2 ORDER BY archive_id LIMIT 5000",
+     "rows": 368
+    }
+   ],
+   "rows_read_total": 736
+  }
+ }
+}

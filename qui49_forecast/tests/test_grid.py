@@ -1,0 +1,93 @@
+"""Synthetic tests for QUI-49 3-hour grids and point-in-time joins."""
+import unittest
+
+from qui49_forecast.grid import DEFAULT_GRID_STEP_MS, GridValidationError, build_asof_grid, make_origin_grid
+
+
+class OriginGridTests(unittest.TestCase):
+    def test_default_grid_is_three_hourly_and_end_exclusive(self):
+        start = 1_000
+        self.assertEqual(make_origin_grid(start, start + 3 * DEFAULT_GRID_STEP_MS),
+                         [start, start + DEFAULT_GRID_STEP_MS, start + 2 * DEFAULT_GRID_STEP_MS])
+
+    def test_empty_window_is_empty(self):
+        self.assertEqual(make_origin_grid(10, 10), [])
+
+    def test_rejects_invalid_window_and_step(self):
+        with self.assertRaises(GridValidationError):
+            make_origin_grid(20, 10)
+        with self.assertRaises(GridValidationError):
+            make_origin_grid(10, 20, step_ms=0)
+
+
+class AsOfGridTests(unittest.TestCase):
+    def setUp(self):
+        self.origins = [100, 200, 300, 400]
+        self.streams = {
+            "price": [{"ts": 100, "value": 10.0}, {"ts": 250, "value": 12.5}, {"ts": 450, "value": 99.0}],
+            "sentiment": [{"ts": 150, "score": 0.2}],
+        }
+        self.max_age = {"price": 100, "sentiment": 125}
+
+    def test_latest_asof_value_and_stale_state(self):
+        rows = build_asof_grid(self.origins, self.streams, max_age_ms=self.max_age,
+                               value_fields={"sentiment": "score"})
+        self.assertEqual([r["price"] for r in rows], [10.0, 10.0, 12.5, None])
+        self.assertEqual([r["price_observed_at"] for r in rows], [100, 100, 250, 250])
+        self.assertEqual(rows[1]["price_age_ms"], 100)  # inclusive max-age boundary
+        self.assertEqual(rows[3]["price_status"], "stale")
+
+    def test_future_observation_perturbation_cannot_change_earlier_origin(self):
+        baseline = build_asof_grid(self.origins, self.streams, max_age_ms=self.max_age,
+                                   value_fields={"sentiment": "score"})
+        changed_streams = {**self.streams, "price": self.streams["price"] + [
+            {"ts": 175, "value": -999.0}, {"ts": 275, "value": -888.0}, {"ts": 999, "value": -777.0}]}
+        changed = build_asof_grid(self.origins, changed_streams, max_age_ms=self.max_age,
+                                  value_fields={"sentiment": "score"})
+        self.assertEqual(changed[0], baseline[0])
+        self.assertNotEqual(changed[1]["price"], baseline[1]["price"])
+
+    def test_no_prior_observation_is_explicitly_missing(self):
+        row = build_asof_grid([50], {"x": [{"ts": 60, "value": 1}]}, max_age_ms={"x": 10})[0]
+        self.assertEqual(row["x_status"], "missing")
+        self.assertIsNone(row["x"])
+        self.assertIsNone(row["x_observed_at"])
+
+    def test_over_age_observation_is_explicitly_stale(self):
+        row = build_asof_grid([300], {"x": [{"ts": 100, "value": 7}]}, max_age_ms={"x": 199})[0]
+        self.assertEqual(row["x_status"], "stale")
+        self.assertIsNone(row["x"])
+        self.assertEqual((row["x_observed_at"], row["x_age_ms"]), (100, 200))
+
+    def test_exact_max_age_is_fresh(self):
+        row = build_asof_grid([200], {"x": [{"ts": 100, "value": 7}]}, max_age_ms={"x": 100})[0]
+        self.assertEqual((row["x_status"], row["x"]), ("ok", 7))
+
+    def test_input_order_does_not_change_join(self):
+        ordered = build_asof_grid(self.origins, self.streams, max_age_ms=self.max_age,
+                                  value_fields={"sentiment": "score"})
+        reversed_rows = {key: list(reversed(rows)) for key, rows in self.streams.items()}
+        self.assertEqual(ordered, build_asof_grid(self.origins, reversed_rows, max_age_ms=self.max_age,
+                                                  value_fields={"sentiment": "score"}))
+
+    def test_duplicate_observation_timestamps_are_rejected(self):
+        with self.assertRaisesRegex(GridValidationError, "duplicate timestamp"):
+            build_asof_grid([100], {"x": [{"ts": 90, "value": 1}, {"ts": 90, "value": 2}]},
+                            max_age_ms={"x": 20})
+
+    def test_origins_must_be_strictly_increasing(self):
+        for origins in ([100, 100], [200, 100]):
+            with self.subTest(origins=origins), self.assertRaisesRegex(GridValidationError, "strictly increasing"):
+                build_asof_grid(origins, {"x": []}, max_age_ms={"x": 10})
+
+    def test_max_age_must_be_explicit_for_each_stream(self):
+        with self.assertRaisesRegex(GridValidationError, "exactly"):
+            build_asof_grid([100], {"x": []}, max_age_ms={})
+
+    def test_fresh_observation_requires_configured_value_field(self):
+        with self.assertRaisesRegex(GridValidationError, "missing value field"):
+            build_asof_grid([100], {"x": [{"ts": 100, "score": 2}]}, max_age_ms={"x": 10})
+
+
+if __name__ == "__main__":
+    unittest.main()

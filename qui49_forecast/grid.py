@@ -137,6 +137,14 @@ def build_asof_grid(
             output[f"{name}_observed_at"] = available_at
             output[f"{name}_event_ts"] = event_ts
 
+            status_field = statuses.get(name)
+            source_status = observation.get(status_field) if status_field else None
+            if source_status not in (None, "", "ok"):
+                output[name] = None
+                output[f"{name}_age_ms"] = None if freshness_ts is None else max(0, origin - freshness_ts)
+                output[f"{name}_status"] = str(source_status)
+                continue
+
             if freshness_ts is None or freshness_ts > origin:
                 output[name] = None
                 output[f"{name}_age_ms"] = None
@@ -148,13 +156,6 @@ def build_asof_grid(
             if age > max_age_ms[name]:
                 output[name] = None
                 output[f"{name}_status"] = "stale"
-                continue
-
-            status_field = statuses.get(name)
-            source_status = observation.get(status_field) if status_field else None
-            if source_status not in (None, "", "ok"):
-                output[name] = None
-                output[f"{name}_status"] = str(source_status)
                 continue
 
             value_field = values.get(name, "value")

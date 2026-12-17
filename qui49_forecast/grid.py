@@ -1,9 +1,9 @@
 """Deterministic 3-hour origin grid and point-in-time as-of joins for QUI-49.
 
 Timestamps are Unix epoch milliseconds. Inputs are immutable mappings; these
-functions perform no I/O or writes. Only observations with timestamp <= origin
-are eligible. Missing and stale observations are explicit; no unbounded
-forward-fill is performed.
+functions perform no I/O or writes. Eligibility is based on the time a value
+became available, not merely the period the value describes. This prevents
+late-arriving records from leaking into earlier forecast origins.
 """
 from __future__ import annotations
 
@@ -35,17 +35,22 @@ def make_origin_grid(start_ts: int, end_ts: int, *, step_ms: int = DEFAULT_GRID_
     return list(range(start, end, step))
 
 
-def _prepare_series(name: str, rows: Iterable[Mapping[str, Any]], *, timestamp_field: str) -> list[tuple[int, Mapping[str, Any]]]:
-    prepared: list[tuple[int, Mapping[str, Any]]] = []
-    seen: set[int] = set()
+def _prepare_series(name, rows, *, availability_field, event_time_field):
+    prepared = []
+    seen = set()
     for index, row in enumerate(rows):
         if not isinstance(row, Mapping):
             raise GridValidationError(f"{name}[{index}] must be a mapping")
-        if timestamp_field not in row:
-            raise GridValidationError(f"{name}[{index}] is missing {timestamp_field!r}")
-        ts = _timestamp(row[timestamp_field], f"{name}[{index}].{timestamp_field}")
+        if availability_field not in row:
+            raise GridValidationError(f"{name}[{index}] is missing {availability_field!r}")
+        available_at = row[availability_field]
+        if available_at is None:
+            continue
+        ts = _timestamp(available_at, f"{name}[{index}].{availability_field}")
+        if event_time_field is not None and row.get(event_time_field) is not None:
+            _timestamp(row[event_time_field], f"{name}[{index}].{event_time_field}")
         if ts in seen:
-            raise GridValidationError(f"{name} contains duplicate timestamp {ts}")
+            raise GridValidationError(f"{name} contains duplicate availability timestamp {ts}")
         seen.add(ts)
         prepared.append((ts, row))
     prepared.sort(key=lambda item: item[0])
@@ -59,13 +64,16 @@ def build_asof_grid(
     max_age_ms: Mapping[str, int],
     value_fields: Mapping[str, str] | None = None,
     timestamp_fields: Mapping[str, str] | None = None,
+    availability_fields: Mapping[str, str] | None = None,
+    event_timestamp_fields: Mapping[str, str] | None = None,
+    record_status_fields: Mapping[str, str] | None = None,
 ) -> list[dict[str, Any]]:
-    """Join named streams to origins; only observations with ts <= origin qualify.
+    """Join named streams to origins using information availability timestamps.
 
-    Each stream must have an explicit maximum age. Output fields per stream
-    are value, *_observed_at, *_age_ms and *_status (ok/missing/stale).
-    Stale values are null but retain their observation timestamp and age.
-    The maximum-age boundary is inclusive.
+    timestamp_fields is a compatibility alias for availability_fields.
+    Event timestamps are metadata only and never determine eligibility.
+    Each stream requires an explicit max age. Status is ok, missing, stale,
+    or the source's explicit non-ok status (for example unavailable).
     """
     if not isinstance(observations, Mapping) or not observations:
         raise GridValidationError("observations must be a non-empty mapping")
@@ -75,28 +83,33 @@ def build_asof_grid(
         raise GridValidationError("max_age_ms must define exactly the observation stream names")
 
     values = value_fields or {}
-    timestamps = timestamp_fields or {}
-    if (set(values) | set(timestamps)) - set(observations):
+    availability = {**(timestamp_fields or {}), **(availability_fields or {})}
+    event_times = event_timestamp_fields or {}
+    statuses = record_status_fields or {}
+    configured = set(values) | set(availability) | set(event_times) | set(statuses)
+    if configured - set(observations):
         raise GridValidationError("field configuration contains an unknown observation stream")
 
     checked_origins = [_timestamp(origin, f"origins[{i}]") for i, origin in enumerate(origins)]
     if any(right <= left for left, right in zip(checked_origins, checked_origins[1:])):
         raise GridValidationError("origins must be strictly increasing and unique")
 
-    prepared: dict[str, list[tuple[int, Mapping[str, Any]]]] = {}
+    prepared = {}
     for name, rows in observations.items():
         if not isinstance(name, str) or not name:
             raise GridValidationError("observation stream names must be non-empty strings")
         age_limit = _timestamp(max_age_ms[name], f"max_age_ms[{name!r}]")
         if age_limit < 0:
             raise GridValidationError(f"max_age_ms[{name!r}] must be non-negative")
-        prepared[name] = _prepare_series(name, rows, timestamp_field=timestamps.get(name, "ts"))
+        prepared[name] = _prepare_series(
+            name, rows, availability_field=availability.get(name, "ts"),
+            event_time_field=event_times.get(name)
+        )
 
-    result: list[dict[str, Any]] = []
+    result = []
     for origin in checked_origins:
-        output: dict[str, Any] = {"origin_ts": origin}
+        output = {"origin_ts": origin}
         for name, series in prepared.items():
-            # Upper-bound binary search: first observation strictly after origin.
             lo, hi = 0, len(series)
             while lo < hi:
                 mid = (lo + hi) // 2
@@ -108,23 +121,41 @@ def build_asof_grid(
                 output[name] = None
                 output[f"{name}_observed_at"] = None
                 output[f"{name}_age_ms"] = None
+                output[f"{name}_event_ts"] = None
                 output[f"{name}_status"] = "missing"
                 continue
 
-            observed_at, observation = series[lo - 1]
-            age = origin - observed_at
-            output[f"{name}_observed_at"] = observed_at
+            available_at, observation = series[lo - 1]
+            age = origin - available_at
+            event_field = event_times.get(name)
+            event_ts = observation.get(event_field) if event_field else None
+            output[f"{name}_observed_at"] = available_at
             output[f"{name}_age_ms"] = age
+            output[f"{name}_event_ts"] = event_ts
+
             if age > max_age_ms[name]:
                 output[name] = None
                 output[f"{name}_status"] = "stale"
+                continue
+
+            status_field = statuses.get(name)
+            source_status = observation.get(status_field) if status_field else None
+            if source_status not in (None, "", "ok"):
+                output[name] = None
+                output[f"{name}_status"] = str(source_status)
+                continue
+
+            value_field = values.get(name, "value")
+            if value_field not in observation:
+                raise GridValidationError(
+                    f"{name} observation at {available_at} is missing value field {value_field!r}"
+                )
+            value = observation[value_field]
+            if value is None:
+                output[name] = None
+                output[f"{name}_status"] = "missing"
             else:
-                field = values.get(name, "value")
-                if field not in observation:
-                    raise GridValidationError(
-                        f"{name} observation at {observed_at} is missing value field {field!r}"
-                    )
-                output[name] = observation[field]
+                output[name] = value
                 output[f"{name}_status"] = "ok"
         result.append(output)
     return result

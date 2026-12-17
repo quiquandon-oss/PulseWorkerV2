@@ -40,10 +40,11 @@ class AsOfGridTests(unittest.TestCase):
     def test_late_arriving_record_cannot_leak_before_available_at(self):
         rows = build_asof_grid(
             [200, 300],
-            {"source": [{"slot_ts": 100, "fetched_at": 250, "score": 88, "status": "ok"}]},
-            max_age_ms={"source": 100},
+            {"source": [{"slot_ts": 100, "fetched_at": 250, "observed_at": 100, "score": 88, "status": "ok"}]},
+            max_age_ms={"source": 200},
             value_fields={"source": "score"},
             availability_fields={"source": "fetched_at"},
+            freshness_fields={"source": "observed_at"},
             event_timestamp_fields={"source": "slot_ts"},
             record_status_fields={"source": "status"},
         )
@@ -52,6 +53,15 @@ class AsOfGridTests(unittest.TestCase):
         self.assertEqual(rows[1]["source"], 88)
         self.assertEqual(rows[1]["source_event_ts"], 100)
         self.assertEqual(rows[1]["source_observed_at"], 250)
+
+    def test_recent_ingestion_does_not_make_old_observation_fresh(self):
+        row = build_asof_grid(
+            [500], {"x": [{"fetched_at": 490, "observed_at": 100, "value": 1}]},
+            max_age_ms={"x": 200}, availability_fields={"x": "fetched_at"},
+            freshness_fields={"x": "observed_at"},
+        )[0]
+        self.assertEqual(row["x_status"], "stale")
+        self.assertEqual(row["x_age_ms"], 400)
 
     def test_future_observation_perturbation_cannot_change_earlier_origin(self):
         baseline = build_asof_grid(self.origins, self.streams, max_age_ms=self.max_age,

@@ -1,0 +1,196 @@
+{
+ "btc_identical_duplicates": 12,
+ "composite_method_counts": {
+  "None|None": 237,
+  "recomputed_qui48|2026-12-17-btc-30d-reweight": 1,
+  "stored|2026-10-12-riskregime": 311
+ },
+ "coverage": {
+  "btc_price": {
+   "first_origin_ts": 1791579900000,
+   "non_null": 534
+  },
+  "composite": {
+   "first_origin_ts": 1794042300000,
+   "non_null": 312
+  },
+  "composite_method": {
+   "first_origin_ts": 1794042300000,
+   "non_null": 312
+  },
+  "composite_n_ok": {
+   "first_origin_ts": 1794042300000,
+   "non_null": 312
+  },
+  "composite_slot_ts": {
+   "first_origin_ts": 1794042300000,
+   "non_null": 312
+  },
+  "composite_weights_version": {
+   "first_origin_ts": 1794042300000,
+   "non_null": 312
+  },
+  "evidence_count_24h": {
+   "first_origin_ts": 1794873900000,
+   "non_null": 244
+  },
+  "glm24_direction": {
+   "first_origin_ts": 1795079100000,
+   "non_null": 225
+  },
+  "src_cryptonews": {
+   "first_origin_ts": 1794042300000,
+   "non_null": 312
+  },
+  "src_etfflows": {
+   "first_origin_ts": null,
+   "non_null": 0
+  },
+  "src_fng": {
+   "first_origin_ts": 1794042300000,
+   "non_null": 321
+  },
+  "src_foufi": {
+   "first_origin_ts": 1794042300000,
+   "non_null": 304
+  },
+  "src_funding": {
+   "first_origin_ts": 1794042300000,
+   "non_null": 311
+  },
+  "src_geopolitics": {
+   "first_origin_ts": 1794042300000,
+   "non_null": 312
+  },
+  "src_global": {
+   "first_origin_ts": null,
+   "non_null": 0
+  },
+  "src_gold": {
+   "first_origin_ts": 1794042300000,
+   "non_null": 309
+  },
+  "src_hloi": {
+   "first_origin_ts": 1794042300000,
+   "non_null": 300
+  },
+  "src_hypefunding": {
+   "first_origin_ts": 1794042300000,
+   "non_null": 311
+  },
+  "src_longshort": {
+   "first_origin_ts": 1794042300000,
+   "non_null": 311
+  },
+  "src_macrogeo": {
+   "first_origin_ts": 1794042300000,
+   "non_null": 312
+  },
+  "src_nasdaq": {
+   "first_origin_ts": null,
+   "non_null": 0
+  },
+  "src_ninemag": {
+   "first_origin_ts": 1794042300000,
+   "non_null": 321
+  },
+  "src_oil": {
+   "first_origin_ts": 1794042300000,
+   "non_null": 309
+  },
+  "src_onchain": {
+   "first_origin_ts": 1794042300000,
+   "non_null": 280
+  },
+  "src_regulatory": {
+   "first_origin_ts": 1794042300000,
+   "non_null": 311
+  },
+  "src_riskregime": {
+   "first_origin_ts": 1794182700000,
+   "non_null": 217
+  },
+  "src_sosovalue": {
+   "first_origin_ts": null,
+   "non_null": 0
+  },
+  "src_sp500": {
+   "first_origin_ts": null,
+   "non_null": 0
+  },
+  "src_strc": {
+   "first_origin_ts": 1794042300000,
+   "non_null": 321
+  },
+  "src_usd": {
+   "first_origin_ts": 1794042300000,
+   "non_null": 309
+  },
+  "src_yield10y": {
+   "first_origin_ts": null,
+   "non_null": 0
+  },
+  "sv2_confidence": {
+   "first_origin_ts": 1794690300000,
+   "non_null": 236
+  },
+  "sv2_event_intensity": {
+   "first_origin_ts": 1794690300000,
+   "non_null": 236
+  },
+  "sv2_evidence_coverage": {
+   "first_origin_ts": 1794690300000,
+   "non_null": 236
+  },
+  "sv2_score": {
+   "first_origin_ts": 1794690300000,
+   "non_null": 236
+  },
+  "technical_score": {
+   "first_origin_ts": 1791579900000,
+   "non_null": 534
+  }
+ },
+ "dataset_sha256": "be59d0ca58541c2c2154200a23f2bd485c72b5d0ec4403c5bb7a57dbf8a6d1e6",
+ "dataset_version": "qui49-g1-dataset-1",
+ "dropped_null_availability": {
+  "composite": 0,
+  "glm24": 0,
+  "price": 0,
+  "src_cryptonews": 0,
+  "src_etfflows": 0,
+  "src_fng": 0,
+  "src_foufi": 0,
+  "src_funding": 0,
+  "src_geopolitics": 0,
+  "src_global": 0,
+  "src_gold": 0,
+  "src_hloi": 0,
+  "src_hypefunding": 0,
+  "src_longshort": 0,
+  "src_macrogeo": 0,
+  "src_nasdaq": 0,
+  "src_ninemag": 0,
+  "src_oil": 0,
+  "src_onchain": 0,
+  "src_regulatory": 0,
+  "src_riskregime": 0,
+  "src_sosovalue": 0,
+  "src_sp500": 0,
+  "src_strc": 0,
+  "src_usd": 0,
+  "src_yield10y": 0,
+  "sv2": 0
+ },
+ "origin_offset_ms": 300000,
+ "origins": 549,
+ "qui48_weights_version": "2026-12-17-btc-30d-reweight",
+ "snapshot_manifest_sha256": "003c098e5dc93633d4c85197d00838f5416a747e2017dbce8cc210b97707daba",
+ "step_ms": 10800000,
+ "sv2_superseded_same_instant": 49,
+ "weight_cutover_ms": 1797490967000,
+ "window_ms": [
+  1791579600000,
+  1797508800000
+ ]
+}

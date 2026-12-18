@@ -4,7 +4,7 @@
 
 PulseWorkerV2 exposes an owner-only research endpoint for US spot crypto ETF flow evidence from CryptoETF.today. It is an independent challenger data source. It does not replace SoSoValue, alter the existing `etfflows` source, write to D1, run on a schedule, change source weights, or affect predictions, selection, calibration or served forecasts.
 
-The free provider plan is limited to personal, research, educational and other non-commercial use and requires visible attribution. It does not permit public/business product use, dataset/feed/API redistribution, sublicensing or a competing data service. Therefore this route must remain owner-only and must not be added to the public CryptoPulse frontend. Obtain appropriate Builder/Commercial permission before any business or public use.
+The Free plan is limited to personal, research, educational and other non-commercial use and requires visible attribution. Builder permits business use in internal dashboards/research/tools and public display of data with a visible CryptoETF.today link. Commercial is required to display the data to users or clients in your own product, app, terminal, report or media site. Enterprise is required for redistribution, resale or data feeds. No plan except Enterprise permits redistribution as a dataset/feed/API or a competing data service. Therefore this route remains owner-only under Free. Before any CryptoPulse public product uses ETF data or derived predictions, obtain the appropriate Commercial permission or written confirmation from the provider.
 
 ## Coverage
 

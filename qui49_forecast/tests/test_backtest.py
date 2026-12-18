@@ -1,5 +1,6 @@
 """G3 batch runner: exact-once coverage, refusal classification, aggregation and determinism (stub models)."""
 import json
+import math
 import tempfile
 import unittest
 from pathlib import Path
@@ -219,6 +220,41 @@ class CompareTests(BacktestTestCase):
         with mock.patch("builtins.print"):
             self.assertEqual(B.main(["compare", str(self.dir / "a/forecast_records.jsonl"),
                                      str(self.dir / "b.jsonl")]), 1)
+
+
+class Step1MoveDiagnosticsTests(unittest.TestCase):
+    def test_outcome_free_diagnostic_flags_cross_path_step1_outlier(self):
+        records = []
+        path_values = {
+            (A.TIMESFM_MODEL, "univariate"): [0.12, 0.13, 0.14, 0.15],
+            (A.TIMESFM_MODEL, "covariates"): [0.001, 0.002, 0.001, 0.002],
+            (A.CHRONOS_MODEL, "univariate"): [0.002, 0.003, 0.002, 0.003],
+            (A.CHRONOS_MODEL, "covariates"): [0.001, 0.002, 0.001, 0.002],
+        }
+        for (model, variant), moves in path_values.items():
+            for move in moves:
+                records.append({
+                    "model": model, "variant": variant, "horizon_steps": 4,
+                    "price_at_origin": 50_000.0, "point": [50_000.0 * math.exp(move)],
+                })
+        diagnostic = B.step1_move_diagnostics(records)
+        horizon = diagnostic["by_horizon"]["4"]
+        flagged = [name for name, stats in horizon["paths"].items() if stats["cross_path_review_flag"]]
+        self.assertEqual(flagged, [f"{A.TIMESFM_MODEL}/univariate"])
+        self.assertEqual(horizon["paths"][flagged[0]]["records"], 4)
+        self.assertGreater(horizon["paths"][flagged[0]]["median_absolute_move_bps"], 1_000)
+
+    def test_diagnostic_is_separate_by_horizon_and_does_not_mutate_records(self):
+        records = [
+            {"model": A.TIMESFM_MODEL, "variant": "univariate", "horizon_steps": 4,
+             "price_at_origin": 100.0, "point": [101.0]},
+            {"model": A.TIMESFM_MODEL, "variant": "univariate", "horizon_steps": 8,
+             "price_at_origin": 100.0, "point": [99.0]},
+        ]
+        before = json.dumps(records, sort_keys=True)
+        diagnostic = B.step1_move_diagnostics(records)
+        self.assertEqual(set(diagnostic["by_horizon"]), {"4", "8"})
+        self.assertEqual(json.dumps(records, sort_keys=True), before)
 
 
 if __name__ == "__main__":

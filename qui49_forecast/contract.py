@@ -1,0 +1,238 @@
+"""Versioned QUI-49 G2 forecast-record contract and fail-closed validator.
+
+The validator is deliberately dependency-free so it runs in offline CI.  It validates
+the emitted adapter record, not model quality or calibration.
+"""
+from __future__ import annotations
+
+import math
+import re
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+CONTRACT_VERSION = "qui49-forecast-contract-1.0.0"
+RECORD_VERSION = "qui49-forecast-1"
+STEP_MS = 10_800_000
+SUPPORTED_HORIZONS = {4, 8}
+MODEL_VARIANTS = {
+    "timesfm-2.5-200m": {"univariate", "covariates"},
+    "chronos-2": {"univariate", "covariates"},
+}
+CHECKPOINTS = {
+    "timesfm-2.5-200m": "google/timesfm-2.5-200m-pytorch",
+    "chronos-2": "amazon/chronos-2",
+}
+ABSENT_SOURCES = ("etfflows", "global", "nasdaq", "sosovalue", "sp500", "yield10y")
+_SHA40 = re.compile(r"^[0-9a-f]{40}$")
+_SHA64 = re.compile(r"^[0-9a-f]{64}$")
+
+
+class ContractError(ValueError):
+    """A forecast record violates the QUI-49 interchange contract."""
+
+
+def _fail(path: str, message: str) -> None:
+    raise ContractError(f"{path}: {message}")
+
+
+def _required(record: Mapping[str, Any], key: str) -> Any:
+    if key not in record:
+        _fail(key, "required field is missing")
+    return record[key]
+
+
+def _integer(value: Any, path: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        _fail(path, "must be an integer")
+    return value
+
+
+def _number(value: Any, path: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        _fail(path, "must be a finite number")
+    result = float(value)
+    if not math.isfinite(result):
+        _fail(path, "must be a finite number")
+    return result
+
+
+def _string(value: Any, path: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        _fail(path, "must be a non-empty string")
+    return value
+
+
+def _string_list(value: Any, path: str) -> list[str]:
+    if not isinstance(value, list) or any(not isinstance(x, str) or not x for x in value):
+        _fail(path, "must be an array of non-empty strings")
+    if len(value) != len(set(value)):
+        _fail(path, "must not contain duplicates")
+    return value
+
+
+def validate_forecast_record(record: Mapping[str, Any]) -> None:
+    """Raise ContractError on the first invalid field; return None for a valid record."""
+    if not isinstance(record, Mapping):
+        _fail("$", "record must be a mapping")
+
+    if _required(record, "record_version") != RECORD_VERSION:
+        _fail("record_version", f"must equal {RECORD_VERSION!r}")
+    model = _string(_required(record, "model"), "model")
+    if model not in MODEL_VARIANTS:
+        _fail("model", f"unsupported model {model!r}")
+    variant = _string(_required(record, "variant"), "variant")
+    if variant not in MODEL_VARIANTS[model]:
+        _fail("variant", f"unsupported variant {variant!r}")
+    if _required(record, "asset") != "BTC":
+        _fail("asset", "G2 contract currently supports BTC only")
+
+    checkpoint = _string(_required(record, "model_checkpoint"), "model_checkpoint")
+    if checkpoint != CHECKPOINTS[model]:
+        _fail("model_checkpoint", f"expected {CHECKPOINTS[model]!r}")
+    revision = _string(_required(record, "model_revision"), "model_revision")
+    # Explicit test doubles are accepted by stub-only CI. Real smoke records must carry immutable SHAs.
+    if not _SHA40.fullmatch(revision) and not revision.startswith("stub-"):
+        _fail("model_revision", "must be a full 40-character lowercase commit SHA")
+    runtime = _required(record, "runtime")
+    if not isinstance(runtime, Mapping) or not runtime:
+        _fail("runtime", "must be a non-empty package-version mapping")
+    for package, version in runtime.items():
+        _string(package, "runtime package")
+        if version is not None:
+            _string(version, f"runtime.{package}")
+
+    config = _required(record, "model_config")
+    if config is not None and not isinstance(config, Mapping):
+        _fail("model_config", "must be an object or null")
+    code_sha = _string(_required(record, "code_sha"), "code_sha")
+    if not _SHA40.fullmatch(code_sha):
+        _fail("code_sha", "must be a full 40-character lowercase commit SHA")
+    dataset_sha = _string(_required(record, "dataset_sha256"), "dataset_sha256")
+    if not _SHA64.fullmatch(dataset_sha):
+        _fail("dataset_sha256", "must be a 64-character lowercase SHA-256")
+
+    origin = _integer(_required(record, "origin_ts"), "origin_ts")
+    input_end = _integer(_required(record, "input_end_ts"), "input_end_ts")
+    if input_end > origin:
+        _fail("input_end_ts", "must not be later than forecast origin")
+    step = _integer(_required(record, "step_ms"), "step_ms")
+    if step != STEP_MS:
+        _fail("step_ms", f"must equal the 3-hour grid ({STEP_MS})")
+    horizon = _integer(_required(record, "horizon_steps"), "horizon_steps")
+    if horizon not in SUPPORTED_HORIZONS:
+        _fail("horizon_steps", "must be 4 (12h) or 8 (24h)")
+    targets = _required(record, "target_ts")
+    if not isinstance(targets, list) or len(targets) != horizon:
+        _fail("target_ts", "length must equal horizon_steps")
+    expected_targets = [origin + (i + 1) * step for i in range(horizon)]
+    if targets != expected_targets:
+        _fail("target_ts", "must be the consecutive 3-hour timestamps after origin_ts")
+
+    context_length = _integer(_required(record, "context_length"), "context_length")
+    context_start = _integer(_required(record, "context_start_ts"), "context_start_ts")
+    if context_length < 2 or context_start != origin - (context_length - 1) * step:
+        _fail("context_start_ts", "must describe a contiguous context ending at origin_ts")
+    price_at_origin = _number(_required(record, "price_at_origin"), "price_at_origin")
+    if price_at_origin <= 0:
+        _fail("price_at_origin", "must be positive")
+
+    transform = _string(_required(record, "target_transform"), "target_transform")
+    inverse = record.get("inverse_transform")
+    predicted_returns = record.get("predicted_log_returns")
+    if model == "timesfm-2.5-200m" and variant == "covariates":
+        if transform != "log_return_3h":
+            _fail("target_transform", "TimesFM covariates must forecast 3-hour log returns")
+        if inverse != "price_at_origin * exp(cumsum(predicted 3h log returns))":
+            _fail("inverse_transform", "unexpected log-return inverse transform")
+        if not isinstance(predicted_returns, list) or len(predicted_returns) != horizon:
+            _fail("predicted_log_returns", "must contain one return per horizon step")
+        for i, value in enumerate(predicted_returns):
+            _number(value, f"predicted_log_returns[{i}]")
+    else:
+        if transform != "price" or inverse is not None or predicted_returns is not None:
+            _fail("target_transform", "this model path must remain in price space")
+
+    point = _required(record, "point")
+    if not isinstance(point, list) or len(point) != horizon:
+        _fail("point", "must contain one forecast value per horizon step")
+    for i, value in enumerate(point):
+        if _number(value, f"point[{i}]") <= 0:
+            _fail(f"point[{i}]", "price forecast must be positive")
+
+    levels = record.get("quantile_levels")
+    quantiles = record.get("quantiles")
+    if model == "chronos-2":
+        if not isinstance(levels, list) or len(levels) < 2:
+            _fail("quantile_levels", "Chronos-2 requires ordered quantile levels")
+        parsed_levels = [_number(v, f"quantile_levels[{i}]") for i, v in enumerate(levels)]
+        if any(not 0 < q < 1 for q in parsed_levels) or any(
+            b <= a for a, b in zip(parsed_levels, parsed_levels[1:])
+        ):
+            _fail("quantile_levels", "must be strictly increasing probabilities in (0, 1)")
+        if 0.5 not in parsed_levels:
+            _fail("quantile_levels", "must include the median level 0.5")
+        if not isinstance(quantiles, list) or len(quantiles) != horizon:
+            _fail("quantiles", "must contain one quantile row per horizon step")
+        median_index = parsed_levels.index(0.5)
+        for i, row in enumerate(quantiles):
+            if not isinstance(row, list) or len(row) != len(parsed_levels):
+                _fail(f"quantiles[{i}]", "row width must equal quantile_levels")
+            values = [_number(v, f"quantiles[{i}][{j}]") for j, v in enumerate(row)]
+            if any(v <= 0 for v in values):
+                _fail(f"quantiles[{i}]", "price quantiles must be positive")
+            if any(b < a for a, b in zip(values, values[1:])):
+                _fail(f"quantiles[{i}]", "quantile values must be non-decreasing")
+            if not math.isclose(_number(point[i], f"point[{i}]"), values[median_index], rel_tol=1e-10):
+                _fail(f"point[{i}]", "must equal the 0.5 quantile")
+    elif levels is not None or quantiles is not None:
+        _fail("quantiles", "TimesFM point forecasts must not claim quantile outputs")
+
+    covariates = _string_list(_required(record, "covariates"), "covariates")
+    dropped = _string_list(_required(record, "covariates_dropped"), "covariates_dropped")
+    if set(covariates) & set(dropped):
+        _fail("covariates_dropped", "a covariate cannot be both used and dropped")
+    if set(covariates) & set(ABSENT_SOURCES):
+        _fail("covariates", "the six unavailable source streams must never be imputed or used")
+    mode = record.get("covariate_mode")
+    if variant == "univariate":
+        if covariates or dropped or mode is not None:
+            _fail("covariates", "univariate records must not contain covariates or a covariate mode")
+    else:
+        expected_mode = "lagged_known_future" if model == "timesfm-2.5-200m" else "past_only"
+        if mode != expected_mode:
+            _fail("covariate_mode", f"must equal {expected_mode!r}")
+        if not covariates:
+            _fail("covariates", "covariate variant must identify at least one used covariate")
+    filled = _required(record, "covariates_filled")
+    if not isinstance(filled, Mapping):
+        _fail("covariates_filled", "must be an object")
+    for key, value in filled.items():
+        if key not in covariates or _integer(value, f"covariates_filled.{key}") < 0:
+            _fail(f"covariates_filled.{key}", "must be a non-negative count for a used covariate")
+    missing = _required(record, "missing_inputs")
+    if not isinstance(missing, Mapping):
+        _fail("missing_inputs", "must be an object")
+    for key, value in missing.items():
+        if _integer(value, f"missing_inputs.{key}") < 0:
+            _fail(f"missing_inputs.{key}", "must be a non-negative count")
+
+    absent = _required(record, "absent_sources")
+    if absent != list(ABSENT_SOURCES):
+        _fail("absent_sources", "must disclose the six frozen unavailable sources in canonical order")
+    for key in ("absent_base_weight_share", "absent_effective_weight_share"):
+        share = _number(_required(record, key), key)
+        if not 0 <= share <= 1:
+            _fail(key, "must be a share between 0 and 1")
+    if "composite" not in covariates and _required(record, "composite_weights_version") is not None:
+        _fail("composite_weights_version", "must be null when composite is not used")
+
+    if model == "timesfm-2.5-200m" and variant == "covariates":
+        xreg = _required(record, "xreg")
+        if not isinstance(xreg, Mapping) or xreg.get("mode") != "xreg + timesfm":
+            _fail("xreg", "must disclose the registered TimesFM XReg mode")
+        if _number(xreg.get("ridge"), "xreg.ridge") != 1.0:
+            _fail("xreg.ridge", "must equal the pre-registered value 1.0")
+    elif _required(record, "xreg") is not None:
+        _fail("xreg", "must be null outside the TimesFM covariate path")
+
+    return None

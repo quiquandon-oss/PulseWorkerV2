@@ -7,8 +7,9 @@
 # Isolation:
 # - production D1: read-only. qui49_forecast/live.py sends one bounded SELECT (with LIMIT) per page,
 #   numeric columns only, and stops if D1 reports any row written. No D1 write, no new table;
-# - writes: only refs/heads/research-data/qui49-live, only paths under qui49_live/; never force-pushes;
-#   issues/<origin>.json files are immutable, latest.json is replaced;
+# - writes: the job-scoped GITHUB_TOKEN has repository contents:write (GitHub does not offer
+#   branch/path-scoped GITHUB_TOKEN permissions). The script pushes only the fixed data branch,
+#   stages only qui49_live/, validates every staged path, and never force-pushes; issues are immutable;
 # - never touches the Worker, predictions, forecast selection or source weights; deploy.yml's path filter
 #   does not match this file or qui49_forecast/.
 # Push on a claude/qui49-g5-* branch only runs the tests (and registers the workflow for dispatch).
@@ -25,7 +26,7 @@ on:
       - '.github/workflows/qui49-live.yml'
 
 permissions:
-  contents: write              # only to push research-data/qui49-live
+  contents: read               # tests and checkout need read only
 
 concurrency:
   group: qui49-live
@@ -52,6 +53,8 @@ jobs:
   issue:
     if: github.event_name != 'push'
     needs: tests
+    permissions:
+      contents: write          # repository-scoped; path/branch constrained by the commit step
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -111,6 +114,7 @@ jobs:
           PUSH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          test "$DATA_BRANCH" = "research-data/qui49-live" || { echo "::error::unexpected data branch"; exit 1; }
           git config user.name "qui49-live[bot]"
           git config user.email "qui49-live@users.noreply.github.com"
           git add -A qui49_live 2>/dev/null || true

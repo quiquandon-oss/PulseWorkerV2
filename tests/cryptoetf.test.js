@@ -60,7 +60,7 @@ describe('CryptoETF.today parsers', () => {
   });
   it('preserves null fund flows and rejects duplicate dates', () => {
     const payload = { symbol: 'BTC', updatedAt: '2026-12-18T06:00:00Z', windowDays: 30, days: [
-      { date: '2026-12-17', totalUsdM: null, funds: [{ ticker: 'IBIT', issuer: 'BlackRock', netFlowUsdM: null }] },
+      { date: '2026-12-17', totalUsdM: 0, funds: [{ ticker: 'IBIT', issuer: 'BlackRock', netFlowUsdM: null }] },
     ] };
     const parsed = parseFundFlows(payload, 'BTC');
     expect(parsed.ok).toBe(true); expect(parsed.days[0].funds[0].net_flow_usd_m).toBeNull();

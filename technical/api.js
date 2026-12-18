@@ -3,6 +3,7 @@
 import { TECH_ASSETS, TECH_TIMEFRAMES, buildSnapshot, chartSeries, TECH_RULES, TECH_RULES_VERSION } from './snapshot.js';
 import { fetchCandles } from './candles.js';
 import { TECH_PARAMS, TECH_CALC_VERSION, TECH_MIN_CANDLES } from './indicators.js';
+import { handleCryptoEtfRoute } from '../cryptoetf/api.js';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' };
 
@@ -15,6 +16,8 @@ export async function technicalView({ asset, tf, nowTs = Date.now(), fetchImpl =
 }
 
 export async function handleTechnicalRoute(request, env, url, corsHeaders = {}, { fetchImpl = fetch, nowTs = Date.now() } = {}) {
+  const cryptoEtfRoute = await handleCryptoEtfRoute(request, env, url, corsHeaders, { fetchImpl, nowTs });
+  if (cryptoEtfRoute) return cryptoEtfRoute;
   if (url.pathname !== '/api/technical') return null;
   if (request.method !== 'GET') return new Response(JSON.stringify({ ok: false, error: 'method not allowed' }), { status: 405, headers: { ...corsHeaders, ...JSON_HEADERS } });
   const asset = String(url.searchParams.get('asset') || 'BTC').toUpperCase();

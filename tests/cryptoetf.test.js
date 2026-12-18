@@ -56,6 +56,8 @@ describe('CryptoETF.today parsers', () => {
   it('parses all funds and retains the provider count without hardcoding it', () => {
     const parsed = parseFunds(funds, parseTickers(tickers).assets);
     expect(parsed.ok).toBe(true); expect(parsed.fund_count).toBe(1); expect(parsed.funds[0].ticker).toBe('IBIT');
+    const missing = parseFunds({ ...funds, assets: funds.assets.filter((a) => a.symbol !== 'LINK') }, parseTickers(tickers).assets);
+    expect(missing.ok).toBe(true); expect(missing.missing_asset_aggregates).toContain('LINK');
     expect(parseFunds({ ...funds, funds: [...funds.funds, funds.funds[0]] }, parseTickers(tickers).assets).code).toBe('DUPLICATE_FUND');
   });
   it('preserves null fund flows and rejects duplicate dates', () => {

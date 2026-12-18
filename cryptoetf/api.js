@@ -40,7 +40,8 @@ export function parseSummary(payload, tickers, nowTs = Date.now()) {
   for (const row of payload.assets) {
     if (!row || typeof row.symbol !== 'string' || !allowed.has(row.symbol) ||
         (row.date !== null && !validDate(row.date)) ||
-        (row.date !== null && (typeof row.netFlowUsdM !== 'number' || !Number.isFinite(row.netFlowUsdM)))) {
+        (row.date !== null && (typeof row.netFlowUsdM !== 'number' || !Number.isFinite(row.netFlowUsdM))) ||
+        (row.date === null && row.netFlowUsdM !== null)) {
       return fail('INVALID_SUMMARY_ROW', 'Provider daily summary contains an invalid row.');
     }
     if (rows.has(row.symbol)) return fail('DUPLICATE_SUMMARY_SYMBOL', 'Provider daily summary contains duplicate asset rows.');

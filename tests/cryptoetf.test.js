@@ -6,7 +6,7 @@ const symbols = ['BTC','ETH','SOL','XRP','HYP','DOGE','LINK','AVAX','HBAR','LTC'
 const tickers = symbols.map((symbol) => ({ symbol, asset: symbol.toLowerCase(), name: symbol }));
 const summary = { updatedAt: '2026-12-18T06:00:00Z', assets: symbols.map((symbol) => ({ symbol, asset: symbol.toLowerCase(), date: '2026-12-17', netFlowUsdM: symbol === 'BTC' ? -120.5 : 0 })) };
 const weekly = { from: '2026-12-12', to: '2026-12-18', assets: symbols.map((symbol) => ({ symbol, netFlowUsdM: 0, avgDailyUsdM: 0, positiveDays: 0, negativeDays: 0 })) };
-const funds = { updatedAt: '2026-12-18T06:00:00Z', assets: [], funds: [{ ticker: 'IBIT', name: 'iShares Bitcoin Trust', issuer: 'BlackRock', asset: 'BTC', netAssetsUsdM: 10, netAssetsDate: '2026-12-17', sponsorFeePct: 0.25 }] };
+const funds = { updatedAt: '2026-12-18T06:00:00Z', assets: symbols.map((symbol) => ({ symbol, asset: symbol.toLowerCase(), totalNetAssetsUsdM: 10, date: '2026-12-17', coinsHeld: null, coinsDate: null, supplySharePct: null })), funds: [{ ticker: 'IBIT', name: 'iShares Bitcoin Trust', issuer: 'BlackRock', symbol: 'BTC', asset: 'btc', exchange: 'NASDAQ', listedAt: '2024-01-11', delistedAt: null, netAssetsUsdM: 10, netAssetsDate: '2026-12-17', sponsorFeePct: 0.25, coinsHeld: null, coinsHeldDate: null, netAssetsBasis: 'reported', effectiveFeePct: 0.25, feeWaiver: null, feeRevenueUsdMPerYear: 0.025, supplySharePct: null, staking: null }] };
 
 describe('CryptoETF.today parsers', () => {
   it('discovers and retains all current assets and maps HYP only at presentation boundary', () => {

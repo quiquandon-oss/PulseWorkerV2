@@ -1,4 +1,4 @@
-import { authorizeWrite } from '../learning/learning-session.js';
+import { constantTimeEqual } from '../learning/learning-session.js';
 
 const BASE = 'https://api.cryptoetf.today/v1';
 const ATTRIBUTION = 'https://cryptoetf.today';
@@ -247,8 +247,11 @@ export async function handleCryptoEtfRoute(request, env, url, corsHeaders = {}, 
   const headers = { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' };
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers });
   if (request.method !== 'GET') return json(fail('METHOD_NOT_ALLOWED', 'Only GET is supported.', 405), 405);
-  const auth = await authorizeWrite(env, request, nowTs);
-  if (!auth.ok) return json(fail('UNAUTHORIZED', auth.error, auth.status), auth.status);
+  const expectedToken = env.OPS_ADMIN_TOKEN || env.STAGE7_ADMIN_TOKEN;
+  if (!expectedToken) return json(fail('OWNER_AUTH_DISABLED', 'Owner-only research access is disabled: no admin token is configured.', 503), 503);
+  const authorization = request.headers.get('Authorization') || '';
+  const suppliedToken = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
+  if (!constantTimeEqual(suppliedToken, expectedToken)) return json(fail('UNAUTHORIZED', 'A valid owner bearer token is required.', 401), 401);
   const assetParam = url.searchParams.get('asset');
   const asset = assetParam ? assetParam.toUpperCase() : null;
   if (asset && !/^[A-Z0-9]{2,12}$/.test(asset)) return json(fail('INVALID_ASSET', 'Asset symbol is invalid.', 400), 400);

@@ -77,7 +77,7 @@ jobs:
           python -m qui49_forecast.dataset _snapshot/qui49/snapshot --out _g1
           cmp _g1/dataset_3h.jsonl _snapshot/qui49/dataset/dataset_3h.jsonl
       - name: Smoke run (2 latest origins x 4 variants x 2 horizons)
-        run: python -m qui49_forecast.smoke _g1/dataset_3h.jsonl --origins 2 --code-sha "${{ github.sha }}" --out _g2 --require-contract
+        run: python -m qui49_forecast.smoke _g1/dataset_3h.jsonl --origins 2 --code-sha "${{ github.sha }}" --out _g2
       - uses: actions/upload-artifact@v4
         with:
           name: qui49-g2-smoke

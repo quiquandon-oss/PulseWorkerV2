@@ -10,8 +10,8 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-CONTRACT_VERSION = "qui49-forecast-contract-1.2.0"
-RECORD_VERSION = "qui49-forecast-2"
+CONTRACT_VERSION = "qui49-forecast-contract-1.3.0"
+RECORD_VERSION = "qui49-forecast-3"
 PRICE_UNIT = "USD/BTC"
 RETURN_UNIT_LOG_3H = "natural log return per 3h step, ln(P_t / P_(t-3h))"
 STEP_MS = 10_800_000
@@ -142,6 +142,17 @@ def validate_forecast_record(record: Mapping[str, Any], *, allow_test_stub: bool
     context_start = _integer(_required(record, "context_start_ts"), "context_start_ts")
     if context_length < 2 or context_start != origin - (context_length - 1) * step:
         _fail("context_start_ts", "must describe a contiguous context ending at origin_ts")
+    # context_* is the price-anchor window; model_input_* is the series actually passed to the model.
+    input_length = _integer(_required(record, "model_input_length"), "model_input_length")
+    input_start = _integer(_required(record, "model_input_start_ts"), "model_input_start_ts")
+    if input_length < 2 or input_start != origin - (input_length - 1) * step:
+        _fail("model_input_start_ts", "must describe a contiguous model input ending at origin_ts")
+    if model == "timesfm-2.5-200m" and variant == "covariates":
+        # n prices give at most n-1 returns; leading missing prices are trimmed, never imputed
+        if input_length > context_length - 1:
+            _fail("model_input_length", "log-return input cannot exceed context_length - 1")
+    elif input_length != context_length:
+        _fail("model_input_length", "price-space model input must equal the price context")
     if _required(record, "price_unit") != PRICE_UNIT:
         _fail("price_unit", f"must equal {PRICE_UNIT!r}")
     price_at_origin = _number(_required(record, "price_at_origin"), "price_at_origin")

@@ -27,15 +27,12 @@ def main(argv=None) -> int:
     ap.add_argument("--code-sha", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--models", default=",".join(A.MODELS))
-    ap.add_argument("--require-contract", action="store_true",
-                    help="fail unless qui49_forecast.contract exists and every record passes it")
     a = ap.parse_args(argv)
+    # The contract is mandatory: there is no unvalidated mode.
     try:
         from .contract import validate_forecast_record
-    except ImportError:
-        validate_forecast_record = None
-    if a.require_contract and validate_forecast_record is None:
-        raise SystemExit("qui49_forecast.contract is required but not available")
+    except ImportError as e:
+        raise SystemExit(f"qui49_forecast.contract is required but not available: {e}")
 
     raw = Path(a.dataset).read_bytes()
     sha = hashlib.sha256(raw).hexdigest()
@@ -60,22 +57,21 @@ def main(argv=None) -> int:
                     timings[f"{model}:{variant}:max_forecast_s"] = max(timings[f"{model}:{variant}:max_forecast_s"],
                                                                       round(time.time() - t1, 2))
     invalid = []
-    if validate_forecast_record is not None:
-        for r in records:
-            try:
-                validate_forecast_record(r)  # strict default; the smoke CLI never accepts stub revisions
-                if A.PINNED_REVISIONS.get(r["model"]) != r["model_revision"]:
-                    raise ValueError(f"model_revision {r['model_revision']!r} is not the pinned checkpoint revision")
-            except Exception as e:  # any validator failure makes the record invalid
-                invalid.append({"model": r["model"], "variant": r["variant"], "origin_ts": r["origin_ts"],
-                                "horizon_steps": r["horizon_steps"], "error": str(e)})
+    for r in records:
+        try:
+            validate_forecast_record(r)  # strict default; the smoke CLI never accepts stub revisions
+            if A.PINNED_REVISIONS.get(r["model"]) != r["model_revision"]:
+                raise ValueError(f"model_revision {r['model_revision']!r} is not the pinned checkpoint revision")
+        except Exception as e:  # any validator failure makes the record invalid
+            invalid.append({"model": r["model"], "variant": r["variant"], "origin_ts": r["origin_ts"],
+                            "horizon_steps": r["horizon_steps"], "error": str(e)})
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     with open(out / "forecast_records.jsonl", "w", encoding="utf-8") as fh:
         for r in records:
             fh.write(json.dumps(r, sort_keys=True, separators=(",", ":")) + "\n")
     summary = {"dataset_sha256": sha, "origins": origins, "records": len(records), "refusals": refusals,
-               "contract": "validated" if validate_forecast_record is not None else "not available",
+               "contract": "validated",
                "invalid_records": invalid, "timings": timings,
                "records_brief": [{"model": r["model"], "variant": r["variant"], "origin_ts": r["origin_ts"],
                                   "horizon_steps": r["horizon_steps"], "target_transform": r["target_transform"],

@@ -1,7 +1,7 @@
 # QUI-49 G2 forecast record contract
 
-**Contract:** `qui49-forecast-contract-1.2.0`  
-**Record version:** `qui49-forecast-2`  
+**Contract:** `qui49-forecast-contract-1.3.0`  
+**Record version:** `qui49-forecast-3`  
 **Status:** Research-only interchange contract; not a production or trading interface.
 
 ## Purpose
@@ -19,7 +19,7 @@ The validator is dependency-free and does not load model weights, access a datab
 - `model_config`: model runtime configuration object or null.
 - `code_sha`: 40-character lowercase Git commit SHA.
 - `dataset_sha256`: 64-character lowercase SHA-256 of the exact G1 dataset bytes.
-- `record_version`: `qui49-forecast-2`.
+- `record_version`: `qui49-forecast-3`.
 
 ## Time and target semantics
 
@@ -27,7 +27,8 @@ The validator is dependency-free and does not load model weights, access a datab
 - The grid is exactly 3 hours (`step_ms = 10800000`).
 - `origin_ts` is the forecast origin. `input_end_ts` is the latest input-data timestamp and must not exceed the origin.
 - `target_ts` contains exactly one timestamp per step, beginning one grid step after origin.
-- `context_start_ts` and `context_length` describe the contiguous input context ending at origin.
+- `context_start_ts` and `context_length` describe the contiguous price-anchor context ending at origin.
+- `model_input_start_ts` and `model_input_length` describe the series actually passed to the model, also ending at origin. On price paths they equal the context. On the TimesFM log-return path the input has at most `context_length - 1` returns (128 prices give 127 returns), and fewer if leading prices are missing, because leading gaps are trimmed, never imputed.
 - Supported horizons are 4 steps (12 hours) and 8 steps (24 hours).
 
 ## Units and target transformations
@@ -58,6 +59,6 @@ The validator is dependency-free and does not load model weights, access a datab
 
 ## Integration and CI
 
-Claude should import `validate_forecast_record` in the smoke runner and validate every emitted record. The real-model workflow must invoke smoke with `--require-contract`; the flag must be mandatory for the manual real-model run. Any invalid record or refusal must leave the smoke job non-zero. Preserve the existing stub-only tests and add the contract conformance tests in `tests/test_contract.py`.
+The smoke runner always imports `validate_forecast_record` and validates every emitted record. There is no unvalidated mode: if the contract cannot be imported, smoke exits non-zero before running any model. Any invalid record or refusal must leave the smoke job non-zero. Preserve the existing stub-only tests and add the contract conformance tests in `tests/test_contract.py`.
 
 This package is a research-only deliverable. It does not authorize merge, production reads/writes, model activation, scheduling, deployment, secret changes, historical backfill, or reweighting.

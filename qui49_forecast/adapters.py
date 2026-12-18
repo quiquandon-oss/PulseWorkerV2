@@ -41,7 +41,7 @@ from .dataset import QUI48_WEIGHTS
 STEP_MS = 3 * 3_600_000
 CONTEXT_STEPS = 128  # same context length as EXP-004/EXP-008 (here 128 x 3 h = 16 days)
 HORIZON_STEPS = {12: 4, 24: 8}
-RECORD_VERSION = "qui49-forecast-2"
+RECORD_VERSION = "qui49-forecast-3"
 PRICE_UNIT = "USD/BTC"
 RETURN_UNIT_LOG_3H = "natural log return per 3h step, ln(P_t / P_(t-3h))"
 COVARIATES = ("composite", "sv2_score", "evidence_count_24h", "glm24_direction", "technical_score")
@@ -278,6 +278,7 @@ def forecast_record(model: str, variant: str, rows: list[dict[str, Any]], origin
     mode = None
     quantile_levels = quantiles = None
     target_transform, inverse_transform, predicted_returns = TARGET_PRICE, None, None
+    model_input_length = len(target)  # series actually passed to the model
 
     if model == TIMESFM_MODEL:
         if variant == "univariate":
@@ -286,6 +287,7 @@ def forecast_record(model: str, variant: str, rows: list[dict[str, Any]], origin
             mode = "lagged_known_future"
             target_transform, inverse_transform = TARGET_LOG_RETURN, INVERSE_LOG_RETURN
             returns, interpolated = log_returns(target)
+            model_input_length = len(returns)
             missing_inputs["btc_price_interpolated"] = interpolated
             dynamic, covariates_used, covariates_dropped, covariates_filled = _lagged_covariates(
                 rows, origin_ts, horizon, len(returns))
@@ -347,6 +349,8 @@ def forecast_record(model: str, variant: str, rows: list[dict[str, Any]], origin
         "quantiles": quantiles,
         "context_length": CONTEXT_STEPS,
         "context_start_ts": ctx[0]["origin_ts"],
+        "model_input_length": model_input_length,
+        "model_input_start_ts": origin_ts - (model_input_length - 1) * STEP_MS,
         "missing_inputs": missing_inputs,
         "absent_sources": list(ABSENT_SOURCES),
         "absent_base_weight_share": ABSENT_BASE_SHARE,

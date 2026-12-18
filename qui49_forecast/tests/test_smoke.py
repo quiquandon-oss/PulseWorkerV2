@@ -55,34 +55,40 @@ class SmokeContractGateTests(unittest.TestCase):
         return json.loads((self.dir / "out" / "smoke_summary.json").read_text())
 
     def test_real_contract_strict_passes_pinned_records(self):
-        self.assertEqual(self.run_smoke(contract, "--require-contract"), 0)
+        self.assertEqual(self.run_smoke(contract), 0)
         s = self.summary()
         self.assertEqual((s["contract"], s["invalid_records"], s["records"]), ("validated", [], 8))
 
     def test_stub_revisions_always_rejected(self):
-        self.assertEqual(self.run_smoke(contract, "--require-contract", backends=UNPINNED), 1)
+        self.assertEqual(self.run_smoke(contract, backends=UNPINNED), 1)
         self.assertEqual(len(self.summary()["invalid_records"]), 8)
 
     def test_unpinned_sha_rejected_even_if_contract_accepts(self):
         class OtherSha(PinnedChronos):
             revision = "0" * 40
         backends = {A.TIMESFM_MODEL: PinnedTimesFM, A.CHRONOS_MODEL: OtherSha}
-        self.assertEqual(self.run_smoke(contract, "--require-contract", backends=backends), 1)
+        self.assertEqual(self.run_smoke(contract, backends=backends), 1)
         errors = [r["error"] for r in self.summary()["invalid_records"]]
         self.assertEqual(len(errors), 4)
         self.assertTrue(all("pinned checkpoint revision" in e for e in errors))
 
-    def test_missing_contract_with_require_flag_exits_non_zero(self):
-        # sys.modules[name] = None makes the import raise ImportError
+    def test_missing_contract_always_exits_non_zero(self):
+        # sys.modules[name] = None makes the import raise ImportError; there is no flag to opt out of it
         with self.assertRaises(SystemExit) as cm:
-            self.run_smoke(None, "--require-contract")
+            self.run_smoke(None)
         self.assertNotIn(cm.exception.code, (0, None))
+        self.assertFalse((self.dir / "out").exists())  # fails before any model runs or record is written
+
+    def test_require_contract_flag_no_longer_exists(self):
+        with mock.patch("sys.stderr"), self.assertRaises(SystemExit) as cm:
+            smoke.main([str(self.dataset), "--code-sha", "c" * 40, "--out", str(self.dir / "o"), "--require-contract"])
+        self.assertEqual(cm.exception.code, 2)
 
     def test_one_invalid_record_fails_the_smoke(self):
         def validate(r, **kw):
             if r["model"] == A.CHRONOS_MODEL and r["variant"] == "covariates" and r["horizon_steps"] == 8:
                 raise ValueError("bad quantiles")
-        self.assertEqual(self.run_smoke(_contract(validate), "--require-contract"), 1)
+        self.assertEqual(self.run_smoke(_contract(validate)), 1)
         s = self.summary()
         self.assertEqual(len(s["invalid_records"]), 1)
         self.assertIn("bad quantiles", s["invalid_records"][0]["error"])

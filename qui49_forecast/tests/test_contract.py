@@ -164,6 +164,48 @@ class ContractConformanceTests(unittest.TestCase):
                 with self.assertRaisesRegex(ContractError, "composite_weights_version"):
                     validate_forecast_record(record)
 
+    def test_model_input_metadata_matches_array_passed_to_model(self):
+        rows = make_rows(gap_at=(100, 101))  # interior gap: interpolated in log space, length unchanged
+        for gap_rows in (make_rows(), rows):
+            for model, variant in [(m, v) for m in A.MODELS for v in A.VARIANTS]:
+                with self.subTest(model=model, variant=variant, gaps=gap_rows is rows):
+                    backend = StubTimesFM() if model == A.TIMESFM_MODEL else StubChronos()
+                    r = A.forecast_record(model, variant, gap_rows, gap_rows[150]["origin_ts"], 24, backend,
+                                          dataset_sha256="d" * 64, code_sha="c" * 40)
+                    passed = backend.calls[-1][1] if model == A.TIMESFM_MODEL else backend.calls[-1][0]
+                    self.assertEqual(r["model_input_length"], len(passed))
+                    self.assertEqual(r["model_input_start_ts"], r["origin_ts"] - (len(passed) - 1) * A.STEP_MS)
+                    validate_forecast_record(r)
+                    if model == A.TIMESFM_MODEL and variant == "covariates":
+                        self.assertEqual(len(passed), A.CONTEXT_STEPS - 1)
+                        self.assertEqual(r["model_input_start_ts"], r["context_start_ts"] + A.STEP_MS)
+                    else:
+                        self.assertEqual(len(passed), r["context_length"])
+
+    def test_leading_missing_prices_shorten_log_return_input(self):
+        rows = make_rows()
+        for i in range(150 - 127, 150 - 120):  # first 7 prices of the window missing
+            rows[i]["btc_price"] = None
+        backend = StubTimesFM()
+        r = A.forecast_record(A.TIMESFM_MODEL, "covariates", rows, rows[150]["origin_ts"], 24, backend,
+                              dataset_sha256="d" * 64, code_sha="c" * 40)
+        self.assertEqual(r["model_input_length"], len(backend.calls[-1][1]))
+        self.assertLess(r["model_input_length"], A.CONTEXT_STEPS - 1)
+        validate_forecast_record(r)
+
+    def test_inconsistent_model_input_metadata_rejected(self):
+        r = make_record(A.TIMESFM_MODEL, "covariates")
+        bad = dict(r, model_input_length=r["context_length"],
+                   model_input_start_ts=r["context_start_ts"])
+        with self.assertRaisesRegex(ContractError, "model_input_length"):
+            validate_forecast_record(bad)
+        with self.assertRaisesRegex(ContractError, "model_input_start_ts"):
+            validate_forecast_record(dict(r, model_input_start_ts=r["context_start_ts"]))
+        price = make_record(A.CHRONOS_MODEL, "univariate")
+        with self.assertRaisesRegex(ContractError, "model_input_length"):
+            validate_forecast_record(dict(price, model_input_length=127,
+                                          model_input_start_ts=price["origin_ts"] - 126 * A.STEP_MS))
+
     def test_validator_does_not_mutate_record(self):
         record = make_record(A.CHRONOS_MODEL, "covariates")
         before = copy.deepcopy(record)

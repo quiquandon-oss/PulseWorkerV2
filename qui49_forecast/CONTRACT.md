@@ -1,0 +1,61 @@
+# QUI-49 G2 forecast record contract
+
+**Contract:** `qui49-forecast-contract-1.0.0`  
+**Record version:** `qui49-forecast-1`  
+**Status:** Research-only interchange contract; not a production or trading interface.
+
+## Purpose
+
+This contract defines the JSON object emitted by `qui49_forecast.adapters.forecast_record`. It is shared by TimesFM 2.5 and Chronos-2, for both univariate and covariate variants, at 12-hour and 24-hour horizons. `validate_forecast_record(record)` returns `None` for a valid record and raises `ContractError` with a field-qualified explanation otherwise.
+
+The validator is dependency-free and does not load model weights, access a database, call a service, or score forecast quality.
+
+## Required provenance and identity
+
+- `asset`: currently exactly `BTC`.
+- `model`, `variant`, `model_checkpoint`: one of the two registered models and its exact checkpoint identifier.
+- `model_revision`: immutable 40-character lowercase Hugging Face commit SHA. A `stub-` revision is accepted only to support deterministic unit tests; real-model smoke must use the pinned SHA.
+- `runtime`: package-to-version mapping, with unavailable optional package metadata represented as null.
+- `model_config`: model runtime configuration object or null.
+- `code_sha`: 40-character lowercase Git commit SHA.
+- `dataset_sha256`: 64-character lowercase SHA-256 of the exact G1 dataset bytes.
+- `record_version`: `qui49-forecast-1`.
+
+## Time and target semantics
+
+- All timestamps are Unix epoch milliseconds (UTC).
+- The grid is exactly 3 hours (`step_ms = 10800000`).
+- `origin_ts` is the forecast origin. `input_end_ts` is the latest input-data timestamp and must not exceed the origin.
+- `target_ts` contains exactly one timestamp per step, beginning one grid step after origin.
+- `context_start_ts` and `context_length` describe the contiguous input context ending at origin.
+- Supported horizons are 4 steps (12 hours) and 8 steps (24 hours).
+
+## Units and target transformations
+
+- `price_at_origin`, `point`, and Chronos quantiles are positive BTC price values in the same source price unit as the frozen G1 dataset (USD per BTC).
+- TimesFM univariate and both Chronos variants forecast price levels (`target_transform = "price"`).
+- TimesFM covariates forecasts 3-hour log returns (`target_transform = "log_return_3h"`) and reconstructs price as `price_at_origin * exp(cumsum(predicted_log_returns))`.
+- `predicted_log_returns` is present only for the TimesFM covariate path and has one value per horizon step.
+- TimesFM emits point forecasts only. It must not be presented as a quantile/probability distribution.
+- Chronos quantile levels are strictly increasing probabilities in (0,1), include 0.5, and each row is non-decreasing. The `point` value equals the 0.5 quantile.
+
+## Covariates and missing data
+
+- Univariate records have no used or dropped covariates and no covariate mode.
+- Chronos covariates are `past_only`; TimesFM XReg covariates are `lagged_known_future`.
+- `covariates`, `covariates_dropped`, `covariates_filled`, and `missing_inputs` disclose availability and handling.
+- The six frozen unavailable streams — `etfflows`, `global`, `nasdaq`, `sosovalue`, `sp500`, `yield10y` — must remain absent. They must never be inserted as zero or listed as used covariates.
+- `absent_base_weight_share` and `absent_effective_weight_share` disclose their weight shares. These are shares, not observed values.
+- `composite_weights_version` is populated only when the composite covariate is used.
+
+## Model-specific requirements
+
+- TimesFM covariate records disclose `xreg.mode = "xreg + timesfm"` and the pre-registered `ridge = 1.0`.
+- All other paths have `xreg = null`.
+- The contract checks structural validity and provenance only. It does not assert accuracy, calibration, model superiority, statistical significance, or production readiness.
+
+## Integration and CI
+
+Claude should import `validate_forecast_record` in the smoke runner and validate every emitted record. The real-model workflow must invoke smoke with `--require-contract`; the flag must be mandatory for the manual real-model run. Any invalid record or refusal must leave the smoke job non-zero. Preserve the existing stub-only tests and add the contract conformance tests in `tests/test_contract.py`.
+
+This package is a research-only deliverable. It does not authorize merge, production reads/writes, model activation, scheduling, deployment, secret changes, historical backfill, or reweighting.

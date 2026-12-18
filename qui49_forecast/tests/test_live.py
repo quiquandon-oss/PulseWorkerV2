@@ -74,10 +74,12 @@ class OriginTests(unittest.TestCase):
 
 class FetchTests(unittest.TestCase):
     def test_total_d1_rows_read_budget_fails_closed(self):
-        def over_budget(sql, params):
-            return [], {"rows_read": L.MAX_D1_ROWS_READ + 1, "rows_written": 0, "wall_s": 0}
+        def at_each_table_cap(sql, params):
+            table = re.search(r"FROM (\\w+)", sql).group(1)
+            return [], {"rows_read": L.MAX_D1_ROWS_READ_PER_TABLE[table],
+                        "rows_written": 0, "wall_s": 0}
         with self.assertRaisesRegex(L.LiveError, "total rows_read budget"):
-            L.fetch_window(over_budget, 0, ORIGIN + 1)
+            L.fetch_window(at_each_table_cap, 0, ORIGIN + 1)
 
     def test_per_table_d1_rows_read_budget_fails_closed(self):
         def over_budget(sql, params):

@@ -48,19 +48,19 @@ MAX_PAGES_PER_TABLE = 6
 MAX_TOTAL_PAGES = 20
 MAX_D1_ROWS_READ = 75_000
 MAX_D1_ROWS_READ_PER_TABLE = {
-    "btc_data": 2_000,
+    "btc_data": 5_000,
     "server_source_observations": 65_000,
-    "server_composite_readings": 2_000,
-    "sentiment_v2_results": 2_000,
-    "sv2_evidence": 2_000,
-    "glm_signals": 2_000,
+    "server_composite_readings": 5_000,
+    "sentiment_v2_results": 5_000,
+    "sv2_evidence": 5_000,
+    "glm_signals": 5_000,
 }
 MAX_ROWS_RETURNED_PER_TABLE = {
     "btc_data": 1_000,
     "server_source_observations": 15_000,
     "server_composite_readings": 1_000,
     "sentiment_v2_results": 1_000,
-    "sv2_evidence": 2_000,
+    "sv2_evidence": 5_000,
     "glm_signals": 1_000,
 }
 QUANTILES_KEPT = (0.1, 0.25, 0.5, 0.75, 0.9)

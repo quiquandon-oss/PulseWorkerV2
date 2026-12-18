@@ -6,7 +6,7 @@ const symbols = ['BTC','ETH','SOL','XRP','HYP','DOGE','LINK','AVAX','HBAR','LTC'
 const tickers = symbols.map((symbol) => ({ symbol, asset: symbol.toLowerCase(), name: symbol }));
 const summary = { updatedAt: '2026-12-18T06:00:00Z', assets: symbols.map((symbol) => ({ symbol, asset: symbol.toLowerCase(), date: '2026-12-17', netFlowUsdM: symbol === 'BTC' ? -120.5 : 0 })) };
 const weekly = { from: '2026-12-12', to: '2026-12-18', assets: symbols.map((symbol) => ({ symbol, netFlowUsdM: 0, avgDailyUsdM: 0, positiveDays: 0, negativeDays: 0 })) };
-const funds = { updatedAt: '2026-12-18T06:00:00Z', assets: symbols.map((symbol) => ({ symbol, asset: symbol.toLowerCase(), totalNetAssetsUsdM: 10, date: '2026-12-17', coinsHeld: null, coinsDate: null, supplySharePct: null })), funds: [{ ticker: 'IBIT', name: 'iShares Bitcoin Trust', issuer: 'BlackRock', symbol: 'BTC', asset: 'btc', exchange: 'NASDAQ', listedAt: '2024-01-11', delistedAt: null, netAssetsUsdM: 10, netAssetsDate: '2026-12-17', sponsorFeePct: 0.25, coinsHeld: null, coinsHeldDate: null, netAssetsBasis: 'reported', effectiveFeePct: 0.25, feeWaiver: null, feeRevenueUsdMPerYear: 0.025, supplySharePct: null, staking: null }] };
+const funds = { updatedAt: '2026-12-18T06:00:00Z', assets: symbols.map((symbol) => ({ symbol, asset: symbol.toLowerCase(), totalNetAssetsUsdM: 10, date: '2026-12-17', coinsHeld: null, coinsDate: null, supplySharePct: null })), funds: [{ ticker: 'IBIT', name: 'iShares Bitcoin Trust', issuer: 'BlackRock', symbol: 'BTC', asset: 'btc', exchange: 'NASDAQ', listedAt: '2024-01-11', delistedAt: null, netAssetsUsdM: 10, netAssetsDate: '2026-12-17', sponsorFeePct: 0.25, coinsHeld: null, coinsHeldDate: null, netAssetsBasis: 'reported', effectiveFeePct: 0.25, feeWaiver: null, feeRevenueUsdMPerYear: 0.025, supplySharePct: null, staking: { status: 'active', sharePct: 81.74, sharePctDate: '2026-12-17', yieldNetPct: 2.02, yieldBasis: 'disclosed', rewards: 'cash_distribution', providers: ['Figment'], filingUrl: 'https://www.sec.gov/Archives/edgar/data/example/filing.htm' } }] };
 
 describe('CryptoETF.today parsers', () => {
   it('discovers and retains all current assets and maps HYP only at presentation boundary', () => {
@@ -28,6 +28,8 @@ describe('CryptoETF.today parsers', () => {
     const parsed = parseSummary(summary, parseTickers(tickers).assets, now);
     expect(parsed.ok).toBe(true); expect(parsed.assets).toHaveLength(17);
     expect(parsed.assets.find((a) => a.symbol === 'BTC').net_flow_usd_m).toBe(-120.5);
+    expect(parsed.assets.find((a) => a.symbol === 'ETH').net_flow_usd_m).toBe(0);
+    expect(parsed.semantics).toContain('zero is a valid reported value');
     const missing = parseSummary({ ...summary, assets: summary.assets.filter((a) => a.symbol !== 'LINK') }, parseTickers(tickers).assets, now);
     expect(missing.ok).toBe(true); expect(missing.missing_assets).toContain('LINK');
     const noOptionalFlow = parseSummary({ ...summary, assets: summary.assets.map((a) => a.symbol === 'DOGE' ? { ...a, date: null, netFlowUsdM: null } : a) }, parseTickers(tickers).assets, now);
@@ -49,13 +51,18 @@ describe('CryptoETF.today parsers', () => {
   });
   it('parses weekly windows and requires BTC/ETH', () => {
     const t = parseTickers(tickers).assets;
-    expect(parseWeekly(weekly, t).assets).toHaveLength(17);
-    expect(parseWeekly({ ...weekly, assets: weekly.assets.filter((x) => x.symbol !== 'BTC') }, t).code).toBe('REQUIRED_WEEKLY_MISSING');
-    expect(parseWeekly({ ...weekly, from: '2026-12-32' }, t).ok).toBe(false);
+    expect(parseWeekly(weekly, t, now).assets).toHaveLength(17);
+    expect(parseWeekly({ ...weekly, from: '2026-12-11' }, t, now).code).toBe('INVALID_WEEKLY');
+    expect(parseWeekly({ ...weekly, to: '2026-12-19' }, t, now).code).toBe('INVALID_WEEKLY');
+    expect(parseWeekly({ ...weekly, assets: weekly.assets.filter((x) => x.symbol !== 'BTC') }, t, now).code).toBe('REQUIRED_WEEKLY_MISSING');
+    expect(parseWeekly({ ...weekly, from: '2026-12-32' }, t, now).ok).toBe(false);
   });
   it('parses all funds and retains the provider count without hardcoding it', () => {
     const parsed = parseFunds(funds, parseTickers(tickers).assets);
     expect(parsed.ok).toBe(true); expect(parsed.fund_count).toBe(1); expect(parsed.funds[0].ticker).toBe('IBIT');
+    expect(parsed.funds[0].staking.yield_basis).toBe('disclosed');
+    expect(parsed.funds[0].staking.rewards).toBe('cash_distribution');
+    expect(parsed.funds[0].staking.filing_url).toContain('sec.gov');
     const missing = parseFunds({ ...funds, assets: funds.assets.filter((a) => a.symbol !== 'LINK') }, parseTickers(tickers).assets);
     expect(missing.ok).toBe(true); expect(missing.missing_asset_aggregates).toContain('LINK');
     expect(parseFunds({ ...funds, funds: [...funds.funds, funds.funds[0]] }, parseTickers(tickers).assets).code).toBe('DUPLICATE_FUND');

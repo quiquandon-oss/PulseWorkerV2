@@ -44,7 +44,7 @@ describe('CryptoETF.today parsers', () => {
   });
   it('marks stale timestamps and rejects future timestamps', () => {
     const t = parseTickers(tickers).assets;
-    expect(parseSummary({ ...summary, updatedAt: '2026-12-01T00:00:00Z' }, t, now).freshness).toBe('stale');
+    expect(parseSummary({ ...summary, updatedAt: '2026-12-01T00:00:00Z' }, t, now).response_freshness).toBe('stale');
     expect(parseSummary({ ...summary, updatedAt: '2026-12-19T00:00:00Z' }, t, now).code).toBe('INVALID_SUMMARY_TIME');
   });
   it('parses weekly windows and requires BTC/ETH', () => {

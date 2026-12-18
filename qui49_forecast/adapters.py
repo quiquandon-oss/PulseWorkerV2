@@ -41,7 +41,9 @@ from .dataset import QUI48_WEIGHTS
 STEP_MS = 3 * 3_600_000
 CONTEXT_STEPS = 128  # same context length as EXP-004/EXP-008 (here 128 x 3 h = 16 days)
 HORIZON_STEPS = {12: 4, 24: 8}
-RECORD_VERSION = "qui49-forecast-3"
+RECORD_VERSION = "qui49-forecast-4"
+QUANTILE_REPAIR_METHOD = "monotone_rearrangement"
+QUANTILE_REPAIR_VERSION = 1
 PRICE_UNIT = "USD/BTC"
 RETURN_UNIT_LOG_3H = "natural log return per 3h step, ln(P_t / P_(t-3h))"
 COVARIATES = ("composite", "sv2_score", "evidence_count_24h", "glm24_direction", "technical_score")
@@ -276,7 +278,7 @@ def forecast_record(model: str, variant: str, rows: list[dict[str, Any]], origin
     covariates_dropped: list[str] = []
     covariates_filled: dict[str, int] = {}
     mode = None
-    quantile_levels = quantiles = None
+    quantile_levels = quantiles = quantiles_raw = quantile_repair = None
     target_transform, inverse_transform, predicted_returns = TARGET_PRICE, None, None
     model_input_length = len(target)  # series actually passed to the model
 
@@ -317,8 +319,9 @@ def forecast_record(model: str, variant: str, rows: list[dict[str, Any]], origin
                 missing_inputs[name] = sum(math.isnan(v) for v in vals)
             if not covariates_used:
                 raise AdapterError(f"origin {origin_ts}: no covariate observed in the context")
-        quantiles = backend.quantiles(target, past, horizon)
         quantile_levels = list(backend.quantile_levels)
+        quantiles, quantiles_raw, quantile_repair = rearrange_quantiles(
+            backend.quantiles(target, past, horizon), quantile_levels.index(0.5), origin_ts)
         point = [step[quantile_levels.index(0.5)] for step in quantiles]
 
     if len(point) != horizon or not all(math.isfinite(v) for v in point):
@@ -347,6 +350,8 @@ def forecast_record(model: str, variant: str, rows: list[dict[str, Any]], origin
         "point": point,
         "quantile_levels": quantile_levels,
         "quantiles": quantiles,
+        "quantiles_raw": quantiles_raw,
+        "quantile_repair": quantile_repair,
         "context_length": CONTEXT_STEPS,
         "context_start_ts": ctx[0]["origin_ts"],
         "model_input_length": model_input_length,
@@ -362,6 +367,38 @@ def forecast_record(model: str, variant: str, rows: list[dict[str, Any]], origin
         "model_revision": backend.revision,
         "model_config": getattr(backend, "config", None),
         "runtime": backend.runtime,
+    }
+
+
+def rearrange_quantiles(raw_rows, median_index: int, origin_ts: int):
+    """Pre-registered treatment of crossing Chronos-2 quantiles (owner decision 2026-12-18, QUI-49 G3).
+
+    Monotone rearrangement (Chernozhukov, Fernandez-Val & Galichon 2010): each step's quantile row is
+    sorted into non-decreasing order, independently per step. Rows are never mixed across steps.
+    Returns (quantiles, quantiles_raw, quantile_repair). When no row crosses, the rows are returned
+    unchanged and quantiles_raw / quantile_repair are None. When a row crosses, quantiles_raw keeps the
+    exact model rows and quantile_repair records what changed. The median (and so the point forecast)
+    must be unchanged by the sort: if any crossing row would move it, the forecast is refused with
+    "median_crossing", never altered.
+    """
+    raw = [[float(v) for v in row] for row in raw_rows]
+    crossed_pairs = crossed_steps = 0
+    for row in raw:
+        n = sum(1 for a, b in zip(row, row[1:]) if b < a)
+        crossed_pairs += n
+        crossed_steps += n > 0
+    if not crossed_pairs:
+        return raw, None, None
+    repaired = [sorted(row) for row in raw]
+    for row, fixed in zip(raw, repaired):
+        if fixed[median_index] != row[median_index]:
+            raise AdapterError(f"origin {origin_ts}: median_crossing, rearrangement would move the 0.5 quantile")
+    return repaired, raw, {
+        "method": QUANTILE_REPAIR_METHOD,
+        "version": QUANTILE_REPAIR_VERSION,
+        "crossed_pairs": crossed_pairs,
+        "crossed_steps": crossed_steps,
+        "max_abs_adjustment": max(abs(a - b) for r, f in zip(raw, repaired) for a, b in zip(r, f)),
     }
 
 

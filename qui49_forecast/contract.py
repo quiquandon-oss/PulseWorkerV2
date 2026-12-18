@@ -10,8 +10,10 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-CONTRACT_VERSION = "qui49-forecast-contract-1.3.0"
-RECORD_VERSION = "qui49-forecast-3"
+CONTRACT_VERSION = "qui49-forecast-contract-1.4.0"
+RECORD_VERSION = "qui49-forecast-4"
+QUANTILE_REPAIR_METHOD = "monotone_rearrangement"
+QUANTILE_REPAIR_VERSION = 1
 PRICE_UNIT = "USD/BTC"
 RETURN_UNIT_LOG_3H = "natural log return per 3h step, ln(P_t / P_(t-3h))"
 STEP_MS = 10_800_000
@@ -75,6 +77,51 @@ def _string_list(value: Any, path: str) -> list[str]:
     if len(value) != len(set(value)):
         _fail(path, "must not contain duplicates")
     return value
+
+
+def _validate_quantile_repair(record, quantiles, width, median_index, horizon) -> None:
+    """Monotone rearrangement of crossing Chronos-2 quantiles (owner decision 2026-12-18).
+
+    quantiles_raw and quantile_repair are both null when no raw row crossed. Otherwise quantiles_raw is the
+    exact model output, every quantiles row is sorted(raw row) exactly, the counts and the adjustment are
+    reproducible from the raw rows, and the 0.5 quantile is identical before and after.
+    """
+    raw = _required(record, "quantiles_raw")
+    repair = _required(record, "quantile_repair")
+    if raw is None and repair is None:
+        return
+    if raw is None or repair is None:
+        _fail("quantile_repair", "quantiles_raw and quantile_repair must both be null or both be present")
+    if not isinstance(repair, Mapping):
+        _fail("quantile_repair", "must be an object")
+    if repair.get("method") != QUANTILE_REPAIR_METHOD or repair.get("version") != QUANTILE_REPAIR_VERSION:
+        _fail("quantile_repair", f"method/version must be {QUANTILE_REPAIR_METHOD!r} / {QUANTILE_REPAIR_VERSION}")
+    if not isinstance(raw, list) or len(raw) != horizon:
+        _fail("quantiles_raw", "must contain one raw quantile row per horizon step")
+    pairs = steps = 0
+    adjustment = 0.0
+    for i, (raw_row, row) in enumerate(zip(raw, quantiles)):
+        if not isinstance(raw_row, list) or len(raw_row) != width:
+            _fail(f"quantiles_raw[{i}]", "row width must equal quantile_levels")
+        values = [_number(v, f"quantiles_raw[{i}][{j}]") for j, v in enumerate(raw_row)]
+        if any(v <= 0 for v in values):
+            _fail(f"quantiles_raw[{i}]", "price quantiles must be positive")
+        if sorted(values) != [float(v) for v in row]:
+            _fail(f"quantiles[{i}]", "must equal the sorted raw row exactly")
+        if values[median_index] != float(row[median_index]):
+            _fail(f"quantiles[{i}]", "rearrangement must not move the 0.5 quantile")
+        n = sum(1 for a, b in zip(values, values[1:]) if b < a)
+        pairs += n
+        steps += n > 0
+        adjustment = max([adjustment] + [abs(a - float(b)) for a, b in zip(values, row)])
+    if pairs == 0:
+        _fail("quantiles_raw", "must be null when no raw row crosses")
+    if _integer(repair.get("crossed_pairs"), "quantile_repair.crossed_pairs") != pairs:
+        _fail("quantile_repair.crossed_pairs", f"must equal the {pairs} crossing pairs in quantiles_raw")
+    if _integer(repair.get("crossed_steps"), "quantile_repair.crossed_steps") != steps:
+        _fail("quantile_repair.crossed_steps", f"must equal the {steps} crossing steps in quantiles_raw")
+    if _number(repair.get("max_abs_adjustment"), "quantile_repair.max_abs_adjustment") != adjustment:
+        _fail("quantile_repair.max_abs_adjustment", "must equal the largest |repaired - raw| value")
 
 
 def validate_forecast_record(record: Mapping[str, Any], *, allow_test_stub: bool = False) -> None:
@@ -211,8 +258,11 @@ def validate_forecast_record(record: Mapping[str, Any], *, allow_test_stub: bool
                 _fail(f"quantiles[{i}]", "quantile values must be non-decreasing")
             if not math.isclose(_number(point[i], f"point[{i}]"), values[median_index], rel_tol=1e-10):
                 _fail(f"point[{i}]", "must equal the 0.5 quantile")
+        _validate_quantile_repair(record, quantiles, len(parsed_levels), median_index, horizon)
     elif levels is not None or quantiles is not None:
         _fail("quantiles", "TimesFM point forecasts must not claim quantile outputs")
+    elif _required(record, "quantiles_raw") is not None or _required(record, "quantile_repair") is not None:
+        _fail("quantiles_raw", "TimesFM records carry no quantiles, raw or repaired")
 
     covariates = _string_list(_required(record, "covariates"), "covariates")
     dropped = _string_list(_required(record, "covariates_dropped"), "covariates_dropped")

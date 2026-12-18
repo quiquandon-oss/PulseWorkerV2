@@ -48,6 +48,7 @@ REFUSAL_REASONS = (
     ("insufficient_context", re.compile(r"^origin \d+: only \d+ of \d+ context steps available$")),
     ("no_anchor_price", re.compile(r"^origin \d+ has no BTC price: no anchor, no forecast$")),
     ("no_covariate_in_window", re.compile(r"^origin \d+: no covariate observed in the (window|context)$")),
+    ("median_crossing", re.compile(r"^origin \d+: median_crossing, rearrangement would move the 0\.5 quantile$")),
 )
 
 
@@ -292,8 +293,11 @@ def aggregate(dataset: str, chunk_dirs: list[str], out: str) -> int:
                 recs = sum(1 for r in records if record_key(r)[:2] == (model, variant) and record_key(r)[3] == h)
                 refs = Counter(x["reason"] for x in refusals
                                if (x["model"], x["variant"], x["horizon_hours"]) == (model, variant, h))
+                repaired = [r for r in records if record_key(r)[:2] == (model, variant) and record_key(r)[3] == h
+                            and r.get("quantile_repair")]
                 per_path[f"{model}/{variant}/{h}h"] = {"records": recs, "refusals": dict(sorted(refs.items())),
-                                                      "total": recs + sum(refs.values())}
+                                                      "total": recs + sum(refs.values()),
+                                                      "quantile_repaired": len(repaired)}
     manifest = {
         "manifest_version": MANIFEST_VERSION, "contract_version": contract_version,
         "record_version": A.RECORD_VERSION, "dataset_sha256": dataset_sha, "code_sha": code_shas.pop(),
@@ -308,6 +312,7 @@ def aggregate(dataset: str, chunk_dirs: list[str], out: str) -> int:
                                           if c == len(A.MODELS) * len(A.VARIANTS) * len(A.HORIZON_STEPS)),
         },
         "per_path": per_path,
+        "quantile_repair": _repair_summary(records),
         "records_sha256": rec_sha, "refusals_sha256": ref_sha,
         "stable_content_sha256": rec_sha,
         "chunks": chunks,
@@ -317,9 +322,35 @@ def aggregate(dataset: str, chunk_dirs: list[str], out: str) -> int:
     return 0
 
 
+def _repair_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
+    """Disclosure of the pre-registered Chronos-2 monotone rearrangement (counts only; no outcomes)."""
+    rep = [r for r in records if r.get("quantile_repair")]
+    levels: Counter = Counter()
+    adjustments = []
+    for r in rep:
+        for raw_row, row in zip(r["quantiles_raw"], r["quantiles"]):
+            for j, (a, b) in enumerate(zip(raw_row, row)):
+                if a != b:
+                    levels[r["quantile_levels"][j]] += 1
+            diffs = [abs(a - b) for a, b in zip(raw_row, row)]
+            if any(diffs):
+                adjustments.append(max(diffs))
+    adjustments.sort()
+    return {
+        "records_repaired": len(rep),
+        "records_quantile_total": sum(1 for r in records if r.get("quantiles") is not None),
+        "origins_affected": len({r["origin_ts"] for r in rep}),
+        "crossed_pairs": sum(r["quantile_repair"]["crossed_pairs"] for r in rep),
+        "crossed_steps": sum(r["quantile_repair"]["crossed_steps"] for r in rep),
+        "levels_moved": {str(k): v for k, v in sorted(levels.items())},
+        "step_adjustment_usd_median": adjustments[len(adjustments) // 2] if adjustments else None,
+        "step_adjustment_usd_max": adjustments[-1] if adjustments else None,
+    }
+
+
 # -------------------------------------------------------------------------------------------- compare
 
-FORECAST_FIELDS = ("point", "quantiles", "predicted_log_returns")
+FORECAST_FIELDS = ("point", "quantiles", "quantiles_raw", "predicted_log_returns")
 
 
 def _max_diff(a, b, field):

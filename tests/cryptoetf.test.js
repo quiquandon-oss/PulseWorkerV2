@@ -30,6 +30,10 @@ describe('CryptoETF.today parsers', () => {
     expect(parsed.assets.find((a) => a.symbol === 'BTC').net_flow_usd_m).toBe(-120.5);
     const missing = parseSummary({ ...summary, assets: summary.assets.filter((a) => a.symbol !== 'LINK') }, parseTickers(tickers).assets, now);
     expect(missing.ok).toBe(true); expect(missing.missing_assets).toContain('LINK');
+    const noOptionalFlow = parseSummary({ ...summary, assets: summary.assets.map((a) => a.symbol === 'DOGE' ? { ...a, date: null, netFlowUsdM: null } : a) }, parseTickers(tickers).assets, now);
+    expect(noOptionalFlow.ok).toBe(true); expect(noOptionalFlow.missing_assets).toContain('DOGE');
+    const noEthFlow = parseSummary({ ...summary, assets: summary.assets.map((a) => a.symbol === 'ETH' ? { ...a, date: null, netFlowUsdM: null } : a) }, parseTickers(tickers).assets, now);
+    expect(noEthFlow.code).toBe('REQUIRED_FLOW_MISSING');
     expect(parseSummary({ ...summary, assets: summary.assets.filter((a) => a.symbol !== 'ETH') }, parseTickers(tickers).assets, now).code).toBe('REQUIRED_FLOW_MISSING');
   });
   it('rejects duplicate rows, invalid dates and non-finite flows', () => {

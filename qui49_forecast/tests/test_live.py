@@ -81,7 +81,7 @@ class FetchTests(unittest.TestCase):
 
     def test_per_table_returned_rows_budget_fails_closed(self):
         def over_budget(sql, params):
-            table = re.search(r"FROM (\\w+)", sql).group(1)
+            table = re.search(r"FROM (\w+)", sql).group(1)
             key = L.TABLES[table][0]
             count = L.MAX_ROWS_RETURNED_PER_TABLE[table] + 1
             rows = [{"_k": str(i), key: str(i)} for i in range(count)]

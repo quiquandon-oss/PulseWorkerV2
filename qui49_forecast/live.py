@@ -44,8 +44,8 @@ HISTORY_STEPS = 56               # 7 days of 3-hour points before the origin (57
 PAGE = 5000
 # Hard fail-closed read budgets. The observed successful run returned 13,690 rows and
 # reported 58,468 rows_read; these caps allow modest headroom but prevent unbounded paging.
-MAX_PAGES_PER_TABLE = 4
-MAX_TOTAL_PAGES = 12
+MAX_PAGES_PER_TABLE = 6
+MAX_TOTAL_PAGES = 20
 MAX_D1_ROWS_READ = 75_000
 MAX_ROWS_RETURNED_PER_TABLE = {
     "btc_data": 1_000,

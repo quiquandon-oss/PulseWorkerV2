@@ -1,0 +1,13 @@
+# Pinned QUI-49 real-model runtime (G2 smoke and G3 forecasts share this file so they cannot drift).
+# torch==2.15.0 (CPU build) is installed first from the PyTorch CPU index; see the workflows.
+timesfm[torch]==3.0.2
+chronos-forecasting==2.3.2
+transformers==5.23.0
+accelerate==1.15.0
+numpy==2.4.6
+pandas==3.1.1
+huggingface_hub==2.4.0
+safetensors==0.8.0
+jax==0.12.1
+jaxlib==0.12.1
+scikit-learn==1.10.0

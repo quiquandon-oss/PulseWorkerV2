@@ -157,6 +157,17 @@ def build_dataset(snap: dict[str, list[dict[str, Any]]], *, start_ms: int = WIND
                   end_ms: int = WINDOW_END_MS, step_ms: int = DEFAULT_GRID_STEP_MS) -> dict[str, Any]:
     if start_ms < WINDOW_START_MS or end_ms > WINDOW_END_MS:
         raise DatasetError("dataset window must stay inside the frozen G0 window")
+    return build_rows(snap, start_ms=start_ms, end_ms=end_ms, step_ms=step_ms)
+
+
+def build_rows(snap: dict[str, list[dict[str, Any]]], *, start_ms: int, end_ms: int,
+               step_ms: int = DEFAULT_GRID_STEP_MS) -> dict[str, Any]:
+    """The G1 row builder without the frozen-window guard (used by live.py on a fresh bounded read).
+
+    Same as-of joins, freshness limits and weight rule as build_dataset; only the window differs.
+    """
+    if (start_ms - WINDOW_START_MS - ORIGIN_OFFSET_MS) % step_ms:
+        raise DatasetError("origins must sit on the G1 3-hour grid (slot + 5 min)")
     origins = make_origin_grid(start_ms, end_ms, step_ms=step_ms)
 
     by_source = defaultdict(list)

@@ -170,7 +170,7 @@ class RealTimesFM:
 
     def point(self, context, horizon):
         pts, _ = self.model.forecast(horizon=horizon, inputs=[self._np.asarray(context, dtype=float)])
-        if not pts or len(pts[0]) == 0:
+        if len(pts) == 0 or len(pts[0]) == 0:
             raise AdapterError("TimesFM returned an empty point forecast")
         return forecast_tail(pts[0], horizon)
 

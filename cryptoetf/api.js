@@ -45,13 +45,13 @@ export function parseSummary(payload, tickers, nowTs = Date.now()) {
     }
     if (rows.has(row.symbol)) return fail('DUPLICATE_SUMMARY_SYMBOL', 'Provider daily summary contains duplicate asset rows.');
     if (row.date === null) {
-      rows.set(row.symbol, null); // no non-zero flow observation exists for this asset
+      rows.set(row.symbol, null); // provider has not published a valid observation for this asset yet
     } else {
       const ageDays = Math.floor((Date.UTC(new Date(nowTs).getUTCFullYear(), new Date(nowTs).getUTCMonth(), new Date(nowTs).getUTCDate()) -
         Date.parse(row.date + 'T00:00:00Z')) / 86_400_000);
       if (ageDays < 0) return fail('INVALID_SUMMARY_DATE', 'Provider summary contains a future observation date.');
       rows.set(row.symbol, { symbol: projectSymbol(row.symbol), provider_symbol: row.symbol, asset: row.asset ?? null,
-        date: row.date, observation_age_days: ageDays, observation_type: 'latest_nonzero_flow', net_flow_usd_m: row.netFlowUsdM });
+        date: row.date, observation_age_days: ageDays, observation_type: 'latest_flow_observation', net_flow_usd_m: row.netFlowUsdM });
     }
   }
   for (const required of ['BTC', 'ETH']) if (!rows.has(required) || rows.get(required) === null) {
@@ -63,10 +63,12 @@ export function parseSummary(payload, tickers, nowTs = Date.now()) {
   return { ok: true, updated_at: payload.updatedAt, response_age_hours: Math.round(ageMs / 3_600_000 * 10) / 10,
     response_freshness: ageMs > 96 * 3_600_000 ? 'stale' : 'within_expected_daily_window',
     assets: tickers.filter((a) => rows.has(a.provider_symbol) && rows.get(a.provider_symbol) !== null).map((a) => rows.get(a.provider_symbol)),
-    missing_assets: missing, semantics: 'Each row is the latest non-zero flow day for that asset; dates can differ and do not mean a daily zero.' };
+    missing_assets: missing, semantics: 'Each row is the latest published net-flow observation for that asset; zero is a valid reported value, null date/value means no valid observation is published yet, and dates can differ.' };
 }
-export function parseWeekly(payload, tickers) {
-  if (!payload || !validDate(payload.from) || !validDate(payload.to) || payload.from > payload.to || !Array.isArray(payload.assets)) {
+export function parseWeekly(payload, tickers, nowTs = Date.now()) {
+  const expectedTo = new Date(nowTs).toISOString().slice(0, 10);
+  const expectedFrom = new Date(Date.parse(expectedTo + 'T00:00:00Z') - 6 * 86_400_000).toISOString().slice(0, 10);
+  if (!payload || !validDate(payload.from) || !validDate(payload.to) || payload.from !== expectedFrom || payload.to !== expectedTo || !Array.isArray(payload.assets)) {
     return fail('INVALID_WEEKLY', 'Provider weekly analytics response is malformed.');
   }
   const allowed = new Set(tickers.map((a) => a.provider_symbol)), rows = new Map();
@@ -130,6 +132,9 @@ export function parseFunds(payload, tickers) {
     if (staking && (typeof staking !== 'object' || typeof staking.status !== 'string' ||
         !finiteOrNull(staking.sharePct) || !finiteOrNull(staking.yieldNetPct) ||
         (staking.sharePctDate != null && !validDate(staking.sharePctDate)) ||
+        (staking.yieldBasis != null && !['disclosed', 'computed', 'distributions'].includes(staking.yieldBasis)) ||
+        (staking.rewards != null && typeof staking.rewards !== 'string') ||
+        (staking.filingUrl != null && (typeof staking.filingUrl !== 'string' || !/^https:\/\//i.test(staking.filingUrl))) ||
         (staking.providers != null && (!Array.isArray(staking.providers) || staking.providers.some((x) => typeof x !== 'string'))))) {
       return fail('INVALID_FUND_STAKING', 'Provider fund directory contains invalid staking metadata.');
     }
@@ -138,7 +143,10 @@ export function parseFunds(payload, tickers) {
       sponsor_fee_pct: row.sponsorFeePct ?? null, net_assets_usd_m: row.netAssetsUsdM ?? null,
       coins_held: row.coinsHeld ?? null, coins_held_date: row.coinsHeldDate ?? null, net_assets_date: row.netAssetsDate ?? null,
       net_assets_basis: row.netAssetsBasis ?? null, effective_fee_pct: row.effectiveFeePct ?? null, fee_waiver: waiver,
-      fee_revenue_usd_m_per_year: row.feeRevenueUsdMPerYear ?? null, supply_share_pct: row.supplySharePct ?? null, staking });
+      fee_revenue_usd_m_per_year: row.feeRevenueUsdMPerYear ?? null, supply_share_pct: row.supplySharePct ?? null, staking: staking ? { status: staking.status, share_pct: staking.sharePct ?? null,
+        share_pct_date: staking.sharePctDate ?? null, yield_net_pct: staking.yieldNetPct ?? null,
+        yield_basis: staking.yieldBasis ?? null, rewards: staking.rewards ?? null,
+        providers: staking.providers ?? [], filing_url: staking.filingUrl ?? null } : null });
   }
   return { ok: true, updated_at: payload.updatedAt,
     assets, missing_asset_aggregates: tickers.filter((a) => !seenAssets.has(a.provider_symbol)).map((a) => a.symbol),
@@ -222,7 +230,7 @@ export async function cryptoEtfResearchView(env, { fetchImpl = fetch, nowTs = Da
   ]);
   for (const response of [summaryResponse, weeklyResponse, fundsResponse]) if (!response.ok) return response;
   const summary = parseSummary(summaryResponse.data, tickers.assets, nowTs);
-  const weekly = parseWeekly(weeklyResponse.data, tickers.assets);
+  const weekly = parseWeekly(weeklyResponse.data, tickers.assets, nowTs);
   const funds = parseFunds(fundsResponse.data, tickers.assets);
   for (const parsed of [summary, weekly, funds]) if (!parsed.ok) return { ...parsed, status: 502 };
   let fundFlows = null;
@@ -240,7 +248,7 @@ export async function cryptoEtfResearchView(env, { fetchImpl = fetch, nowTs = Da
       unknown_provider_symbols: tickers.unknownSymbols },
     provider_updated_at: summary.updated_at, summary, weekly, funds, fund_flows: fundFlows,
     data_semantics: { currency: 'USD millions', daily_publication: 'T+1 UTC; newest date may be revised', calendar_zero_symbols: ['BTC', 'ETH', 'SOL', 'XRP', 'HYPE'],
-      calendar_zero_note: 'Provider documents zero for weekends and unpublished days for these symbols; zero is not proof of a published trading observation.',
+      calendar_zero_note: 'For BTC, ETH, SOL, XRP and HYP, the daily series uses zero on weekends and unpublished days. In /flows/summary, however, zero is a valid reported net-flow value; a null date/value indicates no valid observation is available.',
       missing_values: 'Null remains null; missing symbols are listed separately, never coerced to zero.' } };
 }
 

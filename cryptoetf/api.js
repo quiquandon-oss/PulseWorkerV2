@@ -1,4 +1,4 @@
-import { constantTimeEqual } from '../learning/learning-session.js';
+import { authorizeOwnerRead } from '../learning/learning-session.js';
 
 const BASE = 'https://api.cryptoetf.today/v1';
 const ATTRIBUTION = 'https://cryptoetf.today';
@@ -258,11 +258,12 @@ export async function handleCryptoEtfRoute(request, env, url, corsHeaders = {}, 
   const headers = { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' };
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers });
   if (request.method !== 'GET') return json(fail('METHOD_NOT_ALLOWED', 'Only GET is supported.', 405), 405);
-  const expectedToken = env.OPS_ADMIN_TOKEN || env.STAGE7_ADMIN_TOKEN;
-  if (!expectedToken) return json(fail('OWNER_AUTH_DISABLED', 'Owner-only research access is disabled: no admin token is configured.', 503), 503);
-  const authorization = request.headers.get('Authorization') || '';
-  const suppliedToken = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
-  if (!constantTimeEqual(suppliedToken, expectedToken)) return json(fail('UNAUTHORIZED', 'A valid owner bearer token is required.', 401), 401);
+  // Owner gate (QUI-53): Bearer token as before, or the Research Lab session from this Worker's own owner page.
+  // Every refusal happens here, before any provider call.
+  const gate = await authorizeOwnerRead(env, request, nowTs);
+  if (!gate.ok) return json(fail(gate.code, gate.error, gate.status), gate.status);
+  // A session-authorized response is same-origin only: it never carries Access-Control-* headers.
+  if (gate.via === 'session') for (const k of Object.keys(headers)) if (/^access-control-/i.test(k)) delete headers[k];
   const assetParam = url.searchParams.get('asset');
   const asset = assetParam ? assetParam.toUpperCase() : null;
   if (asset && !/^[A-Z0-9]{2,12}$/.test(asset)) return json(fail('INVALID_ASSET', 'Asset symbol is invalid.', 400), 400);

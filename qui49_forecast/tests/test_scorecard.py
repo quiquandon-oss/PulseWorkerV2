@@ -16,10 +16,32 @@ from qui49_forecast.tests.test_smoke import PINNED
 
 
 class MathTests(unittest.TestCase):
-    def test_pinball_and_crps_approx(self):
+    def test_pinball_and_riqs(self):
         self.assertAlmostEqual(S.pinball(1.0, 0.9, 2.0), 0.9)
         self.assertAlmostEqual(S.pinball(1.0, 0.9, 0.0), 0.1)
-        self.assertEqual(S.crps_approx([5.0] * len(S.LEVELS), 5.0), 0.0)
+        self.assertEqual(S.riqs([5.0] * len(S.LEVELS), 5.0), 0.0)
+
+    def test_trapezoid_weights_follow_unequal_spacing(self):
+        w = S.RIQS_WEIGHTS
+        self.assertEqual(len(w), 21)
+        self.assertAlmostEqual(w[0], 0.02)                       # (0.05 - 0.01) / 2
+        self.assertAlmostEqual(w[1], 0.045)                      # (0.10 - 0.01) / 2
+        self.assertAlmostEqual(w[2], 0.05)
+        self.assertAlmostEqual(w[10], 0.05)
+        self.assertAlmostEqual(w[19], 0.045)
+        self.assertAlmostEqual(w[20], 0.02)
+        self.assertAlmostEqual(sum(w), 0.98)                     # [0.01, 0.99] only; tails not extrapolated
+
+    def test_riqs_is_the_trapezoid_integral_not_the_arithmetic_mean(self):
+        lq = [0.1 * t for t in S.LEVELS]
+        y = 0.2
+        expected = 0.0
+        for j in range(20):                                       # integrate segment by segment
+            t0, t1 = S.LEVELS[j], S.LEVELS[j + 1]
+            expected += (t1 - t0) * (S.pinball(lq[j], t0, y) + S.pinball(lq[j + 1], t1, y)) / 2
+        self.assertAlmostEqual(S.riqs(lq, y), 2 * expected)
+        naive = 2 * sum(S.pinball(q, t, y) for q, t in zip(lq, S.LEVELS)) / 21
+        self.assertNotAlmostEqual(S.riqs(lq, y), naive)
 
     def test_quantile_type7(self):
         xs = [1.0, 2.0, 3.0, 4.0, 5.0]
@@ -112,6 +134,17 @@ class EndToEndTests(unittest.TestCase):
                 n = (200 - steps) - (127 + steps - 1)
                 self.assertEqual(sc["primary"][f"{hours}h"]["n"], n)
                 self.assertEqual(sc["primary"][f"{hours}h"]["n_eff"], math.ceil(n / steps))
+            reg = sc["registered"]
+            self.assertEqual(reg["primary_point_metric"], "abs_log_error_final_step")
+            self.assertEqual(reg["primary_probabilistic_metric"], "riqs_001_099_final_step")
+            self.assertEqual(reg["n_eff"]["offset"], 0)
+            for hk, steps in (("12h", 4), ("24h", 8)):
+                res = sc["primary"][hk]
+                self.assertEqual(len(res["n_eff_origin_ts"]), res["n_eff"])
+                for c in res["comparisons"]:
+                    self.assertEqual([o["offset"] for o in c["offset_sensitivity"]], list(range(steps)))
+                    self.assertEqual(c["offset_sensitivity"][0]["n_eff"], c["n_eff"])
+                    self.assertIn(c["loss"], (reg["primary_point_metric"], reg["primary_probabilistic_metric"]))
             for res in sc["primary"].values():
                 self.assertEqual(len(res["comparisons"]), 11)
                 self.assertTrue(all(c["verdict"] == "descriptive_only_n_eff_below_60" for c in res["comparisons"]))
@@ -123,8 +156,8 @@ class EndToEndTests(unittest.TestCase):
             self.assertEqual(disc["records_repaired"], disc["records_chronos"])
             self.assertEqual(disc["levels_moved"], {"0.35": disc["records_repaired"], "0.4": disc["records_repaired"]})
             raw = sc["sensitivity_raw_quantiles"]["chronos-2/univariate/12h"]
-            self.assertLessEqual(raw["repaired_cases_crps_final_bps"]["repaired"],
-                                 raw["repaired_cases_crps_final_bps"]["raw"])
+            self.assertLessEqual(raw["repaired_cases_riqs_final_bps"]["repaired"],
+                                 raw["repaired_cases_riqs_final_bps"]["raw"])
             self.assertIn("## 12h", (tmp / "a" / "scorecard.md").read_text())
             self.assertEqual(len(rows), 200)
 

@@ -42,6 +42,11 @@ BOOT_REPS = 10_000
 BOOT_SEED = 49
 ALPHA = 0.05
 MIN_N_EFF = 60
+PRIMARY_POINT_METRIC = "abs_log_error_final_step"       # sole inferential point loss (DM, Holm, claim rule)
+PRIMARY_PROB_METRIC = "riqs_001_099_final_step"         # sole inferential probabilistic loss
+SECONDARY_DESCRIPTIVE = ("rmse_final", "mae_all_steps", "direction_final", "riqs_all_steps", "per_level_pinball",
+                         "interval_coverage", "interval_score")
+NEFF_OFFSET = 0
 BPS = 1e4
 
 POINT_FAMILY = (  # (label, A, B): d = loss(A) - loss(B); negative favours A
@@ -69,9 +74,23 @@ def pinball(q: float, tau: float, y: float) -> float:
     return (tau - (y < q)) * (y - q)
 
 
-def crps_approx(log_q: list[float], log_y: float) -> float:
-    """2 x mean pinball over the 21 registered levels, on ln(price): a quantile approximation of CRPS."""
-    return 2.0 * sum(pinball(q, t, log_y) for q, t in zip(log_q, LEVELS)) / len(LEVELS)
+def trapezoid_weights(levels: tuple[float, ...]) -> tuple[float, ...]:
+    """Trapezoid-rule weights over the registered (unequally spaced) levels: w_j = (tau_(j+1) - tau_(j-1)) / 2,
+    and half the adjacent gap at each end. They sum to tau_max - tau_min = 0.98; nothing is extrapolated
+    into the tails (0, 0.01) and (0.99, 1)."""
+    n = len(levels)
+    return tuple(((levels[min(j + 1, n - 1)] - levels[max(j - 1, 0)]) / 2) for j in range(n))
+
+
+RIQS_WEIGHTS = trapezoid_weights(LEVELS)
+
+
+def riqs(log_q: list[float], log_y: float) -> float:
+    """Restricted integrated quantile score on ln(price): 2 x the trapezoid integral of the pinball loss over
+    tau in [0.01, 0.99] (the registered levels and RIQS_WEIGHTS). It is NOT the full CRPS: the tails below 0.01
+    and above 0.99 are excluded, not extrapolated. Applied identically to raw Chronos, repaired Chronos and the
+    empirical baseline."""
+    return 2.0 * sum(w * pinball(q, t, log_y) for q, t, w in zip(log_q, LEVELS, RIQS_WEIGHTS))
 
 
 def quantile_type7(sorted_xs: list[float], tau: float) -> float:
@@ -156,8 +175,11 @@ def holm(pvals: dict[str, float]) -> dict[str, float]:
 
 
 def non_overlapping(indices: list[int], step: int, offset: int = 0) -> list[int]:
-    """Positions (into ``indices``, ascending dataset row indices) of a greedy non-overlapping subsample:
-    the first origin at or after ``indices[0] + offset``, then each next origin >= step rows later."""
+    """Effective-sample selection (registered). ``indices`` are the cohort's dataset row indices, ascending.
+    Greedy scan: take the first cohort origin at or after row ``indices[0] + offset``; then repeatedly take the
+    next cohort origin whose row is >= the last taken row + ``step`` (step = horizon steps, so no two selected
+    target windows overlap). The primary selection uses offset 0; offsets 1..step-1 are the registered
+    sensitivity. Returns positions into ``indices``."""
     out, nxt = [], (indices[0] + offset) if indices else 0
     for pos, i in enumerate(indices):
         if i >= nxt:
@@ -258,8 +280,8 @@ def point_losses(case: dict, p: Any) -> dict[str, float]:
 def prob_losses(case: dict, p: Any, raw: bool = False) -> dict[str, float]:
     lq = log_quantiles(case, p, raw)
     ly = [math.log(y) for y in case["y"]]
-    return {"crps_final": crps_approx(lq[-1], ly[-1]),
-            "crps_mean_steps": mean([crps_approx(q, y) for q, y in zip(lq, ly)])}
+    return {"riqs_final": riqs(lq[-1], ly[-1]),
+            "riqs_mean_steps": mean([riqs(q, y) for q, y in zip(lq, ly)])}
 
 
 def summarize_point(cases: list[dict], p: Any) -> dict[str, Any]:
@@ -279,8 +301,8 @@ def summarize_point(cases: list[dict], p: Any) -> dict[str, Any]:
 def summarize_prob(cases: list[dict], p: Any, raw: bool = False) -> dict[str, Any]:
     out: dict[str, Any] = {"n": len(cases)}
     pl = [prob_losses(c, p, raw) for c in cases]
-    out["crps_final_bps"] = mean([x["crps_final"] for x in pl]) * BPS
-    out["crps_all_steps_bps"] = mean([x["crps_mean_steps"] for x in pl]) * BPS
+    out["riqs_final_bps"] = mean([x["riqs_final"] for x in pl]) * BPS
+    out["riqs_all_steps_bps"] = mean([x["riqs_mean_steps"] for x in pl]) * BPS
     per_level = []
     for j, t in enumerate(LEVELS):
         losses = [pinball(log_quantiles(c, p, raw)[-1][j], t, math.log(c["y"][-1])) for c in cases]
@@ -313,23 +335,26 @@ def summarize_prob(cases: list[dict], p: Any, raw: bool = False) -> dict[str, An
 
 def compare(cases: list[dict], family: tuple, kind: str, k_steps: int) -> tuple[list[dict], dict[str, float]]:
     rows_idx = [c["row"] for c in cases]
-    nov = non_overlapping(rows_idx, k_steps)
+    nov = non_overlapping(rows_idx, k_steps, NEFF_OFFSET)
     out, pvals = [], {}
     for label, a, b in family:
         if kind == "point":
             d = [point_losses(c, a)["abs_final"] - point_losses(c, b)["abs_final"] for c in cases]
         else:
-            d = [prob_losses(c, a)["crps_final"] - prob_losses(c, b)["crps_final"] for c in cases]
+            d = [prob_losses(c, a)["riqs_final"] - prob_losses(c, b)["riqs_final"] for c in cases]
         dm = diebold_mariano(d, k_steps)
         ci = block_bootstrap_ci(d, 2 * k_steps)
         nov_d = [d[i] for i in nov]
-        offsets = [mean([d[i] for i in non_overlapping(rows_idx, k_steps, off)]) for off in range(k_steps)]
+        offsets = [{"offset": off, "n_eff": len(sel), "mean_d_bps": mean([d[i] for i in sel]) * BPS}
+                   for off in range(k_steps) for sel in [non_overlapping(rows_idx, k_steps, off)]]
         pvals[label] = dm["p"]
         out.append({"id": label, "a": _name(a), "b": _name(b),
-                    "loss": "abs_log_error_final" if kind == "point" else "crps_approx_final",
+                    "loss": PRIMARY_POINT_METRIC if kind == "point" else PRIMARY_PROB_METRIC,
                     "n": len(d), "n_eff": len(nov), "mean_d_bps": dm["mean_d"] * BPS, "dm": dm["dm"], "p": dm["p"],
                     "ci95_bps": [x * BPS for x in ci], "mean_d_non_overlapping_bps": mean(nov_d) * BPS,
-                    "mean_d_offsets_bps": [min(offsets) * BPS, max(offsets) * BPS],
+                    "offset_sensitivity": offsets,
+                    "mean_d_offsets_range_bps": [min(o["mean_d_bps"] for o in offsets),
+                                                 max(o["mean_d_bps"] for o in offsets)] if d else None,
                     "first_half_bps": mean(d[: len(d) // 2]) * BPS, "second_half_bps": mean(d[len(d) // 2:]) * BPS})
     return out, pvals
 
@@ -359,7 +384,9 @@ def score_cohort(cases_by_h: dict[int, list[dict]]) -> dict[str, Any]:
         qc, qp = compare(cases, PROB_FAMILY, "prob", k)
         comps = pc + qc
         verdicts(comps, {**pp, **qp})
-        out[f"{hours}h"] = {"n": len(cases), "n_eff": len(non_overlapping([c["row"] for c in cases], k)),
+        sel = non_overlapping([c["row"] for c in cases], k, NEFF_OFFSET)
+        out[f"{hours}h"] = {"n": len(cases), "n_eff": len(sel),
+                            "n_eff_origin_ts": [cases[i]["origin_ts"] for i in sel],
                             "first_origin_ts": cases[0]["origin_ts"] if cases else None,
                             "last_origin_ts": cases[-1]["origin_ts"] if cases else None,
                             "point": point, "probabilistic_repaired": prob, "comparisons": comps}
@@ -404,9 +431,9 @@ def raw_vs_repaired(cases_by_h: dict[int, list[dict]]) -> dict[str, Any]:
             out[f"{_name(p)}/{hours}h"] = {
                 "all_cases_raw": summarize_prob(cases, p, raw=True),
                 "repaired_cases": len(rep_cases),
-                "repaired_cases_crps_final_bps": {
-                    "raw": mean([prob_losses(c, p, True)["crps_final"] for c in rep_cases]) * BPS,
-                    "repaired": mean([prob_losses(c, p)["crps_final"] for c in rep_cases]) * BPS}}
+                "repaired_cases_riqs_final_bps": {
+                    "raw": mean([prob_losses(c, p, True)["riqs_final"] for c in rep_cases]) * BPS,
+                    "repaired": mean([prob_losses(c, p)["riqs_final"] for c in rep_cases]) * BPS}}
     return out
 
 
@@ -419,7 +446,14 @@ def build_scorecard(rows: list[dict], records: list[dict], manifest: dict, code_
         "inputs": {"dataset_sha256": manifest["dataset_sha256"], "g3_records_sha256": manifest["records_sha256"],
                    "g3_code_sha": manifest["code_sha"], "record_version": manifest["record_version"],
                    "model_revisions": manifest["model_revisions"]},
-        "registered": {"levels": list(LEVELS), "intervals": [list(i) for i in INTERVALS],
+        "registered": {"primary_point_metric": PRIMARY_POINT_METRIC,
+                       "primary_probabilistic_metric": PRIMARY_PROB_METRIC,
+                       "secondary_descriptive": list(SECONDARY_DESCRIPTIVE),
+                       "riqs": {"range": [LEVELS[0], LEVELS[-1]], "rule": "trapezoid", "weights": list(RIQS_WEIGHTS),
+                                "tails": "excluded, not extrapolated; not the full CRPS"},
+                       "n_eff": {"rule": "greedy non-overlapping, next row >= last + horizon steps",
+                                 "offset": NEFF_OFFSET, "sensitivity_offsets": "0..horizon_steps-1"},
+                       "levels": list(LEVELS), "intervals": [list(i) for i in INTERVALS],
                        "emp_window_rows": EMP_WINDOW_ROWS, "boot_reps": BOOT_REPS, "boot_seed": BOOT_SEED,
                        "boot_block": "2 x horizon steps", "dm_lag": "horizon steps", "alpha": ALPHA,
                        "min_n_eff": MIN_N_EFF, "families": {"point": [f[0] for f in POINT_FAMILY],
@@ -449,11 +483,11 @@ def render_markdown(sc: dict[str, Any]) -> str:
                          f"{_fmt(s['mae_all_steps_bps'])} | {dirn['agree']}/{dirn['decided']} |" if dirn else
                          f"| {p} | {_fmt(s['mae_final_bps'])} | {_fmt(s['rmse_final_bps'])} | "
                          f"{_fmt(s['mae_all_steps_bps'])} | - |")
-        lines += ["", "| path | CRPS~ final | 80% inside final | 90% inside final | IS80 final |", "|---|---|---|---|---|"]
+        lines += ["", "| path | rIQS final | 80% inside final | 90% inside final | IS80 final |", "|---|---|---|---|---|"]
         for p, s in res["probabilistic_repaired"].items():
             iv = {tuple(x["interval"]): x for x in s["intervals"]}
             i80, i90 = iv[(0.1, 0.9)], iv[(0.05, 0.95)]
-            lines.append(f"| {p} | {_fmt(s['crps_final_bps'])} | {i80['inside_final']}/{i80['n_final']} | "
+            lines.append(f"| {p} | {_fmt(s['riqs_final_bps'])} | {i80['inside_final']}/{i80['n_final']} | "
                          f"{i90['inside_final']}/{i90['n_final']} | {_fmt(i80['interval_score_final_bps'])} |")
         lines += ["", "| id | A | B | mean d | 95% CI | p Holm | verdict |", "|---|---|---|---|---|---|---|"]
         for c in res["comparisons"]:
@@ -468,10 +502,10 @@ def render_markdown(sc: dict[str, Any]) -> str:
             lines.append(f"| {hk} (n={res['n']}, n_eff={res['n_eff']}) | {c['id']} | {_fmt(c['mean_d_bps'])} | "
                          f"[{_fmt(c['ci95_bps'][0])}, {_fmt(c['ci95_bps'][1])}] | {c['p_holm']:.3f} | {c['verdict']} |")
     lines += ["", "## Sensitivity: raw vs repaired Chronos quantiles", "",
-              "| path | CRPS~ final, raw, all cases | repaired cases | CRPS~ raw | CRPS~ repaired |", "|---|---|---|---|---|"]
+              "| path | rIQS final, raw, all cases | repaired cases | rIQS raw | rIQS repaired |", "|---|---|---|---|---|"]
     for k, v in sc["sensitivity_raw_quantiles"].items():
-        rc = v["repaired_cases_crps_final_bps"]
-        lines.append(f"| {k} | {_fmt(v['all_cases_raw']['crps_final_bps'])} | {v['repaired_cases']} | "
+        rc = v["repaired_cases_riqs_final_bps"]
+        lines.append(f"| {k} | {_fmt(v['all_cases_raw']['riqs_final_bps'])} | {v['repaired_cases']} | "
                      f"{_fmt(rc['raw'])} | {_fmt(rc['repaired'])} |")
     return "\n".join(lines) + "\n"
 

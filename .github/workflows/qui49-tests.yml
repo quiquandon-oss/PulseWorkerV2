@@ -69,9 +69,7 @@ jobs:
       - name: Install the pinned model runtime
         run: |
           pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
-          pip install "timesfm[torch]==3.0.2" chronos-forecasting==2.3.2 transformers==5.23.0 accelerate==1.15.0 \
-            numpy==2.4.6 pandas==3.1.1 huggingface_hub==2.4.0 safetensors==0.8.0 jax==0.12.1 jaxlib==0.12.1 \
-            scikit-learn==1.10.0
+          pip install -r qui49_forecast/requirements-models.txt
       - name: Rebuild the dataset and check it matches the published G1 file
         run: |
           python -m qui49_forecast.dataset _snapshot/qui49/snapshot --out _g1

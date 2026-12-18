@@ -241,5 +241,33 @@ class RevisionPinTests(unittest.TestCase):
         self.assertEqual(r["model_checkpoint"], "amazon/chronos-2")
 
 
+class TimesFMBackcastSelectionTests(unittest.TestCase):
+    def test_forecast_tail_selects_future_values_after_backcast(self):
+        backcast = [50_000.0 + i for i in range(96)]
+        future = [58_591.6, 58_640.2, 58_721.6, 58_526.4]
+        self.assertEqual(A.forecast_tail(backcast + future, 4), future)
+
+    def test_forecast_tail_fails_closed_when_future_horizon_is_short(self):
+        with self.assertRaisesRegex(A.AdapterError, "future forecast values are required"):
+            A.forecast_tail([1.0, 2.0, 3.0], 4)
+
+    def test_forecast_tail_rejects_invalid_horizon(self):
+        for horizon in (0, -1, True, 1.5):
+            with self.subTest(horizon=horizon), self.assertRaises(A.AdapterError):
+                A.forecast_tail([1.0, 2.0], horizon)
+
+    def test_real_timesfm_point_uses_tail_not_backcast_prefix(self):
+        class FakeModel:
+            def forecast(self, *, horizon, inputs):
+                self.inputs = inputs
+                return [[10.0, 11.0, 12.0, 13.0, 58_591.6, 58_640.2, 58_721.6, 58_526.4]], None
+
+        backend = object.__new__(A.RealTimesFM)
+        backend._np = type("NumpyStub", (), {"asarray": staticmethod(lambda values, dtype=None: values)})
+        backend.model = FakeModel()
+        self.assertEqual(backend.point([10.0, 11.0, 12.0, 13.0], 4),
+                         [58_591.6, 58_640.2, 58_721.6, 58_526.4])
+
+
 if __name__ == "__main__":
     unittest.main()

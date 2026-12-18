@@ -41,7 +41,9 @@ from .dataset import QUI48_WEIGHTS
 STEP_MS = 3 * 3_600_000
 CONTEXT_STEPS = 128  # same context length as EXP-004/EXP-008 (here 128 x 3 h = 16 days)
 HORIZON_STEPS = {12: 4, 24: 8}
-RECORD_VERSION = "qui49-forecast-3"
+RECORD_VERSION = "qui49-forecast-4"
+QUANTILE_REPAIR_METHOD = "monotone_rearrangement"
+QUANTILE_REPAIR_VERSION = 1
 PRICE_UNIT = "USD/BTC"
 RETURN_UNIT_LOG_3H = "natural log return per 3h step, ln(P_t / P_(t-3h))"
 COVARIATES = ("composite", "sv2_score", "evidence_count_24h", "glm24_direction", "technical_score")
@@ -132,6 +134,23 @@ def _versions(*names: str) -> dict[str, str | None]:
     return out
 
 
+def forecast_tail(values, horizon: int) -> list[float]:
+    """Return the future forecast tail when TimesFM also returns an in-sample backcast.
+
+    With ForecastConfig(return_backcast=True), forecast() places the backcast before the
+    requested future horizon. Selecting the prefix silently returns historical fitted values.
+    Fail closed if the backend returns fewer than the requested future steps.
+    """
+    if isinstance(horizon, bool) or not isinstance(horizon, int) or horizon <= 0:
+        raise AdapterError(f"invalid TimesFM forecast horizon: {horizon!r}")
+    result = list(values)
+    if len(result) < horizon:
+        raise AdapterError(
+            f"TimesFM returned {len(result)} values; {horizon} future forecast values are required"
+        )
+    return [float(value) for value in result[-horizon:]]
+
+
 class RealTimesFM:
     """timesfm 3.0.2 with the EXP-004 ForecastConfig, plus return_backcast=True (required by XReg)."""
 
@@ -151,7 +170,9 @@ class RealTimesFM:
 
     def point(self, context, horizon):
         pts, _ = self.model.forecast(horizon=horizon, inputs=[self._np.asarray(context, dtype=float)])
-        return [float(v) for v in pts[0][:horizon]]
+        if len(pts) == 0 or len(pts[0]) == 0:
+            raise AdapterError("TimesFM returned an empty point forecast")
+        return forecast_tail(pts[0], horizon)
 
     def point_with_xreg(self, context, dynamic, horizon):
         out, _ = self.model.forecast_with_covariates(
@@ -276,7 +297,7 @@ def forecast_record(model: str, variant: str, rows: list[dict[str, Any]], origin
     covariates_dropped: list[str] = []
     covariates_filled: dict[str, int] = {}
     mode = None
-    quantile_levels = quantiles = None
+    quantile_levels = quantiles = quantiles_raw = quantile_repair = None
     target_transform, inverse_transform, predicted_returns = TARGET_PRICE, None, None
     model_input_length = len(target)  # series actually passed to the model
 
@@ -317,8 +338,9 @@ def forecast_record(model: str, variant: str, rows: list[dict[str, Any]], origin
                 missing_inputs[name] = sum(math.isnan(v) for v in vals)
             if not covariates_used:
                 raise AdapterError(f"origin {origin_ts}: no covariate observed in the context")
-        quantiles = backend.quantiles(target, past, horizon)
         quantile_levels = list(backend.quantile_levels)
+        quantiles, quantiles_raw, quantile_repair = rearrange_quantiles(
+            backend.quantiles(target, past, horizon), quantile_levels.index(0.5), origin_ts)
         point = [step[quantile_levels.index(0.5)] for step in quantiles]
 
     if len(point) != horizon or not all(math.isfinite(v) for v in point):
@@ -347,6 +369,8 @@ def forecast_record(model: str, variant: str, rows: list[dict[str, Any]], origin
         "point": point,
         "quantile_levels": quantile_levels,
         "quantiles": quantiles,
+        "quantiles_raw": quantiles_raw,
+        "quantile_repair": quantile_repair,
         "context_length": CONTEXT_STEPS,
         "context_start_ts": ctx[0]["origin_ts"],
         "model_input_length": model_input_length,
@@ -362,6 +386,38 @@ def forecast_record(model: str, variant: str, rows: list[dict[str, Any]], origin
         "model_revision": backend.revision,
         "model_config": getattr(backend, "config", None),
         "runtime": backend.runtime,
+    }
+
+
+def rearrange_quantiles(raw_rows, median_index: int, origin_ts: int):
+    """Pre-registered treatment of crossing Chronos-2 quantiles (owner decision 2026-12-18, QUI-49 G3).
+
+    Monotone rearrangement (Chernozhukov, Fernandez-Val & Galichon 2010): each step's quantile row is
+    sorted into non-decreasing order, independently per step. Rows are never mixed across steps.
+    Returns (quantiles, quantiles_raw, quantile_repair). When no row crosses, the rows are returned
+    unchanged and quantiles_raw / quantile_repair are None. When a row crosses, quantiles_raw keeps the
+    exact model rows and quantile_repair records what changed. The median (and so the point forecast)
+    must be unchanged by the sort: if any crossing row would move it, the forecast is refused with
+    "median_crossing", never altered.
+    """
+    raw = [[float(v) for v in row] for row in raw_rows]
+    crossed_pairs = crossed_steps = 0
+    for row in raw:
+        n = sum(1 for a, b in zip(row, row[1:]) if b < a)
+        crossed_pairs += n
+        crossed_steps += n > 0
+    if not crossed_pairs:
+        return raw, None, None
+    repaired = [sorted(row) for row in raw]
+    for row, fixed in zip(raw, repaired):
+        if fixed[median_index] != row[median_index]:
+            raise AdapterError(f"origin {origin_ts}: median_crossing, rearrangement would move the 0.5 quantile")
+    return repaired, raw, {
+        "method": QUANTILE_REPAIR_METHOD,
+        "version": QUANTILE_REPAIR_VERSION,
+        "crossed_pairs": crossed_pairs,
+        "crossed_steps": crossed_steps,
+        "max_abs_adjustment": max(abs(a - b) for r, f in zip(raw, repaired) for a, b in zip(r, f)),
     }
 
 

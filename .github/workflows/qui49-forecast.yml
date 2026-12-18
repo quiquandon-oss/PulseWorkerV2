@@ -1,0 +1,126 @@
+name: QUI-49 forecasts (G3)
+
+# Research-only batch forecasts over the frozen G1 dataset. Manual dispatch runs the real models;
+# push only runs the stub tests (which also registers this workflow so it can be dispatched on its
+# feature branch without merging to main). No schedule, no secrets, no deploy, no D1, no Worker.
+# Nothing is written back to the repository: outputs are run artifacts only.
+# qui49_forecast/ and this file are outside every deploy.yml path.
+on:
+  push:
+    branches: ['claude/qui49-g3-**']
+    paths:
+      - 'qui49_forecast/**'
+      - '.github/workflows/qui49-forecast.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qui49-forecast-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --quiet pytest
+      - name: Stub tests (batch runner, aggregation, determinism, contract)
+        run: python -m pytest -q qui49_forecast/tests
+
+  forecast:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: true
+      matrix:
+        model: [timesfm-2.5-200m, chronos-2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check out the frozen G0 snapshot and G1 dataset
+        uses: actions/checkout@v4
+        with:
+          ref: research-data/qui49
+          path: _snapshot
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'   # jax 0.12.1 (TimesFM XReg) requires Python >= 3.12
+      - name: Install the pinned model runtime
+        run: |
+          pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r qui49_forecast/requirements-models.txt
+      - name: Rebuild the dataset and check it matches the published G1 file
+        run: |
+          python -m qui49_forecast.dataset _snapshot/qui49/snapshot --out _g1
+          cmp _g1/dataset_3h.jsonl _snapshot/qui49/dataset/dataset_3h.jsonl
+      - name: Forecast every dataset origin (one chunk per model)
+        run: |
+          python -m qui49_forecast.backtest run _g1/dataset_3h.jsonl --code-sha "${{ github.sha }}" \
+            --models "${{ matrix.model }}" --out "_g3/chunk-${{ matrix.model }}"
+      - name: Determinism repeat (20 latest dataset origins + 10 earliest repaired-quantile origins, separate process)
+        run: |
+          ORIGINS=$(python - <<'PY'
+          import json
+          latest = [json.loads(l)["origin_ts"] for l in open("_g1/dataset_3h.jsonl")][-20:]
+          recs = [json.loads(l) for l in open("_g3/chunk-${{ matrix.model }}/forecast_records.jsonl")]
+          repaired = sorted({r["origin_ts"] for r in recs if r.get("quantile_repair")})[:10]
+          print(",".join(map(str, sorted(set(latest) | set(repaired)))))
+          PY
+          )
+          python -m qui49_forecast.backtest run _g1/dataset_3h.jsonl --code-sha "${{ github.sha }}" \
+            --models "${{ matrix.model }}" --origins "$ORIGINS" --out "_g3/repeat-${{ matrix.model }}"
+          python -m qui49_forecast.backtest compare "_g3/chunk-${{ matrix.model }}/forecast_records.jsonl" \
+            "_g3/repeat-${{ matrix.model }}/forecast_records.jsonl" --a-subset \
+            --out "_g3/chunk-${{ matrix.model }}/determinism.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qui49-g3-chunk-${{ matrix.model }}
+          path: _g3/chunk-${{ matrix.model }}/
+          retention-days: 90
+
+  aggregate:
+    if: github.event_name == 'workflow_dispatch'
+    needs: forecast
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check out the frozen G1 dataset
+        uses: actions/checkout@v4
+        with:
+          ref: research-data/qui49
+          path: _snapshot
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: qui49-g3-chunk-*
+          path: _chunks
+      - name: Aggregate and reconcile (every key exactly once)
+        run: |
+          python -m qui49_forecast.backtest aggregate _snapshot/qui49/dataset/dataset_3h.jsonl \
+            _chunks/qui49-g3-chunk-timesfm-2.5-200m _chunks/qui49-g3-chunk-chronos-2 --out _g3
+          mkdir -p _g3/determinism
+          cp _chunks/qui49-g3-chunk-timesfm-2.5-200m/determinism.json _g3/determinism/timesfm-2.5-200m.json
+          cp _chunks/qui49-g3-chunk-chronos-2/determinism.json _g3/determinism/chronos-2.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qui49-g3-forecasts
+          path: _g3/
+          retention-days: 90

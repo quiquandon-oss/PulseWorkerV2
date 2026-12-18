@@ -1,7 +1,7 @@
 # QUI-49 G2 forecast record contract
 
-**Contract:** `qui49-forecast-contract-1.3.0`  
-**Record version:** `qui49-forecast-3`  
+**Contract:** `qui49-forecast-contract-1.4.0`  
+**Record version:** `qui49-forecast-4`  
 **Status:** Research-only interchange contract; not a production or trading interface.
 
 ## Purpose
@@ -19,7 +19,7 @@ The validator is dependency-free and does not load model weights, access a datab
 - `model_config`: model runtime configuration object or null.
 - `code_sha`: 40-character lowercase Git commit SHA.
 - `dataset_sha256`: 64-character lowercase SHA-256 of the exact G1 dataset bytes.
-- `record_version`: `qui49-forecast-3`.
+- `record_version`: `qui49-forecast-4`.
 
 ## Time and target semantics
 
@@ -40,6 +40,17 @@ The validator is dependency-free and does not load model weights, access a datab
 - `predicted_log_returns` is present only for the TimesFM covariate path and has one value per horizon step.
 - TimesFM emits point forecasts only. It must not be presented as a quantile/probability distribution.
 - Chronos quantile levels are strictly increasing probabilities in (0,1), include 0.5, and each row is non-decreasing. The `point` value equals the 0.5 quantile.
+
+## Chronos-2 quantile repair (1.4.0)
+
+Owner decision 2026-12-18 (QUI-49, option A). The pinned Chronos-2 checkpoint occasionally returns adjacent quantiles out of order (G3 run 50236889408: 176 records, 196 steps, 56 origins; always one adjacent pair at 0.35/0.40 or 0.60/0.65). Treatment is pre-registered and deterministic:
+
+- `quantiles` holds each row sorted ascending (monotone rearrangement). `quantiles_raw` keeps the model's original rows, unchanged.
+- `quantile_repair` = `{method: "monotone_rearrangement", version: 1, crossed_pairs, crossed_steps, max_abs_adjustment}`. Counts are adjacent inverted pairs and rows with at least one inversion; `max_abs_adjustment` is the largest absolute change in USD/BTC.
+- `quantiles_raw` and `quantile_repair` are both null for a record whose raw rows are already non-decreasing, and for every TimesFM record. A raw block without a crossing must not carry repair metadata.
+- The 0.5 quantile and `point` are never altered. If sorting would move the median, the adapter refuses the forecast with the registered reason `median_crossing` instead of emitting a record.
+- The validator re-derives every repaired row as `sorted(raw row)` exactly and re-computes the counts and adjustment.
+- Rearrangement weakly lowers pinball loss for every outcome; that property is a mechanical consequence, not evidence of calibration or accuracy. G4 must report scores on both raw and repaired quantiles and a sensitivity excluding the affected origins.
 
 ## Covariates and missing data
 

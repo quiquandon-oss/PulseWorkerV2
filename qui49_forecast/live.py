@@ -47,6 +47,14 @@ PAGE = 5000
 MAX_PAGES_PER_TABLE = 6
 MAX_TOTAL_PAGES = 20
 MAX_D1_ROWS_READ = 75_000
+MAX_D1_ROWS_READ_PER_TABLE = {
+    "btc_data": 2_000,
+    "server_source_observations": 65_000,
+    "server_composite_readings": 2_000,
+    "sentiment_v2_results": 2_000,
+    "sv2_evidence": 2_000,
+    "glm_signals": 2_000,
+}
 MAX_ROWS_RETURNED_PER_TABLE = {
     "btc_data": 1_000,
     "server_source_observations": 15_000,
@@ -124,7 +132,7 @@ def fetch_window(query: Callable, lo: int, hi: int) -> tuple[dict[str, list[dict
     total_pages = 0
     total_rows_read = 0
     for name, (key, tcol, cols, extra) in TABLES.items():
-        rows, last, table_pages = [], None, 0
+        rows, last, table_pages, table_rows_read = [], None, 0, 0
         while True:
             sql = (f"SELECT {cols}, {key} AS _k FROM {name} WHERE {tcol} >= ?1 AND {tcol} < ?2{extra}"
                    + (f" AND {key} > ?3" if last is not None else "") + f" ORDER BY {key} LIMIT {PAGE}")
@@ -135,8 +143,11 @@ def fetch_window(query: Callable, lo: int, hi: int) -> tuple[dict[str, list[dict
             if isinstance(rows_read, bool) or not isinstance(rows_read, int) or rows_read < 0:
                 raise LiveError(f"refused: D1 returned invalid rows_read metadata for {name}")
             total_rows_read += rows_read
+            table_rows_read += rows_read
             if table_pages > MAX_PAGES_PER_TABLE or total_pages > MAX_TOTAL_PAGES:
                 raise LiveError("refused: D1 page budget exceeded")
+            if table_rows_read > MAX_D1_ROWS_READ_PER_TABLE[name]:
+                raise LiveError(f"refused: D1 rows_read budget exceeded for {name}")
             if total_rows_read > MAX_D1_ROWS_READ:
                 raise LiveError("refused: D1 total rows_read budget exceeded")
             if len(rows) + len(page) > MAX_ROWS_RETURNED_PER_TABLE[name]:

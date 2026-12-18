@@ -42,6 +42,19 @@ GRID_STEPS = A.CONTEXT_STEPS + max(A.HORIZON_STEPS.values()) + 1
 READ_MARGIN_MS = 4 * DAY_MS
 HISTORY_STEPS = 56               # 7 days of 3-hour points before the origin (57 points with it)
 PAGE = 5000
+# Hard fail-closed read budgets. The observed successful run returned 13,690 rows and
+# reported 58,468 rows_read; these caps allow modest headroom but prevent unbounded paging.
+MAX_PAGES_PER_TABLE = 4
+MAX_TOTAL_PAGES = 12
+MAX_D1_ROWS_READ = 75_000
+MAX_ROWS_RETURNED_PER_TABLE = {
+    "btc_data": 1_000,
+    "server_source_observations": 15_000,
+    "server_composite_readings": 1_000,
+    "sentiment_v2_results": 1_000,
+    "sv2_evidence": 2_000,
+    "glm_signals": 1_000,
+}
 QUANTILES_KEPT = (0.1, 0.25, 0.5, 0.75, 0.9)
 # Live-only data-quality gate (the backtest had no gaps this large): a forecast whose 128-step price
 # context misses more than this many BTC prices (a long collector or D1 outage) is withheld as
@@ -108,16 +121,32 @@ def d1_query(sql: str, params: list) -> tuple[list[dict], dict]:
 
 def fetch_window(query: Callable, lo: int, hi: int) -> tuple[dict[str, list[dict]], list[dict]]:
     snap, log = {}, []
+    total_pages = 0
+    total_rows_read = 0
     for name, (key, tcol, cols, extra) in TABLES.items():
-        rows, last = [], None
+        rows, last, table_pages = [], None, 0
         while True:
             sql = (f"SELECT {cols}, {key} AS _k FROM {name} WHERE {tcol} >= ?1 AND {tcol} < ?2{extra}"
                    + (f" AND {key} > ?3" if last is not None else "") + f" ORDER BY {key} LIMIT {PAGE}")
             page, meta = query(sql, [lo, hi] + ([last] if last is not None else []))
+            table_pages += 1
+            total_pages += 1
+            rows_read = meta.get("rows_read")
+            if isinstance(rows_read, bool) or not isinstance(rows_read, int) or rows_read < 0:
+                raise LiveError(f"refused: D1 returned invalid rows_read metadata for {name}")
+            total_rows_read += rows_read
+            if table_pages > MAX_PAGES_PER_TABLE or total_pages > MAX_TOTAL_PAGES:
+                raise LiveError("refused: D1 page budget exceeded")
+            if total_rows_read > MAX_D1_ROWS_READ:
+                raise LiveError("refused: D1 total rows_read budget exceeded")
+            if len(rows) + len(page) > MAX_ROWS_RETURNED_PER_TABLE[name]:
+                raise LiveError(f"refused: D1 returned-row budget exceeded for {name}")
             log.append({"table": name, "rows": len(page), **meta})
             rows += page
             if len(page) < PAGE:
                 break
+            if len(rows) >= MAX_ROWS_RETURNED_PER_TABLE[name]:
+                raise LiveError(f"refused: D1 page reached returned-row budget for {name}")
             last = page[-1]["_k"]
         for r in rows:
             r.pop("_k", None)

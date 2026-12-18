@@ -94,6 +94,31 @@ export async function authorizeWrite(env, request, now = Date.now()) {
   return { ok: true, via: 'session' };
 }
 
+// QUI-53: the single gate for owner-only research READS (GET /api/research/cryptoetf). It accepts:
+//   * a valid Bearer token (OPS_ADMIN_TOKEN, else STAGE7_ADMIN_TOKEN): the existing rule, unchanged; or
+//   * the Research Lab session cookie AND the X-CryptoPulse-Research: 1 header AND, when the browser sends them,
+//     Sec-Fetch-Site: same-origin and an Origin equal to this Worker's origin.
+// The custom header forces a CORS preflight that this Worker never grants, and SameSite=Strict keeps the cookie off
+// cross-site requests: the same two independent defences as authorizeWrite(). Writes are not affected by this gate.
+// Returns { ok: true, via } or { ok: false, status, code, error }; callers must refuse before any provider call.
+export async function authorizeOwnerRead(env, request, now = Date.now()) {
+  const bearerToken = env.OPS_ADMIN_TOKEN || env.STAGE7_ADMIN_TOKEN;
+  const refuse = (status, code, error) => ({ ok: false, status, code, error });
+  if (!bearerToken) return refuse(503, 'OWNER_AUTH_DISABLED', 'Owner-only research access is disabled: no admin token is configured.');
+  const auth = request.headers.get('Authorization') || '';
+  if (auth.startsWith('Bearer ')) {
+    return constantTimeEqual(auth.slice(7), bearerToken) ? { ok: true, via: 'bearer' } : refuse(401, 'UNAUTHORIZED', 'A valid owner bearer token is required.');
+  }
+  const session = await verifySessionValue(env.STAGE7_ADMIN_TOKEN, readCookie(request), now);
+  if (!session.valid) return refuse(401, 'UNAUTHORIZED', 'Sign in on this device at /research-lab/signin, or send a valid owner bearer token.');
+  const origin = sameOrigin(request);
+  if (origin.present && !origin.matches) return refuse(403, 'CROSS_ORIGIN', 'Cross-origin research read refused.');
+  const site = request.headers.get('Sec-Fetch-Site');
+  if (site !== null && site !== 'same-origin') return refuse(403, 'CROSS_SITE', 'Research reads must come from this Worker\'s own pages.');
+  if (request.headers.get(WRITE_HEADER) !== '1') return refuse(403, 'MISSING_HEADER', `Missing ${WRITE_HEADER} header.`);
+  return { ok: true, via: 'session' };
+}
+
 // POST /research-lab/signin body {token}: same-origin + custom header + correct token -> Set-Cookie.
 export async function signIn(env, request, body, now = Date.now()) {
   if (!env.STAGE7_ADMIN_TOKEN) return { ok: false, status: 503, error: 'Writing is disabled on this Worker: STAGE7_ADMIN_TOKEN is not configured.' };

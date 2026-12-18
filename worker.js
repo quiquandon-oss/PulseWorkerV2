@@ -3,6 +3,7 @@ import { parseAiResearchResponse } from './learning/learning-core.js';
 import { getLearningMarket, getLearningCase, confirmLearningFinding } from './learning/learning-api.js';
 import { LEARNING_LAB_HTML } from './learning/learning-ui.js';
 import { authorizeWrite, getSessionState, signIn, clearedCookieHeader, SIGNIN_HTML } from './learning/learning-session.js';
+import { handleEtfOwnerPage } from './cryptoetf/owner-page.js';
 import { listCandidates, getCandidate, createCandidate, updateCandidate, decideCandidate, listVersions } from './learning/learning-candidates.js';
 // Event Detection Layer (separate from V1 scoring): see events/ and EVENT_DETECTION.md.
 import { handleEventRoutes, runAutomaticDetection } from './events/event-api.js';
@@ -11582,6 +11583,9 @@ const pulseWorkerHandlers = {
     // call. No route below ever writes to D1. ----
     // Primary Research Lab = the learning loop (Market -> Research -> Learning). The previous technical page is
     // unchanged at /research-lab/advanced.
+    // QUI-53: owner-only ETF Flows page and its same-origin assets (cryptoetf/owner-page.js). Holds no data; its script
+    // reads /api/research/cryptoetf with the Research Lab session (authorizeOwnerRead). Read-only, no D1.
+    { const etfOwnerPage = handleEtfOwnerPage(request, url); if (etfOwnerPage) return etfOwnerPage; }
     if (url.pathname === '/research-lab' && request.method === 'GET') {
       return new Response(LEARNING_LAB_HTML, { headers: { ...corsHeaders, 'Content-Type': 'text/html; charset=utf-8' } });
     }

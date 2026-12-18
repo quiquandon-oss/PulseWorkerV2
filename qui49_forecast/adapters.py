@@ -134,6 +134,23 @@ def _versions(*names: str) -> dict[str, str | None]:
     return out
 
 
+def forecast_tail(values, horizon: int) -> list[float]:
+    """Return the future forecast tail when TimesFM also returns an in-sample backcast.
+
+    With ForecastConfig(return_backcast=True), forecast() places the backcast before the
+    requested future horizon. Selecting the prefix silently returns historical fitted values.
+    Fail closed if the backend returns fewer than the requested future steps.
+    """
+    if isinstance(horizon, bool) or not isinstance(horizon, int) or horizon <= 0:
+        raise AdapterError(f"invalid TimesFM forecast horizon: {horizon!r}")
+    result = list(values)
+    if len(result) < horizon:
+        raise AdapterError(
+            f"TimesFM returned {len(result)} values; {horizon} future forecast values are required"
+        )
+    return [float(value) for value in result[-horizon:]]
+
+
 class RealTimesFM:
     """timesfm 3.0.2 with the EXP-004 ForecastConfig, plus return_backcast=True (required by XReg)."""
 
@@ -153,7 +170,9 @@ class RealTimesFM:
 
     def point(self, context, horizon):
         pts, _ = self.model.forecast(horizon=horizon, inputs=[self._np.asarray(context, dtype=float)])
-        return [float(v) for v in pts[0][:horizon]]
+        if not pts or len(pts[0]) == 0:
+            raise AdapterError("TimesFM returned an empty point forecast")
+        return forecast_tail(pts[0], horizon)
 
     def point_with_xreg(self, context, dynamic, horizon):
         out, _ = self.model.forecast_with_covariates(

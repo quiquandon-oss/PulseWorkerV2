@@ -38,20 +38,33 @@ export function parseSummary(payload, tickers, nowTs = Date.now()) {
   if (!payload || !Array.isArray(payload.assets) || !validTimestamp(payload.updatedAt)) return fail('INVALID_SUMMARY', 'Provider daily summary is malformed.');
   const rows = new Map(), allowed = new Set(tickers.map((a) => a.provider_symbol));
   for (const row of payload.assets) {
-    if (!row || typeof row.symbol !== 'string' || !allowed.has(row.symbol) || !validDate(row.date) ||
-        typeof row.netFlowUsdM !== 'number' || !Number.isFinite(row.netFlowUsdM)) return fail('INVALID_SUMMARY_ROW', 'Provider daily summary contains an invalid row.');
+    if (!row || typeof row.symbol !== 'string' || !allowed.has(row.symbol) ||
+        (row.date !== null && !validDate(row.date)) ||
+        (row.date !== null && (typeof row.netFlowUsdM !== 'number' || !Number.isFinite(row.netFlowUsdM)))) {
+      return fail('INVALID_SUMMARY_ROW', 'Provider daily summary contains an invalid row.');
+    }
     if (rows.has(row.symbol)) return fail('DUPLICATE_SUMMARY_SYMBOL', 'Provider daily summary contains duplicate asset rows.');
-    rows.set(row.symbol, { symbol: projectSymbol(row.symbol), provider_symbol: row.symbol, asset: row.asset ?? null, date: row.date, net_flow_usd_m: row.netFlowUsdM });
+    if (row.date === null) {
+      rows.set(row.symbol, null); // no non-zero flow observation exists for this asset
+    } else {
+      const ageDays = Math.floor((Date.UTC(new Date(nowTs).getUTCFullYear(), new Date(nowTs).getUTCMonth(), new Date(nowTs).getUTCDate()) -
+        Date.parse(row.date + 'T00:00:00Z')) / 86_400_000);
+      if (ageDays < 0) return fail('INVALID_SUMMARY_DATE', 'Provider summary contains a future observation date.');
+      rows.set(row.symbol, { symbol: projectSymbol(row.symbol), provider_symbol: row.symbol, asset: row.asset ?? null,
+        date: row.date, observation_age_days: ageDays, observation_type: 'latest_nonzero_flow', net_flow_usd_m: row.netFlowUsdM });
+    }
   }
-  for (const required of ['BTC', 'ETH']) if (!rows.has(required)) return fail('REQUIRED_FLOW_MISSING', 'Daily summary is missing mandatory BTC or ETH flow.');
+  for (const required of ['BTC', 'ETH']) if (!rows.has(required) || rows.get(required) === null) {
+    return fail('REQUIRED_FLOW_MISSING', 'Daily summary has no valid latest flow observation for mandatory BTC or ETH.');
+  }
   const ageMs = nowTs - Date.parse(payload.updatedAt);
   if (!Number.isFinite(ageMs) || ageMs < -5 * 60_000) return fail('INVALID_SUMMARY_TIME', 'Provider summary timestamp is invalid or in the future.');
-  const missing = tickers.filter((a) => !rows.has(a.provider_symbol)).map((a) => a.symbol);
-  return { ok: true, updated_at: payload.updatedAt, age_hours: Math.round(ageMs / 3_600_000 * 10) / 10,
-    freshness: ageMs > 96 * 3_600_000 ? 'stale' : 'within_expected_daily_window',
-    assets: tickers.filter((a) => rows.has(a.provider_symbol)).map((a) => rows.get(a.provider_symbol)), missing_assets: missing };
+  const missing = tickers.filter((a) => !rows.has(a.provider_symbol) || rows.get(a.provider_symbol) === null).map((a) => a.symbol);
+  return { ok: true, updated_at: payload.updatedAt, response_age_hours: Math.round(ageMs / 3_600_000 * 10) / 10,
+    response_freshness: ageMs > 96 * 3_600_000 ? 'stale' : 'within_expected_daily_window',
+    assets: tickers.filter((a) => rows.has(a.provider_symbol) && rows.get(a.provider_symbol) !== null).map((a) => rows.get(a.provider_symbol)),
+    missing_assets: missing, semantics: 'Each row is the latest non-zero flow day for that asset; dates can differ and do not mean a daily zero.' };
 }
-
 export function parseWeekly(payload, tickers) {
   if (!payload || !validDate(payload.from) || !validDate(payload.to) || payload.from > payload.to || !Array.isArray(payload.assets)) {
     return fail('INVALID_WEEKLY', 'Provider weekly analytics response is malformed.');

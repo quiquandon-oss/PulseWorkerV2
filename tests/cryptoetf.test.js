@@ -84,10 +84,18 @@ describe('CryptoETF.today parsers', () => {
     const result = await cryptoEtfResearchView({}, { fetchImpl: async () => { count++; } });
     expect(result.code).toBe('NOT_CONFIGURED'); expect(count).toBe(0);
   });
-  it('owner-only route rejects anonymous calls before provider access', async () => {
+  it('owner-only route rejects anonymous and invalid bearer calls before provider access', async () => {
     let count = 0;
     const req = new Request('https://worker.example/api/research/cryptoetf');
     const res = await handleCryptoEtfRoute(req, {}, new URL(req.url), {}, { fetchImpl: async () => { count++; } });
     expect(res.status).toBe(503); expect(count).toBe(0);
+    const badReq = new Request('https://worker.example/api/research/cryptoetf', { headers: { Authorization: 'Bearer wrong' } });
+    const badRes = await handleCryptoEtfRoute(badReq, { OPS_ADMIN_TOKEN: 'right' }, new URL(badReq.url), {}, { fetchImpl: async () => { count++; } });
+    expect(badRes.status).toBe(401); expect(count).toBe(0);
+  });
+  it('owner bearer token is accepted and provider key is still independently required', async () => {
+    const req = new Request('https://worker.example/api/research/cryptoetf', { headers: { Authorization: 'Bearer right' } });
+    const res = await handleCryptoEtfRoute(req, { OPS_ADMIN_TOKEN: 'right' }, new URL(req.url), {});
+    expect(res.status).toBe(503); expect((await res.json()).code).toBe('NOT_CONFIGURED');
   });
 });

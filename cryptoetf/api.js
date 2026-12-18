@@ -121,8 +121,30 @@ async function providerGet(path, apiKey, fetchImpl) {
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
     const response = await fetchImpl(BASE + path, { method: 'GET', headers: { Authorization: 'Bearer ' + apiKey, Accept: 'application/json' }, signal: controller.signal });
-    const text = await response.text();
-    if (text.length > MAX_RESPONSE_CHARS) return fail('RESPONSE_TOO_LARGE', 'Provider response exceeded the size limit.', 502);
+    const contentLength = Number(response.headers?.get?.('Content-Length'));
+    if (Number.isFinite(contentLength) && contentLength > MAX_RESPONSE_CHARS) {
+      try { await response.body?.cancel(); } catch (_e) { /* best effort */ }
+      return fail('RESPONSE_TOO_LARGE', 'Provider response exceeded the size limit.', 502);
+    }
+    let text = '';
+    if (response.body?.getReader) {
+      const reader = response.body.getReader(), decoder = new TextDecoder();
+      let total = 0;
+      while (true) {
+        const part = await reader.read();
+        if (part.done) break;
+        total += part.value.byteLength;
+        if (total > MAX_RESPONSE_CHARS) {
+          try { await reader.cancel(); } catch (_e) { /* best effort */ }
+          return fail('RESPONSE_TOO_LARGE', 'Provider response exceeded the size limit.', 502);
+        }
+        text += decoder.decode(part.value, { stream: true });
+      }
+      text += decoder.decode();
+    } else {
+      text = await response.text();
+      if (text.length > MAX_RESPONSE_CHARS) return fail('RESPONSE_TOO_LARGE', 'Provider response exceeded the size limit.', 502);
+    }
     if (!response.ok) return fail(response.status === 401 ? 'PROVIDER_UNAUTHORIZED' : response.status === 429 ? 'PROVIDER_RATE_LIMIT' : 'PROVIDER_HTTP_ERROR',
       response.status === 401 ? 'Provider rejected the configured API key.' : response.status === 429 ? 'Provider rate limit reached; no retry was attempted.' : 'Provider request failed.', response.status === 429 ? 503 : 502);
     let data;

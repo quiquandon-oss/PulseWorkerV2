@@ -73,7 +73,7 @@ export function parseWeekly(payload, tickers) {
 }
 
 export function parseFunds(payload, tickers) {
-  if (!payload || !Array.isArray(payload.funds) || !Array.isArray(payload.assets) ||
+  if (!payload || !validTimestamp(payload.updatedAt) || !Array.isArray(payload.funds) || !Array.isArray(payload.assets) ||
       payload.funds.length > MAX_FUNDS || payload.funds.length === 0 || payload.assets.length > 200) {
     return fail('INVALID_FUNDS', 'Provider fund directory is malformed.');
   }
@@ -101,6 +101,7 @@ export function parseFunds(payload, tickers) {
         typeof row.symbol !== 'string' || !byAsset.has(row.symbol) ||
         typeof row.asset !== 'string' || byAsset.get(row.symbol).asset !== row.asset ||
         (row.listedAt != null && !validDate(row.listedAt)) || (row.delistedAt != null && !validDate(row.delistedAt)) ||
+        (row.coinsHeldDate != null && !validDate(row.coinsHeldDate)) || (row.netAssetsDate != null && !validDate(row.netAssetsDate)) ||
         ['sponsorFeePct','netAssetsUsdM','coinsHeld','effectiveFeePct','feeRevenueUsdMPerYear','supplySharePct'].some((k) => optionalNumber(row[k]) === undefined)) {
       return fail('INVALID_FUND_ROW', 'Provider fund directory contains an invalid fund.');
     }
@@ -126,7 +127,7 @@ export function parseFunds(payload, tickers) {
       net_assets_basis: row.netAssetsBasis ?? null, effective_fee_pct: row.effectiveFeePct ?? null, fee_waiver: waiver,
       fee_revenue_usd_m_per_year: row.feeRevenueUsdMPerYear ?? null, supply_share_pct: row.supplySharePct ?? null, staking });
   }
-  return { ok: true, updated_at: validTimestamp(payload.updatedAt) ? payload.updatedAt : null,
+  return { ok: true, updated_at: payload.updatedAt,
     assets, funds, fund_count: funds.length };
 }
 export function parseFundFlows(payload, expectedSymbol) {

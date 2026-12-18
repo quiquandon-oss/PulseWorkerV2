@@ -145,12 +145,13 @@ export function parseFunds(payload, tickers) {
 }
 export function parseFundFlows(payload, expectedSymbol) {
   if (!payload || typeof payload.symbol !== 'string' || payload.symbol.toUpperCase() !== expectedSymbol ||
-      !Array.isArray(payload.days) || payload.days.length > MAX_DAYS || !validTimestamp(payload.updatedAt)) {
+      !Array.isArray(payload.days) || payload.days.length > MAX_DAYS || !validTimestamp(payload.updatedAt) ||
+      !Number.isInteger(payload.windowDays) || payload.windowDays < 1 || payload.windowDays > MAX_DAYS) {
     return fail('INVALID_FUND_FLOWS', 'Provider fund-level flow response is malformed.');
   }
   const days = [], seenDates = new Set();
   for (const day of payload.days) {
-    if (!day || !validDate(day.date) || !Array.isArray(day.funds)) return fail('INVALID_FUND_FLOW_DAY', 'Provider fund-level flow day is invalid.');
+    if (!day || !validDate(day.date) || !Array.isArray(day.funds) || typeof day.totalUsdM !== 'number' || !Number.isFinite(day.totalUsdM)) return fail('INVALID_FUND_FLOW_DAY', 'Provider fund-level flow day is invalid.');
     if (seenDates.has(day.date)) return fail('DUPLICATE_FUND_FLOW_DATE', 'Provider fund-level flow contains duplicate dates.');
     seenDates.add(day.date);
     const funds = [], seenTickers = new Set();
@@ -160,7 +161,7 @@ export function parseFundFlows(payload, expectedSymbol) {
       seenTickers.add(fund.ticker);
       funds.push({ ticker: fund.ticker, issuer: typeof fund.issuer === 'string' ? fund.issuer : null, net_flow_usd_m: fund.netFlowUsdM });
     }
-    days.push({ date: day.date, total_usd_m: finiteOrNull(day.totalUsdM) ? day.totalUsdM : null, funds });
+    days.push({ date: day.date, total_usd_m: day.totalUsdM, funds });
   }
   return { ok: true, symbol: projectSymbol(expectedSymbol), provider_symbol: expectedSymbol, updated_at: payload.updatedAt, window_days: payload.windowDays, days };
 }

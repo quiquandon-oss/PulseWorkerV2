@@ -35,10 +35,21 @@ class SmokeContractGateTests(unittest.TestCase):
     def run_smoke(self, contract_module, *extra):
         with mock.patch.dict(sys.modules, {CONTRACT: contract_module}), mock.patch("builtins.print"):
             return smoke.main([str(self.dataset), "--origins", "1", "--code-sha", "c" * 40,
-                               "--out", str(self.dir / "out"), *extra])
+                               "--out", str(self.dir / "out"), "--allow-stub-revisions", *extra])
 
     def summary(self):
         return json.loads((self.dir / "out" / "smoke_summary.json").read_text())
+
+    def test_stub_revision_rejected_without_test_flag(self):
+        with mock.patch.dict(sys.modules, {CONTRACT: _contract(lambda r: None)}), mock.patch("builtins.print"):
+            code = smoke.main([str(self.dataset), "--origins", "1", "--code-sha", "c" * 40,
+                               "--out", str(self.dir / "out"), "--require-contract"])
+        self.assertEqual(code, 1)
+        self.assertEqual(len(self.summary()["invalid_records"]), 8)
+
+    def test_real_contract_accepts_stub_records(self):
+        from qui49_forecast import contract
+        self.assertEqual(self.run_smoke(contract, "--require-contract"), 0)
 
     def test_missing_contract_with_require_flag_exits_non_zero(self):
         # sys.modules[name] = None makes the import raise ImportError

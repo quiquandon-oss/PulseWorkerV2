@@ -58,6 +58,7 @@ TARGET_PRICE = "price"
 TARGET_LOG_RETURN = "log_return_3h"
 INVERSE_LOG_RETURN = "price_at_origin * exp(cumsum(predicted 3h log returns))"
 MODELS = (TIMESFM_MODEL, CHRONOS_MODEL)
+PINNED_REVISIONS = {TIMESFM_MODEL: TIMESFM_REVISION, CHRONOS_MODEL: CHRONOS_REVISION}
 VARIANTS = ("univariate", "covariates")
 
 

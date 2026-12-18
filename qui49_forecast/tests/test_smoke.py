@@ -41,7 +41,7 @@ class SmokeContractGateTests(unittest.TestCase):
         return json.loads((self.dir / "out" / "smoke_summary.json").read_text())
 
     def test_stub_revision_rejected_without_test_flag(self):
-        with mock.patch.dict(sys.modules, {CONTRACT: _contract(lambda r: None)}), mock.patch("builtins.print"):
+        with mock.patch.dict(sys.modules, {CONTRACT: _contract(lambda r, **kw: None)}), mock.patch("builtins.print"):
             code = smoke.main([str(self.dataset), "--origins", "1", "--code-sha", "c" * 40,
                                "--out", str(self.dir / "out"), "--require-contract"])
         self.assertEqual(code, 1)
@@ -58,12 +58,12 @@ class SmokeContractGateTests(unittest.TestCase):
         self.assertNotIn(cm.exception.code, (0, None))
 
     def test_valid_records_pass(self):
-        self.assertEqual(self.run_smoke(_contract(lambda r: None), "--require-contract"), 0)
+        self.assertEqual(self.run_smoke(_contract(lambda r, **kw: None), "--require-contract"), 0)
         s = self.summary()
         self.assertEqual((s["contract"], s["invalid_records"], s["records"]), ("validated", [], 8))
 
     def test_one_invalid_record_fails_the_smoke(self):
-        def validate(r):
+        def validate(r, **kw):
             if r["model"] == A.CHRONOS_MODEL and r["variant"] == "covariates" and r["horizon_steps"] == 8:
                 raise ValueError("bad quantiles")
         self.assertEqual(self.run_smoke(_contract(validate), "--require-contract"), 1)

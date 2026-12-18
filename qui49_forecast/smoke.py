@@ -64,7 +64,7 @@ def main(argv=None) -> int:
     if validate_forecast_record is not None:
         for r in records:
             try:
-                validate_forecast_record(r)
+                validate_forecast_record(r, allow_test_stub=a.allow_stub_revisions)
                 if not a.allow_stub_revisions and not A.PINNED_REVISIONS.get(r["model"]) == r["model_revision"]:
                     raise ValueError(f"model_revision {r['model_revision']!r} is not the pinned checkpoint revision")
             except Exception as e:  # any validator failure makes the record invalid

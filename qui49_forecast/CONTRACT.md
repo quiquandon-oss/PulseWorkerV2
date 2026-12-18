@@ -1,12 +1,12 @@
 # QUI-49 G2 forecast record contract
 
-**Contract:** `qui49-forecast-contract-1.0.0`  
-**Record version:** `qui49-forecast-1`  
+**Contract:** `qui49-forecast-contract-1.1.0`  
+**Record version:** `qui49-forecast-2`  
 **Status:** Research-only interchange contract; not a production or trading interface.
 
 ## Purpose
 
-This contract defines the JSON object emitted by `qui49_forecast.adapters.forecast_record`. It is shared by TimesFM 2.5 and Chronos-2, for both univariate and covariate variants, at 12-hour and 24-hour horizons. `validate_forecast_record(record)` returns `None` for a valid record and raises `ContractError` with a field-qualified explanation otherwise.
+This contract defines the JSON object emitted by `qui49_forecast.adapters.forecast_record`. It is shared by TimesFM 2.5 and Chronos-2, for both univariate and covariate variants, at 12-hour and 24-hour horizons. `validate_forecast_record(record, *, allow_test_stub=False)` returns `None` for a valid record and raises `ContractError` with a field-qualified explanation otherwise. The default is strict.
 
 The validator is dependency-free and does not load model weights, access a database, call a service, or score forecast quality.
 
@@ -14,12 +14,12 @@ The validator is dependency-free and does not load model weights, access a datab
 
 - `asset`: currently exactly `BTC`.
 - `model`, `variant`, `model_checkpoint`: one of the two registered models and its exact checkpoint identifier.
-- `model_revision`: immutable 40-character lowercase Hugging Face commit SHA. A `stub-` revision is accepted only to support deterministic unit tests; real-model smoke must use the pinned SHA.
+- `model_revision`: immutable 40-character lowercase Hugging Face commit SHA. A `stub-` revision is accepted only when the caller passes `allow_test_stub=True`, which only stub-model unit tests do. Real-model smoke uses the strict default and additionally requires the exact pinned SHA.
 - `runtime`: package-to-version mapping, with unavailable optional package metadata represented as null.
 - `model_config`: model runtime configuration object or null.
 - `code_sha`: 40-character lowercase Git commit SHA.
 - `dataset_sha256`: 64-character lowercase SHA-256 of the exact G1 dataset bytes.
-- `record_version`: `qui49-forecast-1`.
+- `record_version`: `qui49-forecast-2`.
 
 ## Time and target semantics
 
@@ -32,7 +32,8 @@ The validator is dependency-free and does not load model weights, access a datab
 
 ## Units and target transformations
 
-- `price_at_origin`, `point`, and Chronos quantiles are positive BTC price values in the same source price unit as the frozen G1 dataset (USD per BTC).
+- `price_unit` is required and must equal `USD/BTC`. `price_at_origin`, `point`, and Chronos quantiles are positive values in that unit.
+- `return_unit` is required. On the TimesFM covariate path it must equal `natural log return per 3h step, ln(P_t / P_(t-3h))` and describes `predicted_log_returns`; on every price-space path it must be null.
 - TimesFM univariate and both Chronos variants forecast price levels (`target_transform = "price"`).
 - TimesFM covariates forecasts 3-hour log returns (`target_transform = "log_return_3h"`) and reconstructs price as `price_at_origin * exp(cumsum(predicted_log_returns))`.
 - `predicted_log_returns` is present only for the TimesFM covariate path and has one value per horizon step.

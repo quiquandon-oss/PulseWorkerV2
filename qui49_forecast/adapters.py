@@ -41,7 +41,9 @@ from .dataset import QUI48_WEIGHTS
 STEP_MS = 3 * 3_600_000
 CONTEXT_STEPS = 128  # same context length as EXP-004/EXP-008 (here 128 x 3 h = 16 days)
 HORIZON_STEPS = {12: 4, 24: 8}
-RECORD_VERSION = "qui49-forecast-1"
+RECORD_VERSION = "qui49-forecast-2"
+PRICE_UNIT = "USD/BTC"
+RETURN_UNIT_LOG_3H = "natural log return per 3h step, ln(P_t / P_(t-3h))"
 COVARIATES = ("composite", "sv2_score", "evidence_count_24h", "glm24_direction", "technical_score")
 ABSENT_SOURCES = ("etfflows", "global", "nasdaq", "sosovalue", "sp500", "yield10y")
 TIMESFM_MODEL = "timesfm-2.5-200m"
@@ -331,6 +333,8 @@ def forecast_record(model: str, variant: str, rows: list[dict[str, Any]], origin
         "target_transform": target_transform,
         "inverse_transform": inverse_transform,
         "predicted_log_returns": predicted_returns,
+        "price_unit": PRICE_UNIT,
+        "return_unit": RETURN_UNIT_LOG_3H if predicted_returns is not None else None,
         "composite_weights_version": origin_row.get("composite_weights_version") if "composite" in covariates_used else None,
         "origin_ts": origin_ts,
         "input_end_ts": origin_ts - int(origin_row["price_age_ms"]),

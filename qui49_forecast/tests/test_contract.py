@@ -3,7 +3,13 @@ import copy
 import unittest
 
 from qui49_forecast import adapters as A
-from qui49_forecast.contract import ContractError, validate_forecast_record
+import functools
+
+from qui49_forecast import contract
+from qui49_forecast.contract import ContractError
+
+# Stub backends carry "stub-" revisions, so these tests opt in explicitly; the default stays strict.
+validate_forecast_record = functools.partial(contract.validate_forecast_record, allow_test_stub=True)
 from qui49_forecast.tests.test_adapters import StubChronos, StubTimesFM, make_rows
 
 
@@ -82,6 +88,44 @@ class ContractConformanceTests(unittest.TestCase):
         record["input_end_ts"] = record["origin_ts"] + 1
         with self.assertRaisesRegex(ContractError, "input_end_ts"):
             validate_forecast_record(record)
+
+    def test_stub_revision_rejected_by_default(self):
+        record = make_record(A.CHRONOS_MODEL, "univariate")
+        self.assertTrue(record["model_revision"].startswith("stub-"))
+        with self.assertRaisesRegex(ContractError, "full 40-character"):
+            contract.validate_forecast_record(record)
+
+    def test_pinned_sha_passes_strict_default(self):
+        for model in A.MODELS:
+            record = make_record(model, "covariates")
+            record["model_revision"] = A.PINNED_REVISIONS[model]
+            self.assertIsNone(contract.validate_forecast_record(record))
+
+    def test_price_unit_required(self):
+        record = make_record(A.CHRONOS_MODEL, "univariate")
+        record["price_unit"] = "USDT/BTC"
+        with self.assertRaisesRegex(ContractError, "price_unit"):
+            validate_forecast_record(record)
+        del record["price_unit"]
+        with self.assertRaisesRegex(ContractError, "price_unit"):
+            validate_forecast_record(record)
+
+    def test_return_unit_required_on_log_return_path(self):
+        record = make_record(A.TIMESFM_MODEL, "covariates")
+        self.assertEqual(record["return_unit"], contract.RETURN_UNIT_LOG_3H)
+        record["return_unit"] = "simple return"
+        with self.assertRaisesRegex(ContractError, "return_unit"):
+            validate_forecast_record(record)
+
+    def test_return_unit_null_on_price_paths(self):
+        record = make_record(A.TIMESFM_MODEL, "univariate")
+        record["return_unit"] = contract.RETURN_UNIT_LOG_3H
+        with self.assertRaisesRegex(ContractError, "return_unit"):
+            validate_forecast_record(record)
+
+    def test_adapter_and_contract_constants_agree(self):
+        self.assertEqual((A.RECORD_VERSION, A.PRICE_UNIT, A.RETURN_UNIT_LOG_3H),
+                         (contract.RECORD_VERSION, contract.PRICE_UNIT, contract.RETURN_UNIT_LOG_3H))
 
     def test_validator_does_not_mutate_record(self):
         record = make_record(A.CHRONOS_MODEL, "covariates")

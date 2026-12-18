@@ -10,8 +10,10 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-CONTRACT_VERSION = "qui49-forecast-contract-1.0.0"
-RECORD_VERSION = "qui49-forecast-1"
+CONTRACT_VERSION = "qui49-forecast-contract-1.1.0"
+RECORD_VERSION = "qui49-forecast-2"
+PRICE_UNIT = "USD/BTC"
+RETURN_UNIT_LOG_3H = "natural log return per 3h step, ln(P_t / P_(t-3h))"
 STEP_MS = 10_800_000
 SUPPORTED_HORIZONS = {4, 8}
 MODEL_VARIANTS = {
@@ -70,8 +72,12 @@ def _string_list(value: Any, path: str) -> list[str]:
     return value
 
 
-def validate_forecast_record(record: Mapping[str, Any]) -> None:
-    """Raise ContractError on the first invalid field; return None for a valid record."""
+def validate_forecast_record(record: Mapping[str, Any], *, allow_test_stub: bool = False) -> None:
+    """Raise ContractError on the first invalid field; return None for a valid record.
+
+    Strict by default: model_revision must be a full 40-character commit SHA. Only stub-only unit tests
+    may pass allow_test_stub=True to accept a "stub-" revision; real-model paths must never set it.
+    """
     if not isinstance(record, Mapping):
         _fail("$", "record must be a mapping")
 
@@ -90,8 +96,7 @@ def validate_forecast_record(record: Mapping[str, Any]) -> None:
     if checkpoint != CHECKPOINTS[model]:
         _fail("model_checkpoint", f"expected {CHECKPOINTS[model]!r}")
     revision = _string(_required(record, "model_revision"), "model_revision")
-    # Explicit test doubles are accepted by stub-only CI. Real smoke records must carry immutable SHAs.
-    if not _SHA40.fullmatch(revision) and not revision.startswith("stub-"):
+    if not _SHA40.fullmatch(revision) and not (allow_test_stub and revision.startswith("stub-")):
         _fail("model_revision", "must be a full 40-character lowercase commit SHA")
     runtime = _required(record, "runtime")
     if not isinstance(runtime, Mapping) or not runtime:
@@ -132,6 +137,8 @@ def validate_forecast_record(record: Mapping[str, Any]) -> None:
     context_start = _integer(_required(record, "context_start_ts"), "context_start_ts")
     if context_length < 2 or context_start != origin - (context_length - 1) * step:
         _fail("context_start_ts", "must describe a contiguous context ending at origin_ts")
+    if _required(record, "price_unit") != PRICE_UNIT:
+        _fail("price_unit", f"must equal {PRICE_UNIT!r}")
     price_at_origin = _number(_required(record, "price_at_origin"), "price_at_origin")
     if price_at_origin <= 0:
         _fail("price_at_origin", "must be positive")
@@ -148,7 +155,11 @@ def validate_forecast_record(record: Mapping[str, Any]) -> None:
             _fail("predicted_log_returns", "must contain one return per horizon step")
         for i, value in enumerate(predicted_returns):
             _number(value, f"predicted_log_returns[{i}]")
+        if _required(record, "return_unit") != RETURN_UNIT_LOG_3H:
+            _fail("return_unit", f"must equal {RETURN_UNIT_LOG_3H!r}")
     else:
+        if _required(record, "return_unit") is not None:
+            _fail("return_unit", "must be null for price-space paths")
         if transform != "price" or inverse is not None or predicted_returns is not None:
             _fail("target_transform", "this model path must remain in price space")
 

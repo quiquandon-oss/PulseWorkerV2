@@ -1,0 +1,80 @@
+name: QUI-49 scorecard (G4)
+
+# Research-only matched scorecard over the accepted G3 aggregate. Manual dispatch downloads the
+# accepted artifact `qui49-g3-forecasts` from the given G3 run, verifies it against its run manifest
+# and the frozen G1 dataset, and scores it. Push only runs the stub tests (which also registers this
+# workflow so it can be dispatched on its feature branch without merging to main).
+# No schedule, no secrets, no deploy, no D1, no Worker; outputs are run artifacts only.
+on:
+  push:
+    branches: ['claude/qui49-g4-**']
+    paths:
+      - 'qui49_forecast/**'
+      - '.github/workflows/qui49-scorecard.yml'
+  workflow_dispatch:
+    inputs:
+      g3_run_id:
+        description: 'Accepted G3 run whose qui49-g3-forecasts artifact is scored'
+        required: true
+        default: '50247431810'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: qui49-scorecard-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --quiet pytest
+      - name: Stub tests (scorecard, batch runner, contract)
+        run: python -m pytest -q qui49_forecast/tests
+
+  scorecard:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check out the frozen G1 dataset
+        uses: actions/checkout@v4
+        with:
+          ref: research-data/qui49
+          path: _snapshot
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download the accepted G3 aggregate
+        uses: actions/download-artifact@v4
+        with:
+          name: qui49-g3-forecasts
+          path: _g3
+          run-id: ${{ inputs.g3_run_id }}
+          github-token: ${{ github.token }}
+      - name: Score (integrity checks fail closed)
+        run: |
+          sha256sum _g3/forecast_records.jsonl _g3/refusals.jsonl _g3/run_manifest.json _snapshot/qui49/dataset/dataset_3h.jsonl
+          python -m qui49_forecast.scorecard _snapshot/qui49/dataset/dataset_3h.jsonl _g3 \
+            --code-sha "${{ github.sha }}" --out _g4
+          cat _g4/scorecard.md
+          cat _g4/scorecard.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qui49-g4-scorecard
+          path: _g4/
+          retention-days: 90

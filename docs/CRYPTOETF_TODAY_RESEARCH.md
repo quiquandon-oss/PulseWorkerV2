@@ -38,7 +38,7 @@ Provider credential: create a key in the CryptoETF.today developer console and c
 - The summary endpoint is latest non-zero flow per asset; dates can differ. It is not a daily zero-filled time series.
 - In the per-asset daily series, BTC/ETH/SOL/XRP/HYP use zero for weekends and unpublished days. Those zeros must not be interpreted as confirmed published trading observations.
 - In fund-level series, null means the fund has not reported that day's figure; null remains null.
-- Provider timestamps, observation dates and weekly window boundaries are returned.
+- Provider response timestamps, per-asset latest non-zero observation dates and weekly window boundaries are returned. The response-generation age is flagged; a per-asset date can legitimately be older because the endpoint reports the latest non-zero day, not a daily zero.
 - Four bounded bulk requests are used for the all-assets view. The optional fund history adds one request for one selected asset.
 - Each request has an 8-second timeout and a 2 MB response cap. No automatic retries are attempted. Provider 401/429 and malformed/stale data fail closed.
 - The response is `private, no-store`, contains no API key and is not a generic provider proxy.

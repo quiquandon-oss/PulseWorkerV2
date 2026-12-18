@@ -40,7 +40,7 @@ Provider credential: create a key in the CryptoETF.today developer console and c
 - In fund-level series, null means the fund has not reported that day's figure; null remains null.
 - Provider response timestamps, per-asset latest non-zero observation dates and weekly window boundaries are returned. The response-generation age is flagged; a per-asset date can legitimately be older because the endpoint reports the latest non-zero day, not a daily zero.
 - Four bounded bulk requests are used for the all-assets view. The optional fund history adds one request for one selected asset.
-- Each request has an 8-second timeout and a 2 MB response cap. No automatic retries are attempted. Provider 401/429 and malformed/stale data fail closed.
+- Each request has an 8-second timeout and a 2 MB response cap. No automatic retries are attempted. Provider 401/429, malformed data, invalid timestamps, or missing BTC/ETH observations fail closed; stale response-generation age is explicitly flagged.
 - The response is `private, no-store`, contains no API key and is not a generic provider proxy.
 
 ## Activation checklist

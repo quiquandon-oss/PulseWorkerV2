@@ -42,6 +42,7 @@ MANIFEST_VERSION = "qui49-g3-manifest-1"
 REL_TOL = 1e-6          # price values: relative tolerance (about 0.05 USD at 45,000 USD/BTC)
 ABS_TOL_PRICE = 1e-6    # USD/BTC floor for values near zero (prices never are; kept for completeness)
 ABS_TOL_RETURN = 1e-9   # natural 3h log returns
+STEP1_MOVE_MAD_MULTIPLIER = 3.0  # outcome-free cross-path anomaly review threshold
 
 # Registered refusal reasons. A refusal whose message matches none of these fails the run.
 REFUSAL_REASONS = (
@@ -312,6 +313,7 @@ def aggregate(dataset: str, chunk_dirs: list[str], out: str) -> int:
                                           if c == len(A.MODELS) * len(A.VARIANTS) * len(A.HORIZON_STEPS)),
         },
         "per_path": per_path,
+        "step1_move_diagnostics": step1_move_diagnostics(records),
         "quantile_repair": _repair_summary(records),
         "records_sha256": rec_sha, "refusals_sha256": ref_sha,
         "stable_content_sha256": rec_sha,
@@ -321,6 +323,81 @@ def aggregate(dataset: str, chunk_dirs: list[str], out: str) -> int:
     print(json.dumps({"reconciliation": manifest["reconciliation"], "quantile_repair": manifest["quantile_repair"]},
                      indent=1))
     return 0
+
+
+def _median(values: list[float]) -> float:
+    ordered = sorted(values)
+    n = len(ordered)
+    if not n:
+        raise ValueError("median requires at least one value")
+    mid = n // 2
+    return ordered[mid] if n % 2 else (ordered[mid - 1] + ordered[mid]) / 2
+
+
+def _percentile(values: list[float], probability: float) -> float:
+    ordered = sorted(values)
+    if not ordered:
+        raise ValueError("percentile requires at least one value")
+    position = (len(ordered) - 1) * probability
+    lower = math.floor(position)
+    upper = math.ceil(position)
+    fraction = position - lower
+    return ordered[lower] * (1 - fraction) + ordered[upper] * fraction
+
+
+def step1_move_diagnostics(records: list[dict[str, Any]]) -> dict[str, Any]:
+    """Outcome-free first-step forecast-move diagnostics, grouped by model path and horizon.
+
+    For each path, measure ln(first forecast / origin anchor) in basis points. Within each
+    horizon, flag a path for review when its median absolute move is above the cross-path
+    median by more than 3 scaled MADs (1.4826 * MAD). This is a diagnostic only: it never
+    removes records, changes scores, or declares a forecast invalid.
+    """
+    moves: dict[tuple[str, str, int], list[float]] = {}
+    for record in records:
+        point = record.get("point") or []
+        anchor = float(record["price_at_origin"])
+        if not point or anchor <= 0 or float(point[0]) <= 0:
+            continue
+        key = (record["model"], record["variant"], int(record["horizon_steps"]))
+        moves.setdefault(key, []).append(10_000.0 * math.log(float(point[0]) / anchor))
+
+    result: dict[str, Any] = {
+        "method": "cross_path_median_absolute_step1_log_move_mad",
+        "threshold_scaled_mad": STEP1_MOVE_MAD_MULTIPLIER,
+        "unit": "basis_points_of_natural_log_return",
+        "by_horizon": {},
+    }
+    for horizon in sorted({key[2] for key in moves}):
+        path_medians = {
+            f"{model}/{variant}": _median([abs(x) for x in values])
+            for (model, variant, h), values in moves.items() if h == horizon
+        }
+        center = _median(list(path_medians.values()))
+        mad = _median([abs(value - center) for value in path_medians.values()])
+        cutoff = center + STEP1_MOVE_MAD_MULTIPLIER * 1.4826 * mad
+        paths = {}
+        for (model, variant, h), values in sorted(moves.items()):
+            if h != horizon:
+                continue
+            name = f"{model}/{variant}"
+            absolute = [abs(x) for x in values]
+            median_abs = _median(absolute)
+            paths[name] = {
+                "records": len(values),
+                "median_signed_move_bps": round(_median(values), 3),
+                "median_absolute_move_bps": round(median_abs, 3),
+                "p95_absolute_move_bps": round(_percentile(absolute, 0.95), 3),
+                "max_absolute_move_bps": round(max(absolute), 3),
+                "cross_path_review_flag": median_abs > cutoff and median_abs > center,
+            }
+        result["by_horizon"][str(horizon)] = {
+            "cross_path_median_absolute_move_bps": round(center, 3),
+            "cross_path_mad_bps": round(mad, 3),
+            "review_cutoff_bps": round(cutoff, 3),
+            "paths": paths,
+        }
+    return result
 
 
 def _repair_summary(records: list[dict[str, Any]]) -> dict[str, Any]:

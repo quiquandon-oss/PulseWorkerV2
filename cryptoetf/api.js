@@ -141,7 +141,8 @@ export function parseFunds(payload, tickers) {
       fee_revenue_usd_m_per_year: row.feeRevenueUsdMPerYear ?? null, supply_share_pct: row.supplySharePct ?? null, staking });
   }
   return { ok: true, updated_at: payload.updatedAt,
-    assets, funds, fund_count: funds.length };
+    assets, missing_asset_aggregates: tickers.filter((a) => !seenAssets.has(a.provider_symbol)).map((a) => a.symbol),
+    funds, fund_count: funds.length };
 }
 export function parseFundFlows(payload, expectedSymbol) {
   if (!payload || typeof payload.symbol !== 'string' || payload.symbol.toUpperCase() !== expectedSymbol ||
@@ -235,7 +236,7 @@ export async function cryptoEtfResearchView(env, { fetchImpl = fetch, nowTs = Da
   }
   return { ok: true, status: 'research_only', source: { name: 'CryptoETF.today', url: ATTRIBUTION, license: 'Free tier: internal non-commercial research only; attribution required' },
     mandatory_assets: ['BTC', 'ETH'], coverage: { provider_asset_count: tickers.assets.length, summary_asset_count: summary.assets.length,
-      weekly_asset_count: weekly.assets.length, missing_assets: [...new Set([...summary.missing_assets, ...weekly.missing_assets])],
+      weekly_asset_count: weekly.assets.length, missing_assets: [...new Set([...summary.missing_assets, ...weekly.missing_assets, ...funds.missing_asset_aggregates])],
       unknown_provider_symbols: tickers.unknownSymbols },
     provider_updated_at: summary.updated_at, summary, weekly, funds, fund_flows: fundFlows,
     data_semantics: { currency: 'USD millions', daily_publication: 'T+1 UTC; newest date may be revised', calendar_zero_symbols: ['BTC', 'ETH', 'SOL', 'XRP', 'HYPE'],

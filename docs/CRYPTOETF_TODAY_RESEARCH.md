@@ -16,9 +16,9 @@ BTC and ETH are mandatory. Other assets remain optional context and missing valu
 
 The endpoint retrieves:
 - `/tickers`: authoritative live asset directory.
-- `/flows/summary`: latest non-zero daily flow per asset (observation dates can differ; null date means no observation).
+- `/flows/summary`: latest published net-flow observation per asset (observation dates can differ; zero is a valid reported value; null date/value means no valid observation is currently published).
 - `/analytics/weekly`: seven-calendar-day net flow and breadth statistics for all assets.
-- `/funds`: all listed funds and their current AUM, fees, holdings and staking metadata.
+- `/funds`: all listed funds and their current AUM, fees, holdings and staking metadata, including yield basis, reward treatment, providers and filing URL.
 - Optional `/flows/{asset}/funds`: up to 30 days of fund-by-fund flows for one selected asset per request. No 17-asset fan-out is performed.
 
 ## Usage
@@ -35,8 +35,8 @@ Provider credential: create a key in the CryptoETF.today developer console and c
 
 - Flows are signed USD millions, rounded by the provider to 0.1.
 - Data is T+1 UTC and the newest day can be revised later the same day.
-- The summary endpoint is latest non-zero flow per asset; dates can differ. It is not a daily zero-filled time series.
-- In the per-asset daily series, BTC/ETH/SOL/XRP/HYP use zero for weekends and unpublished days. Those zeros must not be interpreted as confirmed published trading observations.
+- The summary endpoint returns the latest published net flow per asset; dates can differ. A zero is a valid reported net flow. A null date/value means no valid observation is currently published. It is not a daily zero-filled time series.
+- In the per-asset daily series, BTC/ETH/SOL/XRP/HYP use zero for weekends and unpublished days. Do not confuse those series conventions with `/flows/summary`, where zero is a valid reported value.
 - In fund-level series, null means the fund has not reported that day's figure; null remains null.
 - Provider response timestamps, per-asset latest non-zero observation dates and weekly window boundaries are returned. The response-generation age is flagged; a per-asset date can legitimately be older because the endpoint reports the latest non-zero day, not a daily zero.
 - Four bounded bulk requests are used for the all-assets view. The optional fund history adds one request for one selected asset.

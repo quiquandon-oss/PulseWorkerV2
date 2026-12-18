@@ -27,7 +27,6 @@ def main(argv=None) -> int:
     ap.add_argument("--code-sha", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--models", default=",".join(A.MODELS))
-    ap.add_argument("--allow-stub-revisions", action="store_true", help=argparse.SUPPRESS)  # unit tests only
     ap.add_argument("--require-contract", action="store_true",
                     help="fail unless qui49_forecast.contract exists and every record passes it")
     a = ap.parse_args(argv)
@@ -64,8 +63,8 @@ def main(argv=None) -> int:
     if validate_forecast_record is not None:
         for r in records:
             try:
-                validate_forecast_record(r, allow_test_stub=a.allow_stub_revisions)
-                if not a.allow_stub_revisions and not A.PINNED_REVISIONS.get(r["model"]) == r["model_revision"]:
+                validate_forecast_record(r)  # strict default; the smoke CLI never accepts stub revisions
+                if A.PINNED_REVISIONS.get(r["model"]) != r["model_revision"]:
                     raise ValueError(f"model_revision {r['model_revision']!r} is not the pinned checkpoint revision")
             except Exception as e:  # any validator failure makes the record invalid
                 invalid.append({"model": r["model"], "variant": r["variant"], "origin_ts": r["origin_ts"],

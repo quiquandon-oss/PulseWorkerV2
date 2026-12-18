@@ -1,6 +1,6 @@
 # QUI-49 G2 forecast record contract
 
-**Contract:** `qui49-forecast-contract-1.1.0`  
+**Contract:** `qui49-forecast-contract-1.2.0`  
 **Record version:** `qui49-forecast-2`  
 **Status:** Research-only interchange contract; not a production or trading interface.
 
@@ -14,7 +14,7 @@ The validator is dependency-free and does not load model weights, access a datab
 
 - `asset`: currently exactly `BTC`.
 - `model`, `variant`, `model_checkpoint`: one of the two registered models and its exact checkpoint identifier.
-- `model_revision`: immutable 40-character lowercase Hugging Face commit SHA. A `stub-` revision is accepted only when the caller passes `allow_test_stub=True`, which only stub-model unit tests do. Real-model smoke uses the strict default and additionally requires the exact pinned SHA.
+- `model_revision`: immutable 40-character lowercase Hugging Face commit SHA. A `stub-` revision is accepted only when the caller passes `allow_test_stub=True`, which only stub-model unit tests do. The smoke CLI has no switch to accept stub revisions: it always uses the strict default and additionally requires the exact pinned SHA.
 - `runtime`: package-to-version mapping, with unavailable optional package metadata represented as null.
 - `model_config`: model runtime configuration object or null.
 - `code_sha`: 40-character lowercase Git commit SHA.
@@ -44,10 +44,11 @@ The validator is dependency-free and does not load model weights, access a datab
 
 - Univariate records have no used or dropped covariates and no covariate mode.
 - Chronos covariates are `past_only`; TimesFM XReg covariates are `lagged_known_future`.
+- `covariates` and `covariates_dropped` may only name the five registered covariates: `composite`, `sv2_score`, `evidence_count_24h`, `glm24_direction`, `technical_score`. Any other name fails.
 - `covariates`, `covariates_dropped`, `covariates_filled`, and `missing_inputs` disclose availability and handling.
 - The six frozen unavailable streams — `etfflows`, `global`, `nasdaq`, `sosovalue`, `sp500`, `yield10y` — must remain absent. They must never be inserted as zero or listed as used covariates.
-- `absent_base_weight_share` and `absent_effective_weight_share` disclose their weight shares. These are shares, not observed values.
-- `composite_weights_version` is populated only when the composite covariate is used.
+- `absent_base_weight_share` and `absent_effective_weight_share` disclose their weight shares. These are shares, not observed values. For the frozen QUI-48 cohort they must equal `0.297513` and `0.325541` (6-decimal rounding; tolerance 5e-7).
+- `composite_weights_version` must be a non-empty string when the composite covariate is used, and null otherwise.
 
 ## Model-specific requirements
 

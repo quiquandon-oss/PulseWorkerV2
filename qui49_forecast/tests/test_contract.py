@@ -127,6 +127,43 @@ class ContractConformanceTests(unittest.TestCase):
         self.assertEqual((A.RECORD_VERSION, A.PRICE_UNIT, A.RETURN_UNIT_LOG_3H),
                          (contract.RECORD_VERSION, contract.PRICE_UNIT, contract.RETURN_UNIT_LOG_3H))
 
+    def test_unregistered_covariate_rejected(self):
+        record = make_record(A.CHRONOS_MODEL, "covariates")
+        record["covariates"].append("funding_rate")
+        with self.assertRaisesRegex(ContractError, "unregistered covariate"):
+            validate_forecast_record(record)
+
+    def test_unregistered_dropped_covariate_rejected(self):
+        record = make_record(A.TIMESFM_MODEL, "covariates")
+        record["covariates_dropped"] = ["funding_rate"]
+        with self.assertRaisesRegex(ContractError, "covariates_dropped: unregistered"):
+            validate_forecast_record(record)
+
+    def test_registered_covariates_match_adapter(self):
+        self.assertEqual(tuple(A.COVARIATES), contract.REGISTERED_COVARIATES)
+
+    def test_altered_absent_shares_rejected(self):
+        for key in ("absent_base_weight_share", "absent_effective_weight_share"):
+            for delta in (1e-6, -0.01):
+                with self.subTest(key=key, delta=delta):
+                    record = make_record(A.CHRONOS_MODEL, "univariate")
+                    record[key] += delta
+                    with self.assertRaisesRegex(ContractError, key):
+                        validate_forecast_record(record)
+
+    def test_absent_shares_match_adapter(self):
+        self.assertEqual((A.ABSENT_BASE_SHARE, A.ABSENT_EFFECTIVE_SHARE),
+                         (contract.ABSENT_BASE_WEIGHT_SHARE, contract.ABSENT_EFFECTIVE_WEIGHT_SHARE))
+
+    def test_composite_weights_version_required_when_composite_used(self):
+        for bad in (None, ""):
+            with self.subTest(value=bad):
+                record = make_record(A.CHRONOS_MODEL, "covariates")
+                self.assertIn("composite", record["covariates"])
+                record["composite_weights_version"] = bad
+                with self.assertRaisesRegex(ContractError, "composite_weights_version"):
+                    validate_forecast_record(record)
+
     def test_validator_does_not_mutate_record(self):
         record = make_record(A.CHRONOS_MODEL, "covariates")
         before = copy.deepcopy(record)

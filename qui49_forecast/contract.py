@@ -10,7 +10,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-CONTRACT_VERSION = "qui49-forecast-contract-1.1.0"
+CONTRACT_VERSION = "qui49-forecast-contract-1.2.0"
 RECORD_VERSION = "qui49-forecast-2"
 PRICE_UNIT = "USD/BTC"
 RETURN_UNIT_LOG_3H = "natural log return per 3h step, ln(P_t / P_(t-3h))"
@@ -25,6 +25,11 @@ CHECKPOINTS = {
     "chronos-2": "amazon/chronos-2",
 }
 ABSENT_SOURCES = ("etfflows", "global", "nasdaq", "sosovalue", "sp500", "yield10y")
+REGISTERED_COVARIATES = ("composite", "sv2_score", "evidence_count_24h", "glm24_direction", "technical_score")
+# Frozen QUI-48 cohort: share of the six absent sources in the 23-source weight table, rounded to 6 decimals.
+ABSENT_BASE_WEIGHT_SHARE = 0.297513
+ABSENT_EFFECTIVE_WEIGHT_SHARE = 0.325541
+ABSENT_SHARE_TOLERANCE = 5e-7  # half a unit in the 6th decimal
 _SHA40 = re.compile(r"^[0-9a-f]{40}$")
 _SHA64 = re.compile(r"^[0-9a-f]{64}$")
 
@@ -202,8 +207,12 @@ def validate_forecast_record(record: Mapping[str, Any], *, allow_test_stub: bool
     dropped = _string_list(_required(record, "covariates_dropped"), "covariates_dropped")
     if set(covariates) & set(dropped):
         _fail("covariates_dropped", "a covariate cannot be both used and dropped")
-    if set(covariates) & set(ABSENT_SOURCES):
+    if (set(covariates) | set(dropped)) & set(ABSENT_SOURCES):
         _fail("covariates", "the six unavailable source streams must never be imputed or used")
+    for key, names in (("covariates", covariates), ("covariates_dropped", dropped)):
+        unregistered = sorted(set(names) - set(REGISTERED_COVARIATES))
+        if unregistered:
+            _fail(key, f"unregistered covariate(s) {unregistered}; allowed: {list(REGISTERED_COVARIATES)}")
     mode = record.get("covariate_mode")
     if variant == "univariate":
         if covariates or dropped or mode is not None:
@@ -230,11 +239,15 @@ def validate_forecast_record(record: Mapping[str, Any], *, allow_test_stub: bool
     absent = _required(record, "absent_sources")
     if absent != list(ABSENT_SOURCES):
         _fail("absent_sources", "must disclose the six frozen unavailable sources in canonical order")
-    for key in ("absent_base_weight_share", "absent_effective_weight_share"):
+    for key, registered in (("absent_base_weight_share", ABSENT_BASE_WEIGHT_SHARE),
+                            ("absent_effective_weight_share", ABSENT_EFFECTIVE_WEIGHT_SHARE)):
         share = _number(_required(record, key), key)
-        if not 0 <= share <= 1:
-            _fail(key, "must be a share between 0 and 1")
-    if "composite" not in covariates and _required(record, "composite_weights_version") is not None:
+        if abs(share - registered) > ABSENT_SHARE_TOLERANCE:
+            _fail(key, f"must equal the frozen QUI-48 value {registered} (tolerance {ABSENT_SHARE_TOLERANCE})")
+    weights_version = _required(record, "composite_weights_version")
+    if "composite" in covariates:
+        _string(weights_version, "composite_weights_version")
+    elif weights_version is not None:
         _fail("composite_weights_version", "must be null when composite is not used")
 
     if model == "timesfm-2.5-200m" and variant == "covariates":

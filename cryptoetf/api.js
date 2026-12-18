@@ -1,0 +1,186 @@
+import { authorizeWrite } from '../learning/learning-session.js';
+
+const BASE = 'https://api.cryptoetf.today/v1';
+const ATTRIBUTION = 'https://cryptoetf.today';
+const MAX_RESPONSE_CHARS = 2_000_000;
+const REQUEST_TIMEOUT_MS = 8_000;
+const MAX_FUNDS = 2_000;
+const MAX_DAYS = 31;
+const KNOWN_SYMBOLS = ['BTC', 'ETH', 'SOL', 'XRP', 'HYP', 'DOGE', 'LINK', 'AVAX', 'HBAR', 'LTC', 'BNB', 'DOT', 'SUI', 'NEAR', 'TRX', 'ZEC', 'INJ'];
+
+function validDate(value) {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + 'T00:00:00Z')) &&
+    new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
+}
+function validTimestamp(value) {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value) && Number.isFinite(Date.parse(value));
+}
+function finiteOrNull(value) { return value === null || (typeof value === 'number' && Number.isFinite(value)); }
+function projectSymbol(symbol) { return symbol === 'HYP' ? 'HYPE' : symbol; }
+function fail(code, message, status = 503) { return { ok: false, status, code, error: message }; }
+
+export function parseTickers(payload) {
+  if (!Array.isArray(payload) || payload.length < 2 || payload.length > 200) return fail('INVALID_TICKERS', 'Provider ticker directory is invalid.');
+  const seen = new Set(), assets = [];
+  for (const row of payload) {
+    if (!row || typeof row.symbol !== 'string' || !/^[A-Z0-9]{2,12}$/.test(row.symbol) ||
+        typeof row.asset !== 'string' || !/^[a-z0-9_-]{2,40}$/.test(row.asset) ||
+        typeof row.name !== 'string' || !row.name.trim()) return fail('INVALID_TICKERS', 'Provider ticker entry is invalid.');
+    if (seen.has(row.symbol)) return fail('DUPLICATE_SYMBOL', 'Provider ticker directory contains duplicate symbols.');
+    seen.add(row.symbol);
+    assets.push({ symbol: projectSymbol(row.symbol), provider_symbol: row.symbol, asset: row.asset, name: row.name.trim() });
+  }
+  if (!seen.has('BTC') || !seen.has('ETH')) return fail('REQUIRED_ASSET_MISSING', 'Provider ticker directory must include BTC and ETH.');
+  return { ok: true, assets, unknownSymbols: [...seen].filter((s) => !KNOWN_SYMBOLS.includes(s)) };
+}
+
+export function parseSummary(payload, tickers, nowTs = Date.now()) {
+  if (!payload || !Array.isArray(payload.assets) || !validTimestamp(payload.updatedAt)) return fail('INVALID_SUMMARY', 'Provider daily summary is malformed.');
+  const rows = new Map(), allowed = new Set(tickers.map((a) => a.provider_symbol));
+  for (const row of payload.assets) {
+    if (!row || typeof row.symbol !== 'string' || !allowed.has(row.symbol) || !validDate(row.date) ||
+        typeof row.netFlowUsdM !== 'number' || !Number.isFinite(row.netFlowUsdM)) return fail('INVALID_SUMMARY_ROW', 'Provider daily summary contains an invalid row.');
+    if (rows.has(row.symbol)) return fail('DUPLICATE_SUMMARY_SYMBOL', 'Provider daily summary contains duplicate asset rows.');
+    rows.set(row.symbol, { symbol: projectSymbol(row.symbol), provider_symbol: row.symbol, asset: row.asset ?? null, date: row.date, net_flow_usd_m: row.netFlowUsdM });
+  }
+  for (const required of ['BTC', 'ETH']) if (!rows.has(required)) return fail('REQUIRED_FLOW_MISSING', 'Daily summary is missing mandatory BTC or ETH flow.');
+  const ageMs = nowTs - Date.parse(payload.updatedAt);
+  if (!Number.isFinite(ageMs) || ageMs < -5 * 60_000) return fail('INVALID_SUMMARY_TIME', 'Provider summary timestamp is invalid or in the future.');
+  const missing = tickers.filter((a) => !rows.has(a.provider_symbol)).map((a) => a.symbol);
+  return { ok: true, updated_at: payload.updatedAt, age_hours: Math.round(ageMs / 3_600_000 * 10) / 10,
+    freshness: ageMs > 96 * 3_600_000 ? 'stale' : 'within_expected_daily_window',
+    assets: tickers.filter((a) => rows.has(a.provider_symbol)).map((a) => rows.get(a.provider_symbol)), missing_assets: missing };
+}
+
+export function parseWeekly(payload, tickers) {
+  if (!payload || !validDate(payload.from) || !validDate(payload.to) || payload.from > payload.to || !Array.isArray(payload.assets)) {
+    return fail('INVALID_WEEKLY', 'Provider weekly analytics response is malformed.');
+  }
+  const allowed = new Set(tickers.map((a) => a.provider_symbol)), rows = new Map();
+  for (const row of payload.assets) {
+    if (!row || typeof row.symbol !== 'string' || !allowed.has(row.symbol) ||
+        typeof row.netFlowUsdM !== 'number' || !Number.isFinite(row.netFlowUsdM) ||
+        !finiteOrNull(row.avgDailyUsdM) || (row.avgDailyUsdM !== null && typeof row.avgDailyUsdM !== 'number') ||
+        !Number.isInteger(row.positiveDays) || row.positiveDays < 0 ||
+        !Number.isInteger(row.negativeDays) || row.negativeDays < 0) return fail('INVALID_WEEKLY_ROW', 'Provider weekly analytics contains an invalid row.');
+    if (rows.has(row.symbol)) return fail('DUPLICATE_WEEKLY_SYMBOL', 'Provider weekly analytics contains duplicate symbols.');
+    rows.set(row.symbol, { symbol: projectSymbol(row.symbol), provider_symbol: row.symbol, net_flow_usd_m: row.netFlowUsdM,
+      average_daily_usd_m: row.avgDailyUsdM, positive_days: row.positiveDays, negative_days: row.negativeDays });
+  }
+  for (const required of ['BTC', 'ETH']) if (!rows.has(required)) return fail('REQUIRED_WEEKLY_MISSING', 'Weekly analytics is missing mandatory BTC or ETH.');
+  return { ok: true, from: payload.from, to: payload.to, assets: tickers.filter((a) => rows.has(a.provider_symbol)).map((a) => rows.get(a.provider_symbol)),
+    missing_assets: tickers.filter((a) => !rows.has(a.provider_symbol)).map((a) => a.symbol) };
+}
+
+export function parseFunds(payload, tickers) {
+  if (!payload || !Array.isArray(payload.funds) || !Array.isArray(payload.assets) ||
+      payload.funds.length > MAX_FUNDS || payload.funds.length === 0) return fail('INVALID_FUNDS', 'Provider fund directory is malformed.');
+  const allowed = new Set(tickers.map((a) => a.provider_symbol)), seen = new Set(), funds = [];
+  for (const row of payload.funds) {
+    if (!row || typeof row.ticker !== 'string' || !/^[A-Z0-9.-]{1,20}$/.test(row.ticker) ||
+        typeof row.name !== 'string' || typeof row.issuer !== 'string' ||
+        typeof row.asset !== 'string' || !allowed.has(String(row.asset).toUpperCase()) ||
+        !finiteOrNull(row.netAssetsUsdM) || (row.sponsorFeePct != null && !finiteOrNull(row.sponsorFeePct))) {
+      return fail('INVALID_FUND_ROW', 'Provider fund directory contains an invalid fund.');
+    }
+    if (seen.has(row.ticker)) return fail('DUPLICATE_FUND', 'Provider fund directory contains duplicate tickers.');
+    seen.add(row.ticker);
+    funds.push({ ticker: row.ticker, name: row.name, issuer: row.issuer, asset: projectSymbol(String(row.asset).toUpperCase()),
+      net_assets_usd_m: row.netAssetsUsdM ?? null, net_assets_date: validDate(row.netAssetsDate) ? row.netAssetsDate : null,
+      sponsor_fee_pct: row.sponsorFeePct ?? null });
+  }
+  return { ok: true, updated_at: validTimestamp(payload.updatedAt) ? payload.updatedAt : null,
+    assets: payload.assets, funds, fund_count: funds.length };
+}
+
+export function parseFundFlows(payload, expectedSymbol) {
+  if (!payload || typeof payload.symbol !== 'string' || payload.symbol.toUpperCase() !== expectedSymbol ||
+      !Array.isArray(payload.days) || payload.days.length > MAX_DAYS || !validTimestamp(payload.updatedAt)) {
+    return fail('INVALID_FUND_FLOWS', 'Provider fund-level flow response is malformed.');
+  }
+  const days = [], seenDates = new Set();
+  for (const day of payload.days) {
+    if (!day || !validDate(day.date) || !Array.isArray(day.funds)) return fail('INVALID_FUND_FLOW_DAY', 'Provider fund-level flow day is invalid.');
+    if (seenDates.has(day.date)) return fail('DUPLICATE_FUND_FLOW_DATE', 'Provider fund-level flow contains duplicate dates.');
+    seenDates.add(day.date);
+    const funds = [], seenTickers = new Set();
+    for (const fund of day.funds) {
+      if (!fund || typeof fund.ticker !== 'string' || !finiteOrNull(fund.netFlowUsdM)) return fail('INVALID_FUND_FLOW', 'Provider fund-level flow contains an invalid value.');
+      if (seenTickers.has(fund.ticker)) return fail('DUPLICATE_FUND_FLOW_TICKER', 'Provider fund-level flow contains duplicate fund tickers.');
+      seenTickers.add(fund.ticker);
+      funds.push({ ticker: fund.ticker, issuer: typeof fund.issuer === 'string' ? fund.issuer : null, net_flow_usd_m: fund.netFlowUsdM });
+    }
+    days.push({ date: day.date, total_usd_m: finiteOrNull(day.totalUsdM) ? day.totalUsdM : null, funds });
+  }
+  return { ok: true, symbol: projectSymbol(expectedSymbol), provider_symbol: expectedSymbol, updated_at: payload.updatedAt, window_days: payload.windowDays, days };
+}
+
+async function providerGet(path, apiKey, fetchImpl) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetchImpl(BASE + path, { method: 'GET', headers: { Authorization: 'Bearer ' + apiKey, Accept: 'application/json' }, signal: controller.signal });
+    const text = await response.text();
+    if (text.length > MAX_RESPONSE_CHARS) return fail('RESPONSE_TOO_LARGE', 'Provider response exceeded the size limit.', 502);
+    if (!response.ok) return fail(response.status === 401 ? 'PROVIDER_UNAUTHORIZED' : response.status === 429 ? 'PROVIDER_RATE_LIMIT' : 'PROVIDER_HTTP_ERROR',
+      response.status === 401 ? 'Provider rejected the configured API key.' : response.status === 429 ? 'Provider rate limit reached; no retry was attempted.' : 'Provider request failed.', response.status === 429 ? 503 : 502);
+    let data;
+    try { data = JSON.parse(text); } catch (_e) { return fail('PROVIDER_INVALID_JSON', 'Provider returned invalid JSON.', 502); }
+    return { ok: true, data };
+  } catch (error) {
+    return fail(error?.name === 'AbortError' ? 'PROVIDER_TIMEOUT' : 'PROVIDER_UNAVAILABLE',
+      error?.name === 'AbortError' ? 'Provider request timed out.' : 'Provider is temporarily unavailable.', 503);
+  } finally { clearTimeout(timer); }
+}
+
+async function getJson(path, key, fetchImpl) { return providerGet(path, key, fetchImpl); }
+
+export async function cryptoEtfResearchView(env, { fetchImpl = fetch, nowTs = Date.now(), asset = null } = {}) {
+  if (!env?.CRYPTOETF_API_KEY) return fail('NOT_CONFIGURED', 'CryptoETF.today API key is not configured as a Worker secret.', 503);
+  const tickersResponse = await getJson('/tickers', env.CRYPTOETF_API_KEY, fetchImpl);
+  if (!tickersResponse.ok) return tickersResponse;
+  const tickers = parseTickers(tickersResponse.data);
+  if (!tickers.ok) return { ...tickers, status: 502 };
+  const [summaryResponse, weeklyResponse, fundsResponse] = await Promise.all([
+    getJson('/flows/summary', env.CRYPTOETF_API_KEY, fetchImpl),
+    getJson('/analytics/weekly', env.CRYPTOETF_API_KEY, fetchImpl),
+    getJson('/funds', env.CRYPTOETF_API_KEY, fetchImpl),
+  ]);
+  for (const response of [summaryResponse, weeklyResponse, fundsResponse]) if (!response.ok) return response;
+  const summary = parseSummary(summaryResponse.data, tickers.assets, nowTs);
+  const weekly = parseWeekly(weeklyResponse.data, tickers.assets);
+  const funds = parseFunds(fundsResponse.data, tickers.assets);
+  for (const parsed of [summary, weekly, funds]) if (!parsed.ok) return { ...parsed, status: 502 };
+  let fundFlows = null;
+  if (asset !== null) {
+    const match = tickers.assets.find((row) => row.symbol === asset || row.provider_symbol === asset);
+    if (!match) return fail('UNSUPPORTED_ASSET', 'Requested asset is not in the live provider ticker directory.', 400);
+    const flowResponse = await getJson('/flows/' + encodeURIComponent(match.asset) + '/funds', env.CRYPTOETF_API_KEY, fetchImpl);
+    if (!flowResponse.ok) return flowResponse;
+    fundFlows = parseFundFlows(flowResponse.data, match.provider_symbol);
+    if (!fundFlows.ok) return { ...fundFlows, status: 502 };
+  }
+  return { ok: true, status: 'research_only', source: { name: 'CryptoETF.today', url: ATTRIBUTION, license: 'Free tier: internal non-commercial research only; attribution required' },
+    mandatory_assets: ['BTC', 'ETH'], coverage: { provider_asset_count: tickers.assets.length, summary_asset_count: summary.assets.length,
+      weekly_asset_count: weekly.assets.length, missing_assets: [...new Set([...summary.missing_assets, ...weekly.missing_assets])],
+      unknown_provider_symbols: tickers.unknownSymbols },
+    provider_updated_at: summary.updated_at, summary, weekly, funds, fund_flows: fundFlows,
+    data_semantics: { currency: 'USD millions', daily_publication: 'T+1 UTC; newest date may be revised', calendar_zero_symbols: ['BTC', 'ETH', 'SOL', 'XRP', 'HYPE'],
+      calendar_zero_note: 'Provider documents zero for weekends and unpublished days for these symbols; zero is not proof of a published trading observation.',
+      missing_values: 'Null remains null; missing symbols are listed separately, never coerced to zero.' } };
+}
+
+export async function handleCryptoEtfRoute(request, env, url, corsHeaders = {}, { fetchImpl = fetch, nowTs = Date.now() } = {}) {
+  if (url.pathname !== '/api/research/cryptoetf') return null;
+  const headers = { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' };
+  const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers });
+  if (request.method !== 'GET') return json(fail('METHOD_NOT_ALLOWED', 'Only GET is supported.', 405), 405);
+  const auth = await authorizeWrite(env, request, nowTs);
+  if (!auth.ok) return json(fail('UNAUTHORIZED', auth.error, auth.status), auth.status);
+  const assetParam = url.searchParams.get('asset');
+  const asset = assetParam ? assetParam.toUpperCase() : null;
+  if (asset && !/^[A-Z0-9]{2,12}$/.test(asset)) return json(fail('INVALID_ASSET', 'Asset symbol is invalid.', 400), 400);
+  const result = await cryptoEtfResearchView(env, { fetchImpl, nowTs, asset });
+  const status = result.ok ? 200 : (result.status || 503);
+  return json(result, status);
+}

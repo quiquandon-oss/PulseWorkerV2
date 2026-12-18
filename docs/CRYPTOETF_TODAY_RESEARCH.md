@@ -1,0 +1,52 @@
+# CryptoETF.today research-only adapter
+
+## Purpose and boundary
+
+PulseWorkerV2 exposes an owner-only research endpoint for US spot crypto ETF flow evidence from CryptoETF.today. It is an independent challenger data source. It does not replace SoSoValue, alter the existing `etfflows` source, write to D1, run on a schedule, change source weights, or affect predictions, selection, calibration or served forecasts.
+
+The free provider plan is limited to personal, research, educational and other non-commercial use and requires visible attribution. It does not permit public/business product use, dataset/feed/API redistribution, sublicensing or a competing data service. Therefore this route must remain owner-only and must not be added to the public CryptoPulse frontend. Obtain appropriate Builder/Commercial permission before any business or public use.
+
+## Coverage
+
+The asset universe is discovered at runtime from `GET /v1/tickers`; the code does not freeze the count. The currently documented 17 symbols are:
+
+`BTC ETH SOL XRP HYP DOGE LINK AVAX HBAR LTC BNB DOT SUI NEAR TRX ZEC INJ`
+
+BTC and ETH are mandatory. Other assets remain optional context and missing values are surfaced as missing, never imputed as zero. The provider symbol HYP is mapped to the project display symbol HYPE while preserving the original symbol.
+
+The endpoint retrieves:
+- `/tickers`: authoritative live asset directory.
+- `/flows/summary`: latest non-zero daily flow per asset (observation dates can differ; null date means no observation).
+- `/analytics/weekly`: seven-calendar-day net flow and breadth statistics for all assets.
+- `/funds`: all listed funds and their current AUM, fees, holdings and staking metadata.
+- Optional `/flows/{asset}/funds`: up to 30 days of fund-by-fund flows for one selected asset per request. No 17-asset fan-out is performed.
+
+## Usage
+
+Route: `GET /api/research/cryptoetf`
+
+Owner authorization: `Authorization: Bearer <OPS_ADMIN_TOKEN or STAGE7_ADMIN_TOKEN>`.
+
+Optional query: `?asset=BTC` to add fund-level flow history for one provider-supported asset. HYPE is accepted as an alias for HYP.
+
+Provider credential: create a key in the CryptoETF.today developer console and configure it as the server-side Worker secret `CRYPTOETF_API_KEY`. Never place the key in source code, frontend code, URLs, logs or responses.
+
+## Data semantics and safeguards
+
+- Flows are signed USD millions, rounded by the provider to 0.1.
+- Data is T+1 UTC and the newest day can be revised later the same day.
+- The summary endpoint is latest non-zero flow per asset; dates can differ. It is not a daily zero-filled time series.
+- In the per-asset daily series, BTC/ETH/SOL/XRP/HYP use zero for weekends and unpublished days. Those zeros must not be interpreted as confirmed published trading observations.
+- In fund-level series, null means the fund has not reported that day's figure; null remains null.
+- Provider timestamps, observation dates and weekly window boundaries are returned.
+- Four bounded bulk requests are used for the all-assets view. The optional fund history adds one request for one selected asset.
+- Each request has an 8-second timeout and a 2 MB response cap. No automatic retries are attempted. Provider 401/429 and malformed/stale data fail closed.
+- The response is `private, no-store`, contains no API key and is not a generic provider proxy.
+
+## Activation checklist
+
+1. Confirm the use remains internal and non-commercial under the Free plan.
+2. Add `CRYPTOETF_API_KEY` as a Worker secret using the normal owner-controlled secret-management process.
+3. Call the endpoint with the existing Worker owner bearer token.
+4. Verify BTC and ETH have valid observations, inspect optional missing assets, provider update time, weekly window and fund directory.
+5. Keep it research-only. Any production-model influence, public display, business use, persistence or scheduling requires a separate scope and permission review.

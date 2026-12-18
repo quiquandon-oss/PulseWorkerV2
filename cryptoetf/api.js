@@ -74,26 +74,61 @@ export function parseWeekly(payload, tickers) {
 
 export function parseFunds(payload, tickers) {
   if (!payload || !Array.isArray(payload.funds) || !Array.isArray(payload.assets) ||
-      payload.funds.length > MAX_FUNDS || payload.funds.length === 0) return fail('INVALID_FUNDS', 'Provider fund directory is malformed.');
-  const byAsset = new Map(tickers.flatMap((a) => [[a.provider_symbol, a], [a.asset.toUpperCase(), a]])), seen = new Set(), funds = [];
+      payload.funds.length > MAX_FUNDS || payload.funds.length === 0 || payload.assets.length > 200) {
+    return fail('INVALID_FUNDS', 'Provider fund directory is malformed.');
+  }
+  const byAsset = new Map(tickers.flatMap((a) => [[a.provider_symbol, a], [a.asset.toUpperCase(), a]]));
+  const seenAssets = new Set(), assets = [];
+  for (const row of payload.assets) {
+    if (!row || typeof row.symbol !== 'string' || !byAsset.has(row.symbol) ||
+        typeof row.asset !== 'string' || byAsset.get(row.symbol).asset !== row.asset ||
+        !finiteOrNull(row.totalNetAssetsUsdM) || !finiteOrNull(row.coinsHeld) || !finiteOrNull(row.supplySharePct) ||
+        (row.date != null && !validDate(row.date)) || (row.coinsDate != null && !validDate(row.coinsDate))) {
+      return fail('INVALID_FUND_ASSET', 'Provider fund asset aggregate is invalid.');
+    }
+    if (seenAssets.has(row.symbol)) return fail('DUPLICATE_FUND_ASSET', 'Provider fund directory contains duplicate asset aggregates.');
+    seenAssets.add(row.symbol);
+    assets.push({ symbol: projectSymbol(row.symbol), provider_symbol: row.symbol, asset: row.asset,
+      total_net_assets_usd_m: row.totalNetAssetsUsdM, date: row.date ?? null, coins_held: row.coinsHeld,
+      coins_date: row.coinsDate ?? null, supply_share_pct: row.supplySharePct });
+  }
+  for (const required of ['BTC', 'ETH']) if (!seenAssets.has(required)) return fail('REQUIRED_FUND_ASSET_MISSING', 'Fund directory aggregate is missing BTC or ETH.');
+  const seen = new Set(), funds = [];
+  const optionalNumber = (value) => value === undefined ? null : finiteOrNull(value) ? value : undefined;
   for (const row of payload.funds) {
     if (!row || typeof row.ticker !== 'string' || !/^[A-Z0-9.-]{1,20}$/.test(row.ticker) ||
         typeof row.name !== 'string' || typeof row.issuer !== 'string' ||
-        typeof row.asset !== 'string' || !byAsset.has(String(row.asset).toUpperCase()) ||
-        !finiteOrNull(row.netAssetsUsdM) || (row.sponsorFeePct != null && !finiteOrNull(row.sponsorFeePct))) {
+        typeof row.symbol !== 'string' || !byAsset.has(row.symbol) ||
+        typeof row.asset !== 'string' || byAsset.get(row.symbol).asset !== row.asset ||
+        (row.listedAt != null && !validDate(row.listedAt)) || (row.delistedAt != null && !validDate(row.delistedAt)) ||
+        ['sponsorFeePct','netAssetsUsdM','coinsHeld','effectiveFeePct','feeRevenueUsdMPerYear','supplySharePct'].some((k) => optionalNumber(row[k]) === undefined)) {
       return fail('INVALID_FUND_ROW', 'Provider fund directory contains an invalid fund.');
     }
     if (seen.has(row.ticker)) return fail('DUPLICATE_FUND', 'Provider fund directory contains duplicate tickers.');
     seen.add(row.ticker);
-    const asset = byAsset.get(String(row.asset).toUpperCase());
-    funds.push({ ticker: row.ticker, name: row.name, issuer: row.issuer, asset: asset.symbol, provider_asset: asset.asset,
-      net_assets_usd_m: row.netAssetsUsdM ?? null, net_assets_date: validDate(row.netAssetsDate) ? row.netAssetsDate : null,
-      sponsor_fee_pct: row.sponsorFeePct ?? null });
+    const asset = byAsset.get(row.symbol);
+    const waiver = row.feeWaiver == null ? null : row.feeWaiver;
+    if (waiver && (typeof waiver !== 'object' || typeof waiver.feePct !== 'number' || !Number.isFinite(waiver.feePct) ||
+        !finiteOrNull(waiver.aumCapUsdM) || (waiver.until != null && !validDate(waiver.until)))) {
+      return fail('INVALID_FUND_WAIVER', 'Provider fund directory contains an invalid fee waiver.');
+    }
+    const staking = row.staking == null ? null : row.staking;
+    if (staking && (typeof staking !== 'object' || typeof staking.status !== 'string' ||
+        !finiteOrNull(staking.sharePct) || !finiteOrNull(staking.yieldNetPct) ||
+        (staking.sharePctDate != null && !validDate(staking.sharePctDate)) ||
+        (staking.providers != null && (!Array.isArray(staking.providers) || staking.providers.some((x) => typeof x !== 'string'))))) {
+      return fail('INVALID_FUND_STAKING', 'Provider fund directory contains invalid staking metadata.');
+    }
+    funds.push({ ticker: row.ticker, name: row.name, issuer: row.issuer, symbol: asset.symbol, provider_symbol: row.symbol,
+      asset: row.asset, exchange: row.exchange ?? null, listed_at: row.listedAt ?? null, delisted_at: row.delistedAt ?? null,
+      sponsor_fee_pct: row.sponsorFeePct ?? null, net_assets_usd_m: row.netAssetsUsdM ?? null,
+      coins_held: row.coinsHeld ?? null, coins_held_date: row.coinsHeldDate ?? null, net_assets_date: row.netAssetsDate ?? null,
+      net_assets_basis: row.netAssetsBasis ?? null, effective_fee_pct: row.effectiveFeePct ?? null, fee_waiver: waiver,
+      fee_revenue_usd_m_per_year: row.feeRevenueUsdMPerYear ?? null, supply_share_pct: row.supplySharePct ?? null, staking });
   }
   return { ok: true, updated_at: validTimestamp(payload.updatedAt) ? payload.updatedAt : null,
-    assets: payload.assets, funds, fund_count: funds.length };
+    assets, funds, fund_count: funds.length };
 }
-
 export function parseFundFlows(payload, expectedSymbol) {
   if (!payload || typeof payload.symbol !== 'string' || payload.symbol.toUpperCase() !== expectedSymbol ||
       !Array.isArray(payload.days) || payload.days.length > MAX_DAYS || !validTimestamp(payload.updatedAt)) {

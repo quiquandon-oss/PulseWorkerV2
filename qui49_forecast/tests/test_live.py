@@ -79,6 +79,13 @@ class FetchTests(unittest.TestCase):
         with self.assertRaisesRegex(L.LiveError, "total rows_read budget"):
             L.fetch_window(over_budget, 0, ORIGIN + 1)
 
+    def test_per_table_d1_rows_read_budget_fails_closed(self):
+        def over_budget(sql, params):
+            return [], {"rows_read": L.MAX_D1_ROWS_READ_PER_TABLE["btc_data"] + 1,
+                        "rows_written": 0, "wall_s": 0}
+        with self.assertRaisesRegex(L.LiveError, "rows_read budget exceeded for btc_data"):
+            L.fetch_window(over_budget, 0, ORIGIN + 1)
+
     def test_per_table_returned_rows_budget_fails_closed(self):
         def over_budget(sql, params):
             table = re.search(r"FROM (\w+)", sql).group(1)

@@ -75,17 +75,18 @@ export function parseWeekly(payload, tickers) {
 export function parseFunds(payload, tickers) {
   if (!payload || !Array.isArray(payload.funds) || !Array.isArray(payload.assets) ||
       payload.funds.length > MAX_FUNDS || payload.funds.length === 0) return fail('INVALID_FUNDS', 'Provider fund directory is malformed.');
-  const allowed = new Set(tickers.map((a) => a.provider_symbol)), seen = new Set(), funds = [];
+  const byAsset = new Map(tickers.flatMap((a) => [[a.provider_symbol, a], [a.asset.toUpperCase(), a]])), seen = new Set(), funds = [];
   for (const row of payload.funds) {
     if (!row || typeof row.ticker !== 'string' || !/^[A-Z0-9.-]{1,20}$/.test(row.ticker) ||
         typeof row.name !== 'string' || typeof row.issuer !== 'string' ||
-        typeof row.asset !== 'string' || !allowed.has(String(row.asset).toUpperCase()) ||
+        typeof row.asset !== 'string' || !byAsset.has(String(row.asset).toUpperCase()) ||
         !finiteOrNull(row.netAssetsUsdM) || (row.sponsorFeePct != null && !finiteOrNull(row.sponsorFeePct))) {
       return fail('INVALID_FUND_ROW', 'Provider fund directory contains an invalid fund.');
     }
     if (seen.has(row.ticker)) return fail('DUPLICATE_FUND', 'Provider fund directory contains duplicate tickers.');
     seen.add(row.ticker);
-    funds.push({ ticker: row.ticker, name: row.name, issuer: row.issuer, asset: projectSymbol(String(row.asset).toUpperCase()),
+    const asset = byAsset.get(String(row.asset).toUpperCase());
+    funds.push({ ticker: row.ticker, name: row.name, issuer: row.issuer, asset: asset.symbol, provider_asset: asset.asset,
       net_assets_usd_m: row.netAssetsUsdM ?? null, net_assets_date: validDate(row.netAssetsDate) ? row.netAssetsDate : null,
       sponsor_fee_pct: row.sponsorFeePct ?? null });
   }

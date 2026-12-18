@@ -318,7 +318,8 @@ def aggregate(dataset: str, chunk_dirs: list[str], out: str) -> int:
         "chunks": chunks,
     }
     (outdir / "run_manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
-    print(json.dumps(manifest["reconciliation"], indent=1))
+    print(json.dumps({"reconciliation": manifest["reconciliation"], "quantile_repair": manifest["quantile_repair"]},
+                     indent=1))
     return 0
 
 

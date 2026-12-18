@@ -69,9 +69,16 @@ jobs:
         run: |
           python -m qui49_forecast.backtest run _g1/dataset_3h.jsonl --code-sha "${{ github.sha }}" \
             --models "${{ matrix.model }}" --out "_g3/chunk-${{ matrix.model }}"
-      - name: Determinism repeat (pre-registered - the 20 latest dataset origins, separate process)
+      - name: Determinism repeat (20 latest dataset origins + 10 earliest repaired-quantile origins, separate process)
         run: |
-          ORIGINS=$(python -c "import json; o=[json.loads(l)['origin_ts'] for l in open('_g1/dataset_3h.jsonl')]; print(','.join(map(str, o[-20:])))")
+          ORIGINS=$(python - <<'PY'
+          import json
+          latest = [json.loads(l)["origin_ts"] for l in open("_g1/dataset_3h.jsonl")][-20:]
+          recs = [json.loads(l) for l in open("_g3/chunk-${{ matrix.model }}/forecast_records.jsonl")]
+          repaired = sorted({r["origin_ts"] for r in recs if r.get("quantile_repair")})[:10]
+          print(",".join(map(str, sorted(set(latest) | set(repaired)))))
+          PY
+          )
           python -m qui49_forecast.backtest run _g1/dataset_3h.jsonl --code-sha "${{ github.sha }}" \
             --models "${{ matrix.model }}" --origins "$ORIGINS" --out "_g3/repeat-${{ matrix.model }}"
           python -m qui49_forecast.backtest compare "_g3/chunk-${{ matrix.model }}/forecast_records.jsonl" \

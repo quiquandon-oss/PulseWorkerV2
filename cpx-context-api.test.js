@@ -1,0 +1,59 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { handleCryptoPredictContextApi, __test } from "./cpx-context-api.js";
+
+const token = "test-token-with-at-least-thirty-two-characters";
+const env = { CPX_READ_TOKEN_V1: token, CPX_READ_TOKEN_V2: token, FRED_API_KEY: "test-only" };
+const req = (path, auth = "Bearer "+token, method = "GET") => new Request("https://worker.test"+path,{method,headers:auth?{Authorization:auth}:{}});
+
+describe("CryptoPredict X context API", () => {
+  afterEach(() => vi.restoreAllMocks());
+  it("uses constant-time comparison semantics and validates date bounds", () => {
+    expect(__test.safeEqual("abc","abc")).toBe(true);
+    expect(__test.safeEqual("abc","abd")).toBe(false);
+    expect(__test.validDate("2026-12-19")).toBe(true);
+    expect(__test.validDate("2026-13-40")).toBe(false);
+    expect(__test.daysBetween("2026-01-01","2026-01-02")).toBe(1);
+  });
+  it("requires a dedicated bearer token", async () => {
+    const r = await handleCryptoPredictContextApi(req("/v1/context/health","Bearer wrong"),env,"pulseworker-v1");
+    expect(r.status).toBe(401);
+  });
+  it("returns only the selected worker catalogue and includes excluded classifications", async () => {
+    const r = await handleCryptoPredictContextApi(req("/v1/context/sources"),env,"pulseworker-v1");
+    const body = await r.json();
+    expect(r.status).toBe(200);
+    expect(body.sources.some(x=>x.source_id==="sosovalue" && x.policy==="excluded")).toBe(true);
+    expect(body.sources.some(x=>x.source_id==="etfflows" && x.policy==="private_only")).toBe(true);
+    expect(body.sources.some(x=>x.source_id==="v1_composite" && x.policy==="derived_excluded")).toBe(true);
+  });
+  it("does not allow arbitrary FRED series or unbounded dates", async () => {
+    const a = await handleCryptoPredictContextApi(req("/v1/context/fred/series/UNLISTED/observations?observation_start=2026-01-01"),env,"pulseworker-v1");
+    const b = await handleCryptoPredictContextApi(req("/v1/context/fred/series/DGS10/observations?observation_start=2024-01-01&observation_end=2026-12-19"),env,"pulseworker-v1");
+    expect(a.status).toBe(400); expect(b.status).toBe(400);
+  });
+  it("does not allow arbitrary CoinGecko IDs or periods", async () => {
+    const a = await handleCryptoPredictContextApi(req("/v1/context/coingecko/markets?ids=bitcoin,unknown"),env,"pulseworker-v1");
+    const b = await handleCryptoPredictContextApi(req("/v1/context/coingecko/coins/bitcoin/market-chart?days=365"),env,"pulseworker-v1");
+    expect(a.status).toBe(400); expect(b.status).toBe(400);
+  });
+  it("preserves raw FRED observations and separates retrieval time", async () => {
+    vi.stubGlobal("fetch",vi.fn(async () => new Response(JSON.stringify({observations:[{date:"2026-12-18",value:"."},{date:"2026-12-19",value:"4.2"}]}),{status:200})));
+    const r = await handleCryptoPredictContextApi(req("/v1/context/fred/series/DGS10/observations?observation_start=2026-12-18&observation_end=2026-12-19"),env,"pulseworker-v1",Date.parse("2026-12-19T10:00:00Z"));
+    const body = await r.json();
+    expect(body.observations[0].value).toBe(".");
+    expect(body.retrieved_at).toBe("2026-12-19T10:00:00.000Z");
+    expect(body.provider_time_semantics).toBe("date_only");
+  });
+  it("does not expose provider error bodies or secrets", async () => {
+    vi.stubGlobal("fetch",vi.fn(async () => new Response("secret=do-not-return",{status:403})));
+    const r = await handleCryptoPredictContextApi(req("/v1/context/fred/series/DGS10/observations?observation_start=2026-12-18"),env,"pulseworker-v1");
+    const body = await r.text();
+    expect(r.status).toBe(502);
+    expect(body).not.toContain("do-not-return");
+    expect(body).not.toContain("test-only");
+  });
+  it("rejects write methods", async () => {
+    const r = await handleCryptoPredictContextApi(req("/v1/context/health","Bearer "+token,"POST"),env,"pulseworker-v1");
+    expect(r.status).toBe(405);
+  });
+});

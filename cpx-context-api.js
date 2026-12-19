@@ -71,7 +71,13 @@ const V2_CATALOG = [
   ["v2_sentiment_evidence","PulseWorker V2","sentiment_evidence","derived","derived_excluded","collector cadence","retrieval/publication times","sentiment excluded by project policy"],
   ["v2_event_classifications","PulseWorker V2","event_classification","derived","derived_excluded","detector cadence","calculation time"],
   ["v2_glm_outputs","PulseWorker V2","model_output","derived","derived_excluded","model cadence","calculation time"],
-  ["v2_forecasts_and_learning","PulseWorker V2","forecast_learning","derived","derived_excluded","model cadence","calculation time"]
+  ["v2_forecasts_and_learning","PulseWorker V2","forecast_learning","derived","derived_excluded","model cadence","calculation time"],
+  ["v1_funding","Hyperliquid (V1)","derivatives","raw","metadata_only","live snapshot","retrieval time","existing V1 source; not re-collected by V2"],
+  ["v1_hloi","Hyperliquid (V1)","open_interest","raw","metadata_only","hourly","snapshot time","existing V1 source; not re-collected by V2"],
+  ["v1_riskregime","PulseWorker V1","risk_regime","derived","derived_excluded","hourly","calculation time","existing V1 derived output; not transferred to CryptoPredict X"],
+  ["v1_macro_proxies","FRED / Hyperliquid / Yahoo Finance (V1)","macro_market","raw","metadata_only","daily/live","provider-specific timestamps","existing V1 macro proxy family; see individual V1 catalogue entries"],
+  ["v1_etfflows","CryptoETF.today (V1)","etf","raw","private_only","T+1","provider date","existing V1 ETF flow source; private research only"],
+  ["v1_onchain","mempool.space (V1)","onchain","raw","metadata_only","per block","retrieval time","existing V1 on-chain source; not re-collected by V2"]
 ].map(([id,provider,family,kind,policy,cadence,timestamp_semantics,note]) => ({
   source_id:id,provider,family,kind,policy,cadence,freshness_window:"not_verified",timestamp_semantics,
   configuration_state:"not_verified", availability: policy === "disabled" ? "disabled" : policy === "excluded" ? "restricted" : policy === "private_only" ? "segregated" : policy === "raw_api_allowed" ? "api_route" : "catalogue_only",

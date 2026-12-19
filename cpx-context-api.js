@@ -41,7 +41,7 @@ const V1_CATALOG = [
   ["source_weights","PulseWorker V1","source_quality","derived","derived_excluded","periodic","calculation time"]
 ].map(([id,provider,family,kind,policy,cadence,timestamp_semantics,note]) => ({
   source_id:id,provider,family,kind,policy,cadence,timestamp_semantics,
-  configuration_state:"not_verified", availability: policy === "excluded" ? "removed" : policy === "private_only" ? "segregated" : "catalogue_only",
+  configuration_state:"not_verified", availability: policy === "excluded" ? "removed" : policy === "private_only" ? "segregated" : policy === "raw_api_allowed" ? "api_route" : "catalogue_only",
   licence_class: policy === "private_only" ? "private_research_only" : policy === "excluded" ? "excluded" : "review_required",
   schema_version:"catalog-v1", ...(note ? {note} : {})
 }));
@@ -133,7 +133,7 @@ export async function handleCryptoPredictContextApi(request, env, worker, now = 
 
   const rid = requestId();
   if (url.pathname === "/v1/context/health") {
-    return json({ok:true,schema_version:"context-api-v1",worker,generated_at:isoNow(now),datasets:["source_catalog","fred_observations","coingecko_markets","coingecko_market_chart"]});
+    return json({ok:true,schema_version:"context-api-v1",worker,generated_at:isoNow(now),datasets:worker === "pulseworker-v1" ? ["source_catalog","fred_observations","coingecko_markets","coingecko_market_chart"] : ["source_catalog","fred_observations"]});
   }
   if (url.pathname === "/v1/context/sources") {
     return json({ok:true,schema_version:"context-api-v1",worker,generated_at:isoNow(now),sources:worker === "pulseworker-v1" ? V1_CATALOG : V2_CATALOG});

@@ -24,10 +24,12 @@ describe("CryptoPredict X context API", () => {
     expect(r.status).toBe(200);
     expect(body.sources.some(x=>x.source_id==="sosovalue" && x.policy==="excluded")).toBe(true);
     expect(body.sources.some(x=>x.source_id==="etfflows" && x.policy==="private_only")).toBe(true);
-    expect(body.sources.some(x=>x.source_id==="v1_composite" && x.policy==="derived_excluded")).toBe(true);\n    expect(body.sources.every(x=>x.configuration_state==="not_verified")).toBe(true);
+    expect(body.sources.some(x=>x.source_id==="v1_composite" && x.policy==="derived_excluded")).toBe(true);
+    expect(body.sources.every(x=>x.configuration_state==="not_verified")).toBe(true);
   });
   it("applies worker-specific FRED series allowlists", async () => {
-    vi.stubGlobal("fetch",vi.fn(async () => new Response(JSON.stringify({observations:[]}),{status:200})));\n    const v1 = await handleCryptoPredictContextApi(req("/v1/context/fred/series/DGS2/observations?observation_start=2026-12-18"),env,"pulseworker-v1");
+    vi.stubGlobal("fetch",vi.fn(async () => new Response(JSON.stringify({observations:[]}),{status:200})));
+    const v1 = await handleCryptoPredictContextApi(req("/v1/context/fred/series/DGS2/observations?observation_start=2026-12-18"),env,"pulseworker-v1");
     const v2 = await handleCryptoPredictContextApi(req("/v1/context/fred/series/DGS2/observations?observation_start=2026-12-18"),env,"pulseworker-v2");
     expect(v1.status).toBe(400);
     expect(v2.status).toBe(200);

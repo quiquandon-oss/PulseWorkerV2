@@ -1,3 +1,4 @@
+import { handleCryptoPredictContextApi } from './cpx-context-api.js';
 // Research Lab learning loop (MARKET -> RESEARCH -> LEARNING): see learning/learning-core.js.
 import { parseAiResearchResponse } from './learning/learning-core.js';
 import { getLearningMarket, getLearningCase, confirmLearningFinding } from './learning/learning-api.js';
@@ -10637,6 +10638,10 @@ const pulseWorkerHandlers = {
       'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     };
     if (request.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
+
+    // CryptoPredict X: isolated, authenticated raw-provider context API (no D1 or derived outputs).
+    const cpxContextRoute = await handleCryptoPredictContextApi(request, env, "pulseworker-v2");
+    if (cpxContextRoute) return cpxContextRoute;
     {
       const ops = v2OpsAuth(request, url, env);
       if (ops === 'disabled' || ops === 'rejected') {

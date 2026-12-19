@@ -116,5 +116,7 @@ describe("CryptoPredict X context API", () => {
     expect(__test.V2_CATALOG.find(x => x.source_id === "coinmarketcap").policy).toBe("excluded");
     expect(__test.V2_CATALOG.find(x => x.source_id === "cryptoetf").policy).toBe("private_only");
     expect(__test.V2_CATALOG.find(x => x.source_id === "v2_sentiment_evidence").policy).toBe("derived_excluded");
+    const expectedSources = ["decrypt","bitcoinmagazine","cryptoslate","sec_press","cftc_press","fed_press","ecb_press","mstr_8k","deribit_dvol","deribit_options_oi","okx_liquidations","binance_liquidation_sample","fred_dgs2","fred_dgs10","fred_release_calendar","sec_edgar","defillama_usdt_supply","coinmarketcap","cryptoetf","gdelt_geo_shock","v1_funding","v1_hloi","v1_riskregime","v1_macro_proxies","v1_etfflows","v1_onchain"];
+    expect(expectedSources.every(id => ids.includes(id))).toBe(true);
   });
 });

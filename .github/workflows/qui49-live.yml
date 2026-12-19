@@ -1,6 +1,7 @@
 # RESEARCH ONLY -- QUI-49 live issuance (owner decision 2026-12-18, option B).
 #
-# Every 3 hours, after the G1 grid origin (slot + 5 min) has settled: read the last ~21 days of the six G1
+# Every hour (each 3-hour origin gets three attempts, because GitHub drops or delays scheduled runs),
+# and only when the latest settled G1 grid origin (slot + 5 min) has no issue yet: read the last ~21 days of the six G1
 # tables from production D1, rebuild the G1 rows, run TimesFM 2.5 and Chronos-2 (with and without covariates,
 # 12 h and 24 h) on that one origin, and publish the result for the CryptoPulseV2 Forecast tile.
 #
@@ -17,7 +18,10 @@ name: QUI-49 live research forecast (BTC, research only)
 
 on:
   schedule:
-    - cron: '17 */3 * * *'     # 12 min after each origin (00:05, 03:05, ... UTC)
+    # Hourly at :17. Origins are 00:05, 03:05, ... UTC; the runs at hh:17, hh+1:17 and hh+2:17 all target
+    # the same origin, and a run whose origin is already issued stops after the cheap check below.
+    # Observed 18-19 Dec: the 3-hourly cron fired 3 times in 24 h, so 4 of 8 origins were never issued.
+    - cron: '17 * * * *'
   workflow_dispatch: {}
   push:
     branches: ['claude/qui49-g5-**']
@@ -79,18 +83,28 @@ jobs:
         with:
           python-version: '3.12'   # jax (TimesFM XReg) requires Python >= 3.12
 
+      - name: Is the latest origin already issued?
+        id: pending
+        working-directory: code
+        run: |
+          set -euo pipefail
+          python -m qui49_forecast.live --store ../data/qui49_live --check | tee -a "$GITHUB_OUTPUT"
+
       - name: Install the pinned model runtime (same as the G3 backtest)
+        if: steps.pending.outputs.pending == 'true'
         run: |
           pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -r code/qui49_forecast/requirements-models.txt
 
       - name: Cache the model weights
+        if: steps.pending.outputs.pending == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
           key: hf-qui49-${{ hashFiles('code/qui49_forecast/adapters.py') }}
 
       - name: Issue the latest origin
+        if: steps.pending.outputs.pending == 'true'
         working-directory: code
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -98,7 +112,11 @@ jobs:
 
       - name: Summary
         if: always()
+        env:
+          PENDING: ${{ steps.pending.outputs.pending }}
+          ORIGIN: ${{ steps.pending.outputs.origin }}
         run: |
+          if [ "${PENDING}" = "false" ]; then echo "origin ${ORIGIN} already issued; skipped" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
           python - <<'PY' >> "$GITHUB_STEP_SUMMARY" || true
           import json, datetime as d
           p = json.load(open("data/qui49_live/latest.json"))
@@ -109,6 +127,7 @@ jobs:
           PY
 
       - name: Commit to the data branch only
+        if: steps.pending.outputs.pending == 'true'
         working-directory: data
         env:
           PUSH_TOKEN: ${{ github.token }}

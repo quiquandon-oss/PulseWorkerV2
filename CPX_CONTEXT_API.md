@@ -23,6 +23,23 @@ Use a unique random token of at least 32 characters for each Worker. Do not reus
 
 The sources route lists the full inventoried source register, including sources that are disabled, private-only, restricted, metadata-only, or derived/excluded. Listing a source does not authorise its payload transfer.
 
+
+## Source policy — applies to the complete V1 and V2 catalogues
+
+This policy applies to every inventoried source, not only the providers that currently have API routes. Each catalogue entry must retain its source identity, family, raw/derived classification, policy disposition, cadence, freshness state, timestamp semantics, configuration state, availability, licence class and schema version.
+
+**Sentiment is out of scope.** Do not retrieve, relay, store, derive, score or use sentiment feeds or sentiment-derived outputs. Keep only the minimum catalogue record needed to show the exclusion. This includes Alternative.me Fear & Greed and PulseWorker sentiment/composite evidence.
+
+For every other source, apply one explicit disposition:
+- `raw_api_allowed`: raw provider payload may be relayed only when the exact endpoint, fields, access method, terms/licence, limits and timestamp semantics have been verified and the source is explicitly approved.
+- `metadata_only`: catalogue/source identity metadata only; this does not permit transferring feed bodies, filings, transcripts or provider payloads.
+- `private_only`: raw data and derived features remain in the designated private research repository; never copy raw rows to the public repository or public ledger.
+- `disabled`: do not retrieve until the documented technical and governance blockers are resolved and the source is explicitly enabled.
+- `excluded`: do not retrieve or redistribute because of a project decision or rights restriction.
+- `derived_excluded`: do not transfer processed scores, weights, classifications, regimes, summaries, model outputs, forecasts or learning products as source data.
+
+A source being inventoried, publicly reachable, or technically accessible is not approval to ingest it. Do not broaden API routes or change a source's disposition without source-specific verification and the required owner approval. Preserve provider observation/publication time separately from retrieval time; never invent timestamps or convert a metadata-only source into a raw-data feed.
+
 ## Data boundary
 
 Only raw FRED and CoinGecko provider responses are returned. The API does not read D1 and does not expose sentiment/composite scores, source weights, risk regime, GLM, event classifications, forecasts, learning outputs, CMC payloads, ETF rows, news full text, transcripts, or SoSoValue.

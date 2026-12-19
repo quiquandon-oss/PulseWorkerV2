@@ -84,7 +84,7 @@ const V2_CATALOG = [
 ].map(([id,provider,family,kind,policy,cadence,timestamp_semantics,note]) => ({
   source_id:id,provider,family,kind,policy,cadence,freshness_window:"not_verified",timestamp_semantics,
   configuration_state:"not_verified", availability: policy === "disabled" ? "disabled" : policy === "excluded" ? "restricted" : policy === "private_only" ? "segregated" : policy === "raw_api_allowed" ? "api_route" : "catalogue_only",
-  licence_class: policy === "private_only" ? "private_research_only" : policy === "excluded" ? "restricted" : "review_required",
+  licence_class: policy === "private_only" ? "private_research_only" : policy === "excluded" ? "restricted" : policy === "raw_api_allowed" ? "personal_use_only_attribution_required" : "review_required",
   schema_version:"catalog-v1", ...(note ? {note} : {})
 }));
 

@@ -7,7 +7,10 @@ const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT = 60;
 const rateWindows = new Map();
 const COINS = new Set(["bitcoin", "ethereum", "solana", "chainlink", "hyperliquid"]);
-const FRED_SERIES = new Set(["DGS2", "DGS10", "NASDAQCOM", "SP500"]);
+const FRED_SERIES_BY_WORKER = {
+  "pulseworker-v1": new Set(["DGS10", "NASDAQCOM", "SP500"]),
+  "pulseworker-v2": new Set(["DGS2", "DGS10"])
+};
 
 const V1_CATALOG = [
   ["fng","Alternative.me","market_sentiment","raw","metadata_only","daily","provider timestamp"],
@@ -38,7 +41,7 @@ const V1_CATALOG = [
   ["source_weights","PulseWorker V1","source_quality","derived","derived_excluded","periodic","calculation time"]
 ].map(([id,provider,family,kind,policy,cadence,timestamp_semantics,note]) => ({
   source_id:id,provider,family,kind,policy,cadence,timestamp_semantics,
-  availability: policy === "excluded" ? "removed" : policy === "private_only" ? "segregated" : "catalogue_only",
+  configuration_state:"not_verified", availability: policy === "excluded" ? "removed" : policy === "private_only" ? "segregated" : "catalogue_only",
   licence_class: policy === "private_only" ? "private_research_only" : policy === "excluded" ? "excluded" : "review_required",
   schema_version:"catalog-v1", ...(note ? {note} : {})
 }));
@@ -69,7 +72,7 @@ const V2_CATALOG = [
   ["v2_forecasts_and_learning","PulseWorker V2","forecast_learning","derived","derived_excluded","model cadence","calculation time"]
 ].map(([id,provider,family,kind,policy,cadence,timestamp_semantics,note]) => ({
   source_id:id,provider,family,kind,policy,cadence,timestamp_semantics,
-  availability: policy === "disabled" ? "disabled" : policy === "excluded" ? "restricted" : policy === "private_only" ? "segregated" : "catalogue_only",
+  configuration_state:"not_verified", availability: policy === "disabled" ? "disabled" : policy === "excluded" ? "restricted" : policy === "private_only" ? "segregated" : "catalogue_only",
   licence_class: policy === "private_only" ? "private_research_only" : policy === "excluded" ? "restricted" : "review_required",
   schema_version:"catalog-v1", ...(note ? {note} : {})
 }));
@@ -141,7 +144,7 @@ export async function handleCryptoPredictContextApi(request, env, worker, now = 
     const series = fred[1];
     const start = url.searchParams.get("observation_start") || "";
     const end = url.searchParams.get("observation_end") || new Date(now).toISOString().slice(0,10);
-    if (!FRED_SERIES.has(series) || !validDate(start) || !validDate(end) || daysBetween(start,end) < 0 || daysBetween(start,end) > MAX_FRED_DAYS) {
+    if (!FRED_SERIES_BY_WORKER[worker]?.has(series) || !validDate(start) || !validDate(end) || daysBetween(start,end) < 0 || daysBetween(start,end) > MAX_FRED_DAYS) {
       return json({ok:false,error:"invalid_request",detail:"series/date range not allowed"},400);
     }
     if (!env.FRED_API_KEY) return json({ok:false,error:"provider_unavailable"},503);

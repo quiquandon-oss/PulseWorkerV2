@@ -71,8 +71,8 @@ const V2_CATALOG = [
   ["v2_glm_outputs","PulseWorker V2","model_output","derived","derived_excluded","model cadence","calculation time"],
   ["v2_forecasts_and_learning","PulseWorker V2","forecast_learning","derived","derived_excluded","model cadence","calculation time"]
 ].map(([id,provider,family,kind,policy,cadence,timestamp_semantics,note]) => ({
-  source_id:id,provider,family,kind,policy,cadence,timestamp_semantics,
-  configuration_state:"not_verified", availability: policy === "disabled" ? "disabled" : policy === "excluded" ? "restricted" : policy === "private_only" ? "segregated" : "catalogue_only",
+  source_id:id,provider,family,kind,policy,cadence,freshness_window:"not_verified",timestamp_semantics,
+  configuration_state:"not_verified", availability: policy === "disabled" ? "disabled" : policy === "excluded" ? "restricted" : policy === "private_only" ? "segregated" : policy === "raw_api_allowed" ? "api_route" : "catalogue_only",
   licence_class: policy === "private_only" ? "private_research_only" : policy === "excluded" ? "restricted" : "review_required",
   schema_version:"catalog-v1", ...(note ? {note} : {})
 }));

@@ -84,7 +84,7 @@ function safeEqual(a,b) {
   return diff === 0;
 }
 function validDate(s) {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(s)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   const d = new Date(s + "T00:00:00Z");
   return Number.isFinite(d.getTime()) && d.toISOString().slice(0,10) === s;
 }
@@ -136,7 +136,7 @@ export async function handleCryptoPredictContextApi(request, env, worker, now = 
     return json({ok:true,schema_version:"context-api-v1",worker,generated_at:isoNow(now),sources:worker === "pulseworker-v1" ? V1_CATALOG : V2_CATALOG});
   }
 
-  const fred = url.pathname.match(/^\\/v1\\/context\\/fred\\/series\\/([A-Z0-9]+)\\/observations$/);
+  const fred = url.pathname.match(/^\/v1\/context\/fred\/series\/([A-Z0-9]+)\/observations$/);
   if (fred) {
     const series = fred[1];
     const start = url.searchParams.get("observation_start") || "";
@@ -189,7 +189,7 @@ export async function handleCryptoPredictContextApi(request, env, worker, now = 
     }
   }
 
-  const chart = url.pathname.match(/^\\/v1\\/context\\/coingecko\\/coins\\/([a-z]+)\\/market-chart$/);
+  const chart = url.pathname.match(/^\/v1\/context\/coingecko\/coins\/([a-z]+)\/market-chart$/);
   if (chart) {
     const coin = chart[1], days = url.searchParams.get("days") || "1";
     if (!COINS.has(coin) || !["1","7","14","30"].includes(days) || (url.searchParams.get("vs_currency") || "usd") !== "usd") return json({ok:false,error:"invalid_request"},400);

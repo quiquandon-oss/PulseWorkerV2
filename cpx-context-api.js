@@ -166,7 +166,8 @@ export async function handleCryptoPredictContextApi(request, env, worker, now = 
     }
   }
 
-  if (url.pathname === "/v1/context/coingecko/markets") {\n    if (worker !== "pulseworker-v1") return json({ok:false,error:"forbidden"},403);
+  if (url.pathname === "/v1/context/coingecko/markets") {
+    if (worker !== "pulseworker-v1") return json({ok:false,error:"forbidden"},403);
     const idsRaw = url.searchParams.get("ids") || Array.from(COINS).join(",");
     const ids = idsRaw.split(",").map(x=>x.trim()).filter(Boolean);
     const vs = url.searchParams.get("vs_currency") || "usd";
@@ -193,7 +194,8 @@ export async function handleCryptoPredictContextApi(request, env, worker, now = 
   }
 
   const chart = url.pathname.match(/^\/v1\/context\/coingecko\/coins\/([a-z]+)\/market-chart$/);
-  if (chart) {\n    if (worker !== "pulseworker-v1") return json({ok:false,error:"forbidden"},403);
+  if (chart) {
+    if (worker !== "pulseworker-v1") return json({ok:false,error:"forbidden"},403);
     const coin = chart[1], days = url.searchParams.get("days") || "1";
     if (!COINS.has(coin) || !["1","7","14","30"].includes(days) || (url.searchParams.get("vs_currency") || "usd") !== "usd") return json({ok:false,error:"invalid_request"},400);
     const upstream = new URL("https://api.coingecko.com/api/v3/coins/"+coin+"/market_chart");

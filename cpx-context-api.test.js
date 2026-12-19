@@ -107,6 +107,12 @@ describe("CryptoPredict X context API", () => {
     expect(ids).toContain("binance_liquidation_sample");
     expect(ids).toContain("mstr_8k");
     expect(ids).toContain("gdelt_geo_shock");
+    expect(ids).toContain("v1_funding");
+    expect(ids).toContain("v1_hloi");
+    expect(ids).toContain("v1_riskregime");
+    expect(ids).toContain("v1_macro_proxies");
+    expect(ids).toContain("v1_etfflows");
+    expect(ids).toContain("v1_onchain");
     expect(__test.V2_CATALOG.find(x => x.source_id === "coinmarketcap").policy).toBe("excluded");
     expect(__test.V2_CATALOG.find(x => x.source_id === "cryptoetf").policy).toBe("private_only");
     expect(__test.V2_CATALOG.find(x => x.source_id === "v2_sentiment_evidence").policy).toBe("derived_excluded");

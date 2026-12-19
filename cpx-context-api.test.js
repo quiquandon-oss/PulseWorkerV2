@@ -25,7 +25,7 @@ describe("CryptoPredict X context API", () => {
     expect(body.sources.some(x=>x.source_id==="sosovalue" && x.policy==="excluded")).toBe(true);
     expect(body.sources.some(x=>x.source_id==="etfflows" && x.policy==="private_only")).toBe(true);
     expect(body.sources.some(x=>x.source_id==="v1_composite" && x.policy==="derived_excluded")).toBe(true);
-    expect(body.sources.every(x=>x.configuration_state==="not_verified")).toBe(true);
+    expect(body.sources.every(x=>x.configuration_state==="not_verified")).toBe(true);\n    expect(body.sources.every(x=>x.freshness_window==="not_verified")).toBe(true);
   });
   it("applies worker-specific FRED series allowlists", async () => {
     vi.stubGlobal("fetch",vi.fn(async () => new Response(JSON.stringify({observations:[]}),{status:200})));

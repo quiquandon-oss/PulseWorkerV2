@@ -27,7 +27,7 @@ describe("CryptoPredict X context API", () => {
     expect(body.sources.some(x=>x.source_id==="v1_composite" && x.policy==="derived_excluded")).toBe(true);\n    expect(body.sources.every(x=>x.configuration_state==="not_verified")).toBe(true);
   });
   it("applies worker-specific FRED series allowlists", async () => {
-    const v1 = await handleCryptoPredictContextApi(req("/v1/context/fred/series/DGS2/observations?observation_start=2026-12-18"),env,"pulseworker-v1");
+    vi.stubGlobal("fetch",vi.fn(async () => new Response(JSON.stringify({observations:[]}),{status:200})));\n    const v1 = await handleCryptoPredictContextApi(req("/v1/context/fred/series/DGS2/observations?observation_start=2026-12-18"),env,"pulseworker-v1");
     const v2 = await handleCryptoPredictContextApi(req("/v1/context/fred/series/DGS2/observations?observation_start=2026-12-18"),env,"pulseworker-v2");
     expect(v1.status).toBe(400);
     expect(v2.status).toBe(200);
@@ -41,6 +41,20 @@ describe("CryptoPredict X context API", () => {
     const a = await handleCryptoPredictContextApi(req("/v1/context/coingecko/markets?ids=bitcoin,unknown"),env,"pulseworker-v1");
     const b = await handleCryptoPredictContextApi(req("/v1/context/coingecko/coins/bitcoin/market-chart?days=365"),env,"pulseworker-v1");
     expect(a.status).toBe(400); expect(b.status).toBe(400);
+  });
+  it("returns V2 catalogue without exposing derived payloads", async () => {
+    const r = await handleCryptoPredictContextApi(req("/v1/context/sources"),env,"pulseworker-v2");
+    const body = await r.json();
+    expect(body.sources.some(x=>x.source_id==="coinmarketcap" && x.policy==="excluded")).toBe(true);
+    expect(body.sources.some(x=>x.source_id==="v2_glm_outputs" && x.policy==="derived_excluded")).toBe(true);
+    expect(body.sources.some(x=>x.source_id==="bitcoinmagazine" && x.availability==="disabled")).toBe(true);
+  });
+  it("maps provider rate limits to HTTP 429 without returning upstream content", async () => {
+    vi.stubGlobal("fetch",vi.fn(async () => new Response("do-not-return",{status:429,headers:{"Retry-After":"30"}})));
+    const r = await handleCryptoPredictContextApi(req("/v1/context/fred/series/DGS10/observations?observation_start=2026-12-18"),env,"pulseworker-v1");
+    expect(r.status).toBe(429);
+    expect(r.headers.get("Retry-After")).toBe("30");
+    expect(await r.text()).not.toContain("do-not-return");
   });
   it("preserves raw FRED observations and separates retrieval time", async () => {
     vi.stubGlobal("fetch",vi.fn(async () => new Response(JSON.stringify({observations:[{date:"2026-12-18",value:"."},{date:"2026-12-19",value:"4.2"}]}),{status:200})));

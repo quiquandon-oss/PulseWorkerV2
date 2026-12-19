@@ -26,16 +26,16 @@ The sources route lists the full inventoried source register, including sources 
 
 ## Source policy — applies to the complete V1 and V2 catalogues
 
-This policy applies to every inventoried source, not only the providers that currently have API routes. Each catalogue entry must retain its source identity, family, raw/derived classification, policy disposition, cadence, freshness state, timestamp semantics, configuration state, availability, licence class and schema version.
+This policy governs transfer of source data into CryptoPredict X. It applies to every inventoried non-sentiment source, whether or not that source currently has an API route. Each catalogue entry must retain source identity, family, raw/derived classification, policy disposition, cadence, freshness state, timestamp semantics, configuration state, availability, licence class and schema version.
 
-**Sentiment is out of scope.** Do not retrieve, relay, store, derive, score or use sentiment feeds or sentiment-derived outputs. Keep only the minimum catalogue record needed to show the exclusion. This includes Alternative.me Fear & Greed and PulseWorker sentiment/composite evidence.
+**Sentiment is excluded from this CryptoPredict X transfer policy.** This does not disable or change existing sentiment collection or processing inside PulseWorker or PulseWorkerV2. Sentiment feeds and sentiment-derived outputs must not be exposed through these CryptoPredict X context APIs. Keep only the minimum catalogue marker needed to document that boundary.
 
 For every other source, apply one explicit disposition:
 - `raw_api_allowed`: raw provider payload may be relayed only when the exact endpoint, fields, access method, terms/licence, limits and timestamp semantics have been verified and the source is explicitly approved.
 - `metadata_only`: catalogue/source identity metadata only; this does not permit transferring feed bodies, filings, transcripts or provider payloads.
 - `private_only`: raw data and derived features remain in the designated private research repository; never copy raw rows to the public repository or public ledger.
 - `disabled`: do not retrieve until the documented technical and governance blockers are resolved and the source is explicitly enabled.
-- `excluded`: do not retrieve or redistribute because of a project decision or rights restriction.
+- `excluded`: do not retrieve or redistribute into CryptoPredict X because of a project decision or rights restriction.
 - `derived_excluded`: do not transfer processed scores, weights, classifications, regimes, summaries, model outputs, forecasts or learning products as source data.
 
 A source being inventoried, publicly reachable, or technically accessible is not approval to ingest it. Do not broaden API routes or change a source's disposition without source-specific verification and the required owner approval. Preserve provider observation/publication time separately from retrieval time; never invent timestamps or convert a metadata-only source into a raw-data feed.

@@ -161,6 +161,7 @@ export async function handleCryptoPredictContextApi(request, env, worker, now = 
         retrieved_at:isoNow(now),provider_time_semantics:"date_only",observations:payload.observations,
         provenance:{provider_url:"https://api.stlouisfed.org/fred/series/observations",series_id:series,units:series==="DGS2"||series==="DGS10"?"percent":"index",raw:true}});
     } catch (e) {
+      if (e.name === "AbortError") return json({ok:false,error:"provider_timeout"},504);
       if (e.message === "rate_limited") return new Response(JSON.stringify({ok:false,error:"rate_limited"}),{status:429,headers:{"Content-Type":"application/json","Cache-Control":"no-store",...(e.retryAfter?{"Retry-After":e.retryAfter}:{})}});
       return json({ok:false,error:e.message==="too_large"?"response_too_large":"provider_error"},502);
     }
@@ -188,6 +189,7 @@ export async function handleCryptoPredictContextApi(request, env, worker, now = 
         retrieved_at:isoNow(now),provider_time_semantics:"last_updated",observations:payload,
         provenance:{provider_url:"https://api.coingecko.com/api/v3/coins/markets",asset_ids:ids,vs_currency:"usd",raw:true}});
     } catch (e) {
+      if (e.name === "AbortError") return json({ok:false,error:"provider_timeout"},504);
       if (e.message === "rate_limited") return new Response(JSON.stringify({ok:false,error:"rate_limited"}),{status:429,headers:{"Content-Type":"application/json","Cache-Control":"no-store",...(e.retryAfter?{"Retry-After":e.retryAfter}:{})}});
       return json({ok:false,error:e.message==="too_large"?"response_too_large":"provider_error"},502);
     }
@@ -209,6 +211,7 @@ export async function handleCryptoPredictContextApi(request, env, worker, now = 
         retrieved_at:isoNow(now),provider_time_semantics:"provider_millisecond_timestamps",observations:payload,
         provenance:{provider_url:"https://api.coingecko.com/api/v3/coins/"+coin+"/market_chart",coin_id:coin,days:Number(days),vs_currency:"usd",raw:true}});
     } catch (e) {
+      if (e.name === "AbortError") return json({ok:false,error:"provider_timeout"},504);
       if (e.message === "rate_limited") return new Response(JSON.stringify({ok:false,error:"rate_limited"}),{status:429,headers:{"Content-Type":"application/json","Cache-Control":"no-store",...(e.retryAfter?{"Retry-After":e.retryAfter}:{})}});
       return json({ok:false,error:e.message==="too_large"?"response_too_large":"provider_error"},502);
     }

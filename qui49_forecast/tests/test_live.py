@@ -153,6 +153,20 @@ class RunTests(unittest.TestCase):
         self.assertEqual(len(self.fake.calls), calls)            # no D1 read for an issued origin
         self.assertEqual(issue.read_bytes(), first)
 
+    def test_latest_payload_carries_nearest_previous_immutable_issue(self):
+        issues = self.store / "issues"
+        issues.mkdir(parents=True)
+        previous = {"payload_version": L.PAYLOAD_VERSION, "origin_ts": ORIGIN - L.STEP_MS,
+                    "records": [{"model": "chronos-2"}]}
+        (issues / f"{ORIGIN - L.STEP_MS}.json").write_text(json.dumps(previous), encoding="utf-8")
+        payload = self.run_live()
+        self.assertEqual(payload["previous_issue"], previous)
+        stored = json.loads((self.store / "latest.json").read_text(encoding="utf-8"))
+        self.assertEqual(stored["previous_issue"]["origin_ts"], ORIGIN - L.STEP_MS)
+        # The immutable issue remains the original forecast, without a nested comparison payload.
+        archived = json.loads((issues / f"{ORIGIN}.json").read_text(encoding="utf-8"))
+        self.assertNotIn("previous_issue", archived)
+
     def test_reads_stay_inside_the_window_and_never_see_the_future(self):
         self.run_live()
         for sql, params in self.fake.calls:

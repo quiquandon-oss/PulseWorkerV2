@@ -40,6 +40,15 @@ For every other source, apply one explicit disposition:
 
 A source being inventoried, publicly reachable, or technically accessible is not approval to ingest it. Do not broaden API routes or change a source's disposition without source-specific verification and the required owner approval. Preserve provider observation/publication time separately from retrieval time; never invent timestamps or convert a metadata-only source into a raw-data feed.
 
+## Provider attribution and use limits
+
+These context routes are intended for the owner's private, personal-use CryptoPredict X instance only. They are not a public data feed and must not be exposed as reusable API access, redistributed, sublicensed, resold or syndicated.
+
+- **FRED:** preserve the provider's observation date and display the notice returned in `provenance.attribution_notice`: "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis." Link the application to the [FRED API Terms of Use](https://fred.stlouisfed.org/docs/api/terms_of_use.html). FRED series may have separate third-party rights; a series with a copyright/pre-approval notice must not be shared beyond personal use without permission.
+- **CoinGecko (V1 only):** preserve `provenance.attribution_notice` and `attribution_url`. CoinGecko attribution is required when data is publicly displayed. The standard API terms do not grant redistribution or syndication rights; commercial use requires the applicable paid plan/licence. Do not make this private relay available to other users or expose reusable raw API data without the required agreement.
+
+If the product's audience or use changes from the owner's private personal use, stop raw transfer until the relevant plan, rights, attribution placement and terms have been verified.
+
 ## Data boundary
 
 Only raw FRED and CoinGecko provider responses are returned. The API does not read D1 and does not expose sentiment/composite scores, source weights, risk regime, GLM, event classifications, forecasts, learning outputs, CMC payloads, ETF rows, news full text, transcripts, or SoSoValue.

@@ -27,6 +27,7 @@ describe("CryptoPredict X context API", () => {
     expect(body.sources.some(x=>x.source_id==="v1_composite" && x.policy==="derived_excluded")).toBe(true);
     expect(body.sources.every(x=>x.configuration_state==="not_verified")).toBe(true);
     expect(body.sources.every(x=>x.freshness_window==="not_verified")).toBe(true);
+    expect(body.sources.some(x=>x.policy==="raw_api_allowed" && x.availability==="api_route")).toBe(true);
   });
   it("applies worker-specific FRED series allowlists", async () => {
     vi.stubGlobal("fetch",vi.fn(async () => new Response(JSON.stringify({observations:[]}),{status:200})));
@@ -61,6 +62,8 @@ describe("CryptoPredict X context API", () => {
     expect(body.sources.some(x=>x.source_id==="coinmarketcap" && x.policy==="excluded")).toBe(true);
     expect(body.sources.some(x=>x.source_id==="v2_glm_outputs" && x.policy==="derived_excluded")).toBe(true);
     expect(body.sources.some(x=>x.source_id==="bitcoinmagazine" && x.availability==="disabled")).toBe(true);
+    expect(body.sources.every(x=>x.freshness_window==="not_verified")).toBe(true);
+    expect(body.sources.some(x=>x.policy==="raw_api_allowed" && x.availability==="api_route")).toBe(true);
   });
   it("maps provider rate limits to HTTP 429 without returning upstream content", async () => {
     vi.stubGlobal("fetch",vi.fn(async () => new Response("do-not-return",{status:429,headers:{"Retry-After":"30"}})));

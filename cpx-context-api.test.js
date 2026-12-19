@@ -65,6 +65,12 @@ describe("CryptoPredict X context API", () => {
     expect(body.sources.every(x=>x.freshness_window==="not_verified")).toBe(true);
     expect(body.sources.some(x=>x.policy==="raw_api_allowed" && x.availability==="api_route")).toBe(true);
   });
+  it("maps provider timeouts to HTTP 504", async () => {
+    vi.stubGlobal("fetch",vi.fn(async () => { const e = new Error("timeout"); e.name = "AbortError"; throw e; }));
+    const r = await handleCryptoPredictContextApi(req("/v1/context/fred/series/DGS10/observations?observation_start=2026-12-18"),env,"pulseworker-v1");
+    expect(r.status).toBe(504);
+    expect((await r.json()).error).toBe("provider_timeout");
+  });
   it("maps provider rate limits to HTTP 429 without returning upstream content", async () => {
     vi.stubGlobal("fetch",vi.fn(async () => new Response("do-not-return",{status:429,headers:{"Retry-After":"30"}})));
     const r = await handleCryptoPredictContextApi(req("/v1/context/fred/series/DGS10/observations?observation_start=2026-12-18"),env,"pulseworker-v1");

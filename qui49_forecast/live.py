@@ -265,8 +265,24 @@ def run(store: str, *, now_ms: int, code_sha: str, query: Callable = d1_query, m
     result = issue(rows, origin, code_sha, models=models, load_backend=load_backend)
     payload = build_payload(rows, origin, result, code_sha=code_sha, issued_at=now_ms, d1_log=log)
     (out / "issues").mkdir(parents=True, exist_ok=True)
+    # The per-origin issue is immutable and contains only its own forecast.
+    issue_text = json.dumps(payload, sort_keys=True, separators=(",", ":")) + "\n"
+    issue_path.write_text(issue_text, encoding="utf-8")
+    # Carry the nearest earlier immutable issue in latest.json. This makes the
+    # comparison independent of a second browser request and tolerates skipped
+    # GitHub scheduled slots without manufacturing a forecast.
+    for back in range(1, 9):
+        previous_path = out / "issues" / f"{origin - back * STEP_MS}.json"
+        if not previous_path.is_file():
+            continue
+        try:
+            previous_payload = json.loads(previous_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if previous_payload.get("payload_version") == PAYLOAD_VERSION and isinstance(previous_payload.get("records"), list):
+            payload["previous_issue"] = previous_payload
+            break
     text = json.dumps(payload, sort_keys=True, separators=(",", ":")) + "\n"
-    issue_path.write_text(text, encoding="utf-8")
     (out / "latest.json").write_text(text, encoding="utf-8")
     (out / "runs").mkdir(exist_ok=True)
     (out / "runs" / f"{origin}.d1.json").write_text(json.dumps(log, indent=0) + "\n", encoding="utf-8")

@@ -115,8 +115,18 @@ describe("CryptoPredict X context API", () => {
     expect(ids).toContain("v1_onchain");
     expect(__test.V2_CATALOG.find(x => x.source_id === "coinmarketcap").policy).toBe("excluded");
     expect(__test.V2_CATALOG.find(x => x.source_id === "cryptoetf").policy).toBe("private_only");
+    expect(__test.V2_CATALOG.find(x => x.source_id === "fred_dgs2").licence_class).toBe("personal_use_only_attribution_required");
     expect(__test.V2_CATALOG.find(x => x.source_id === "v2_sentiment_evidence").policy).toBe("derived_excluded");
     const expectedSources = ["decrypt","bitcoinmagazine","cryptoslate","sec_press","cftc_press","fed_press","ecb_press","mstr_8k","deribit_dvol","deribit_options_oi","deribit_options","okx_liquidations","binance_liquidation_sample","fred_dgs2","fred_dgs10","fred_release_calendar","macro_fred","fred_release_dates","sec_edgar","defillama_usdt_supply","coinmarketcap","cryptoetf","gdelt_geo_shock","v1_funding","v1_hloi","v1_riskregime","v1_macro_proxies","v1_etfflows","v1_onchain"];
     expect(expectedSources.every(id => ids.includes(id))).toBe(true);
+  });
+
+  it("includes the mandatory FRED attribution notice on raw observations", async () => {
+    vi.stubGlobal("fetch",vi.fn(async () => new Response(JSON.stringify({observations:[{date:"2026-12-18",value:"4.2"}]}),{status:200})));
+    const r = await handleCryptoPredictContextApi(req("/v1/context/fred/series/DGS2/observations?observation_start=2026-12-18"),env,"pulseworker-v2",Date.parse("2026-12-19T10:00:00Z"));
+    const body = await r.json();
+    expect(r.status).toBe(200);
+    expect(body.provenance.attribution_notice).toContain("not endorsed or certified");
+    expect(body.provenance.terms_url).toContain("fred.stlouisfed.org");
   });
 });

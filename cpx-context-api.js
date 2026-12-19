@@ -83,11 +83,15 @@ function safeEqual(a,b) {
   for (let i=0;i<Math.max(a.length,b.length);i++) diff |= (a.charCodeAt(i)||0) ^ (b.charCodeAt(i)||0);
   return diff === 0;
 }
-function validDate(s) { return /^\\d{4}-\\d{2}-\\d{2}$/.test(s) && !Number.isNaN(Date.parse(s+"T00:00:00Z")); }
+function validDate(s) {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(s)) return false;
+  const d = new Date(s + "T00:00:00Z");
+  return Number.isFinite(d.getTime()) && d.toISOString().slice(0,10) === s;
+}
 function daysBetween(a,b) { return Math.floor((Date.parse(b+"T00:00:00Z")-Date.parse(a+"T00:00:00Z"))/86400000); }
 function rateAllowed(token, now) {
   // Per-isolate safety ceiling. A platform-level rate-limit binding is still required before public deployment.
-  let key = token.slice(0,8) + ":" + token.length;
+  let key = "cpx-consumer";
   let w = rateWindows.get(key);
   if (!w || now-w.start >= RATE_WINDOW_MS) { w={start:now,count:0}; rateWindows.set(key,w); }
   w.count++;
@@ -100,7 +104,10 @@ async function fetchJson(url, headers = {}) {
   const timer = setTimeout(() => controller.abort(), 15_000);
   try {
     const res = await fetch(url,{headers,signal:controller.signal});
-    if (!res.ok) throw new Error("upstream");
+    if (!res.ok) {
+      const e = new Error(res.status === 429 ? "rate_limited" : "upstream");
+      e.status = res.status; e.retryAfter = res.headers.get("retry-after"); throw e;
+    }
     const len = Number(res.headers.get("content-length") || 0);
     if (len > MAX_BODY_BYTES) throw new Error("too_large");
     const text = await res.text();
@@ -150,7 +157,10 @@ export async function handleCryptoPredictContextApi(request, env, worker, now = 
       return json({ok:true,schema_version:"context-api-v1",worker,provider:"FRED",dataset:series,request_id:rid,
         retrieved_at:isoNow(now),provider_time_semantics:"date_only",observations:payload.observations,
         provenance:{provider_url:"https://api.stlouisfed.org/fred/series/observations",series_id:series,units:series==="DGS2"||series==="DGS10"?"percent":"index",raw:true}});
-    } catch (e) { return json({ok:false,error:e.message==="too_large"?"response_too_large":"provider_error"},502); }
+    } catch (e) {
+      if (e.message === "rate_limited") return new Response(JSON.stringify({ok:false,error:"rate_limited"}),{status:429,headers:{"Content-Type":"application/json","Cache-Control":"no-store",...(e.retryAfter?{"Retry-After":e.retryAfter}:{})}});
+      return json({ok:false,error:e.message==="too_large"?"response_too_large":"provider_error"},502);
+    }
   }
 
   if (url.pathname === "/v1/context/coingecko/markets") {
@@ -173,7 +183,10 @@ export async function handleCryptoPredictContextApi(request, env, worker, now = 
       return json({ok:true,schema_version:"context-api-v1",worker,provider:"CoinGecko",dataset:"markets",request_id:rid,
         retrieved_at:isoNow(now),provider_time_semantics:"last_updated",observations:payload,
         provenance:{provider_url:"https://api.coingecko.com/api/v3/coins/markets",asset_ids:ids,vs_currency:"usd",raw:true}});
-    } catch (e) { return json({ok:false,error:e.message==="too_large"?"response_too_large":"provider_error"},502); }
+    } catch (e) {
+      if (e.message === "rate_limited") return new Response(JSON.stringify({ok:false,error:"rate_limited"}),{status:429,headers:{"Content-Type":"application/json","Cache-Control":"no-store",...(e.retryAfter?{"Retry-After":e.retryAfter}:{})}});
+      return json({ok:false,error:e.message==="too_large"?"response_too_large":"provider_error"},502);
+    }
   }
 
   const chart = url.pathname.match(/^\\/v1\\/context\\/coingecko\\/coins\\/([a-z]+)\\/market-chart$/);
@@ -190,7 +203,10 @@ export async function handleCryptoPredictContextApi(request, env, worker, now = 
       return json({ok:true,schema_version:"context-api-v1",worker,provider:"CoinGecko",dataset:"market_chart",request_id:rid,
         retrieved_at:isoNow(now),provider_time_semantics:"provider_millisecond_timestamps",observations:payload,
         provenance:{provider_url:"https://api.coingecko.com/api/v3/coins/"+coin+"/market_chart",coin_id:coin,days:Number(days),vs_currency:"usd",raw:true}});
-    } catch (e) { return json({ok:false,error:e.message==="too_large"?"response_too_large":"provider_error"},502); }
+    } catch (e) {
+      if (e.message === "rate_limited") return new Response(JSON.stringify({ok:false,error:"rate_limited"}),{status:429,headers:{"Content-Type":"application/json","Cache-Control":"no-store",...(e.retryAfter?{"Retry-After":e.retryAfter}:{})}});
+      return json({ok:false,error:e.message==="too_large"?"response_too_large":"provider_error"},502);
+    }
   }
   return json({ok:false,error:"not_found"},404);
 }

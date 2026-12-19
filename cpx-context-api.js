@@ -40,7 +40,7 @@ const V1_CATALOG = [
   ["foufi_digest","PulseWorker V1","video_summary","derived","derived_excluded","per publication","processing time"],
   ["source_weights","PulseWorker V1","source_quality","derived","derived_excluded","periodic","calculation time"]
 ].map(([id,provider,family,kind,policy,cadence,timestamp_semantics,note]) => ({
-  source_id:id,provider,family,kind,policy,cadence,timestamp_semantics,
+  source_id:id,provider,family,kind,policy,cadence,freshness_window:"not_verified",timestamp_semantics,
   configuration_state:"not_verified", availability: policy === "excluded" ? "removed" : policy === "private_only" ? "segregated" : policy === "raw_api_allowed" ? "api_route" : "catalogue_only",
   licence_class: policy === "private_only" ? "private_research_only" : policy === "excluded" ? "excluded" : "review_required",
   schema_version:"catalog-v1", ...(note ? {note} : {})

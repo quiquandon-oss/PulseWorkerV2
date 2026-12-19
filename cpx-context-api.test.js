@@ -39,6 +39,10 @@ describe("CryptoPredict X context API", () => {
     const b = await handleCryptoPredictContextApi(req("/v1/context/fred/series/DGS10/observations?observation_start=2024-01-01&observation_end=2026-12-19"),env,"pulseworker-v1");
     expect(a.status).toBe(400); expect(b.status).toBe(400);
   });
+  it("does not expose CoinGecko through V2", async () => {
+    const r = await handleCryptoPredictContextApi(req("/v1/context/coingecko/markets"),env,"pulseworker-v2");
+    expect(r.status).toBe(403);
+  });
   it("does not allow arbitrary CoinGecko IDs or periods", async () => {
     const a = await handleCryptoPredictContextApi(req("/v1/context/coingecko/markets?ids=bitcoin,unknown"),env,"pulseworker-v1");
     const b = await handleCryptoPredictContextApi(req("/v1/context/coingecko/coins/bitcoin/market-chart?days=365"),env,"pulseworker-v1");

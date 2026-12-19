@@ -187,5 +187,45 @@ class RunTests(unittest.TestCase):
         self.assertEqual(len(p["records"]), 8)
 
 
+class HourlyScheduleTests(unittest.TestCase):
+    """Hourly cron: three runs per 3-hour origin; only the first that finds it unissued does the work."""
+
+    def test_three_hourly_runs_target_one_origin(self):
+        origin = L.latest_origin(D.WINDOW_START_MS + D.ORIGIN_OFFSET_MS + 40 * L.STEP_MS + L.SETTLE_MS)
+        runs = [origin + 12 * 60_000 + k * L.HOUR_MS for k in range(3)]   # hh:17, hh+1:17, hh+2:17
+        self.assertEqual({L.latest_origin(t) for t in runs}, {origin})
+        self.assertEqual(L.latest_origin(origin + 12 * 60_000 + 3 * L.HOUR_MS), origin + L.STEP_MS)
+
+    def test_check_reports_pending_then_done_without_reading_d1(self):
+        now = D.WINDOW_START_MS + D.ORIGIN_OFFSET_MS + 40 * L.STEP_MS + L.SETTLE_MS + 60_000
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(L, "d1_query") as q:
+            out = io.StringIO()
+            with mock.patch("sys.stdout", out):
+                self.assertEqual(L.main(["--store", tmp, "--check", "--now-ms", str(now)]), 0)
+            origin = L.latest_origin(now)
+            self.assertEqual(out.getvalue().split(), [f"origin={origin}", "pending=true"])
+            (Path(tmp) / "issues").mkdir()
+            (Path(tmp) / "issues" / f"{origin}.json").write_text("{}", encoding="utf-8")
+            out = io.StringIO()
+            with mock.patch("sys.stdout", out):
+                L.main(["--store", tmp, "--check", "--now-ms", str(now)])
+            self.assertEqual(out.getvalue().split(), [f"origin={origin}", "pending=false"])
+            q.assert_not_called()
+
+    def test_issuing_still_requires_code_sha(self):
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(SystemExit):
+            with mock.patch("sys.stderr", io.StringIO()):
+                L.main(["--store", tmp])
+
+    def test_workflow_is_hourly_and_gates_the_heavy_steps(self):
+        wf = (Path(__file__).resolve().parents[2] / ".github/workflows/qui49-live.yml").read_text(encoding="utf-8")
+        self.assertIn("- cron: '17 * * * *'", wf)
+        self.assertNotIn("cron: '17 */3", wf)
+        for step in ("Install the pinned model runtime", "Cache the model weights",
+                     "Issue the latest origin", "Commit to the data branch only"):
+            block = wf.split(f"- name: {step}")[1].split("- name:")[0]
+            self.assertIn("if: steps.pending.outputs.pending == 'true'", block, step)
+
+
 if __name__ == "__main__":
     unittest.main()

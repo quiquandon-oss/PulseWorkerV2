@@ -66,7 +66,7 @@ const V2_CATALOG = [
   ["defillama_usdt_supply","DeFiLlama","stablecoins","raw","metadata_only","provider cadence","provider timestamp","full connector tracked separately in QUI-56"],
   ["coinmarketcap","CoinMarketCap","market_context","raw","excluded","provider cadence","provider timestamp","licence restricts redistribution"],
   ["cryptoetf","CryptoETF.today","etf","raw","private_only","T+1","provider date"],
-  ["v2_sentiment_evidence","PulseWorker V2","sentiment_evidence","derived","derived_excluded","collector cadence","retrieval/publication times"],
+  ["v2_sentiment_evidence","PulseWorker V2","sentiment_evidence","derived","derived_excluded","collector cadence","retrieval/publication times","sentiment excluded by project policy"],
   ["v2_event_classifications","PulseWorker V2","event_classification","derived","derived_excluded","detector cadence","calculation time"],
   ["v2_glm_outputs","PulseWorker V2","model_output","derived","derived_excluded","model cadence","calculation time"],
   ["v2_forecasts_and_learning","PulseWorker V2","forecast_learning","derived","derived_excluded","model cadence","calculation time"]

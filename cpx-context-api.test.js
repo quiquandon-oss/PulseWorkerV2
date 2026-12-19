@@ -98,4 +98,17 @@ describe("CryptoPredict X context API", () => {
     const r = await handleCryptoPredictContextApi(req("/v1/context/health","Bearer "+token,"POST"),env,"pulseworker-v1");
     expect(r.status).toBe(405);
   });
+
+  it("keeps every V2 catalogue entry under an explicit policy and covers non-sentiment event sources", () => {
+    const allowed = ["raw_api_allowed","metadata_only","private_only","disabled","excluded","derived_excluded"];
+    const ids = __test.V2_CATALOG.map(x => x.source_id);
+    expect(__test.V2_CATALOG.every(x => allowed.includes(x.policy))).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toContain("binance_liquidation_sample");
+    expect(ids).toContain("mstr_8k");
+    expect(ids).toContain("gdelt_geo_shock");
+    expect(__test.V2_CATALOG.find(x => x.source_id === "coinmarketcap").policy).toBe("excluded");
+    expect(__test.V2_CATALOG.find(x => x.source_id === "cryptoetf").policy).toBe("private_only");
+    expect(__test.V2_CATALOG.find(x => x.source_id === "v2_sentiment_evidence").policy).toBe("derived_excluded");
+  });
 });

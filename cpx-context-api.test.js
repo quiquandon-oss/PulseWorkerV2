@@ -48,6 +48,12 @@ describe("CryptoPredict X context API", () => {
     const b = await handleCryptoPredictContextApi(req("/v1/context/coingecko/coins/bitcoin/market-chart?days=365"),env,"pulseworker-v1");
     expect(a.status).toBe(400); expect(b.status).toBe(400);
   });
+  it("reports worker-specific health capabilities", async () => {
+    const v1 = await (await handleCryptoPredictContextApi(req("/v1/context/health"),env,"pulseworker-v1")).json();
+    const v2 = await (await handleCryptoPredictContextApi(req("/v1/context/health"),env,"pulseworker-v2")).json();
+    expect(v1.datasets).toContain("coingecko_markets");
+    expect(v2.datasets).not.toContain("coingecko_markets");
+  });
   it("returns V2 catalogue without exposing derived payloads", async () => {
     const r = await handleCryptoPredictContextApi(req("/v1/context/sources"),env,"pulseworker-v2");
     const body = await r.json();

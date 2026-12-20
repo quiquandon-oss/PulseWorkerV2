@@ -209,7 +209,7 @@ export async function handleCryptoPredictContextApi(request, env, worker, now = 
     const idsRaw = url.searchParams.get("ids") || Array.from(COINS).join(",");
     const ids = idsRaw.split(",").map(x=>x.trim()).filter(Boolean);
     const vs = url.searchParams.get("vs_currency") || "usd";
-    if (vs !== "usd" || !ids.length || ids.length > 5 || ids.some(x=>!COINS.has(x))) return json({ok:false,error:"invalid_request"},400);
+    if (vs !== "usd" || !ids.length || ids.length > 5 || new Set(ids).size !== ids.length || ids.some(x=>!COINS.has(x))) return json({ok:false,error:"invalid_request"},400);
     const upstream = new URL("https://api.coingecko.com/api/v3/coins/markets");
     upstream.searchParams.set("vs_currency","usd");
     upstream.searchParams.set("ids",ids.join(","));

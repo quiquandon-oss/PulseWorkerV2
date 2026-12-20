@@ -1,0 +1,20 @@
+{
+ "completeness": "COMPLETE",
+ "expected_slots": 432,
+ "file_sha256": "57828227fab4d47d3b32db149c9b81341ba512db2a48b72d72e28af7f0a3f38a",
+ "fingerprint": "2b3ad4794b4bfd8a4a8485b01341141ef45abcb0da5682c0538ded73c808b152",
+ "first_collected_at": "2026-12-20T15:48:18.498000+00:00",
+ "last_run_id": "50646028573",
+ "last_written_at": "2026-12-20T15:48:18.498000+00:00",
+ "missing_ranges": {},
+ "missing_slots": 0,
+ "observations": 432,
+ "partition": "2026-12-19",
+ "raw_sha256": "c7634d2500faa15340b14b34a69fe71677510a47f7e7aa2f19814a5357bd863c",
+ "source": "hyperliquid_hip3",
+ "superseded": [],
+ "units": {
+  "close": "price",
+  "volume": "base units"
+ }
+}

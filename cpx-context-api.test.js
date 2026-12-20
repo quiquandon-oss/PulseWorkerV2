@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { handleCryptoPredictContextApi, __test } from "./cpx-context-api.js";
 
 const token = "test-token-with-at-least-thirty-two-characters";
-const env = { CPX_READ_TOKEN_V1: token, CPX_READ_TOKEN_V2: token, FRED_API_KEY: "test-only" };
+const env = { CPX_READ_TOKEN_V1: token, CPX_READ_TOKEN_V2: token, FRED_API_KEY: "test-only", CPX_RATE_LIMITER: { limit: async () => ({ success: true }) } };
 const req = (path, auth = "Bearer "+token, method = "GET") => new Request("https://worker.test"+path,{method,headers:auth?{Authorization:auth}:{}});
 
 describe("CryptoPredict X context API", () => {
@@ -138,5 +138,24 @@ describe("CryptoPredict X context API", () => {
     expect(r.status).toBe(200);
     expect(body.provenance.attribution_notice).toContain("not endorsed or certified");
     expect(body.provenance.terms_url).toContain("fred.stlouisfed.org");
+  });
+  it("fails closed without the platform rate-limit binding and honours its verdict", async () => {
+    const { CPX_RATE_LIMITER, ...noLimiter } = env;
+    const missing = await handleCryptoPredictContextApi(req("/v1/context/health"),noLimiter,"pulseworker-v1");
+    expect(missing.status).toBe(503);
+    const limited = await handleCryptoPredictContextApi(req("/v1/context/health"),{...env,CPX_RATE_LIMITER:{limit:async()=>({success:false})}},"pulseworker-v1");
+    expect(limited.status).toBe(429);
+    const broken = await handleCryptoPredictContextApi(req("/v1/context/health"),{...env,CPX_RATE_LIMITER:{limit:async()=>{throw new Error("x");}}},"pulseworker-v1");
+    expect(broken.status).toBe(503);
+    const unauth = await handleCryptoPredictContextApi(req("/v1/context/health","Bearer wrong"),noLimiter,"pulseworker-v1");
+    expect(unauth.status).toBe(401);
+  });
+  it("excludes Fear & Greed and sentiment from both catalogues", async () => {
+    for (const w of ["pulseworker-v1","pulseworker-v2"]) {
+      const body = await (await handleCryptoPredictContextApi(req("/v1/context/sources"),env,w)).json();
+      const fng = body.sources.find(x=>x.source_id==="fng");
+      if (fng) expect(fng.policy).toBe("excluded");
+      expect(body.sources.every(x=>x.policy!=="raw_api_allowed" || ["FRED","CoinGecko"].includes(x.provider))).toBe(true);
+    }
   });
 });

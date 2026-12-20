@@ -113,19 +113,45 @@ function rateAllowed(token, now) {
   return w.count <= RATE_LIMIT;
 }
 function requestId() { return crypto.randomUUID(); }
+async function readBoundedBody(response) {
+  const reader = response.body?.getReader();
+  if (!reader) {
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.byteLength > MAX_BODY_BYTES) throw new Error("too_large");
+    return new TextDecoder("utf-8", {fatal:true}).decode(bytes);
+  }
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const {done,value} = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel().catch(() => {});
+      throw new Error("too_large");
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk,offset); offset += chunk.byteLength; }
+  return new TextDecoder("utf-8", {fatal:true}).decode(bytes);
+}
 async function fetchJson(url, headers = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15_000);
   try {
-    const res = await fetch(url,{headers,signal:controller.signal});
+    const res = await fetch(url,{headers,signal:controller.signal,redirect:"error",cache:"no-store"});
     if (!res.ok) {
       const e = new Error(res.status === 429 ? "rate_limited" : "upstream");
       e.status = res.status; e.retryAfter = res.headers.get("retry-after"); throw e;
     }
     const len = Number(res.headers.get("content-length") || 0);
-    if (len > MAX_BODY_BYTES) throw new Error("too_large");
-    const text = await res.text();
-    if (text.length > MAX_BODY_BYTES) throw new Error("too_large");
+    if (len > MAX_BODY_BYTES) {
+      await res.body?.cancel();
+      throw new Error("too_large");
+    }
+    const text = await readBoundedBody(res);
     try { return JSON.parse(text); } catch { throw new Error("invalid_json"); }
   } finally { clearTimeout(timer); }
 }

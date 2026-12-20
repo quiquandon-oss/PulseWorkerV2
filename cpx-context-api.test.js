@@ -66,6 +66,7 @@ describe("CryptoPredict X context API", () => {
   it("returns V2 catalogue without exposing derived payloads", async () => {
     const r = await handleCryptoPredictContextApi(req("/v1/context/sources"),env,"pulseworker-v2");
     const body = await r.json();
+    expect(body.sources.some(x=>x.source_id==="fng" && x.policy==="excluded")).toBe(true);
     expect(body.sources.some(x=>x.source_id==="coinmarketcap" && x.policy==="excluded")).toBe(true);
     expect(body.sources.some(x=>x.source_id==="v2_glm_outputs" && x.policy==="derived_excluded")).toBe(true);
     expect(body.sources.some(x=>x.source_id==="bitcoinmagazine" && x.availability==="disabled")).toBe(true);
@@ -111,6 +112,8 @@ describe("CryptoPredict X context API", () => {
     const ids = __test.V2_CATALOG.map(x => x.source_id);
     expect(__test.V2_CATALOG.every(x => allowed.includes(x.policy))).toBe(true);
     expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toContain("fng");
+    expect(__test.V2_CATALOG.find(x => x.source_id === "fng").policy).toBe("excluded");
     expect(ids).toContain("binance_liquidation_sample");
     expect(ids).toContain("mstr_8k");
     expect(ids).toContain("gdelt_geo_shock");
@@ -124,7 +127,7 @@ describe("CryptoPredict X context API", () => {
     expect(__test.V2_CATALOG.find(x => x.source_id === "cryptoetf").policy).toBe("private_only");
     expect(__test.V2_CATALOG.find(x => x.source_id === "fred_dgs2").licence_class).toBe("personal_use_only_attribution_required");
     expect(__test.V2_CATALOG.find(x => x.source_id === "v2_sentiment_evidence").policy).toBe("derived_excluded");
-    const expectedSources = ["decrypt","bitcoinmagazine","cryptoslate","sec_press","cftc_press","fed_press","ecb_press","mstr_8k","deribit_dvol","deribit_options_oi","deribit_options","okx_liquidations","binance_liquidation_sample","fred_dgs2","fred_dgs10","fred_release_calendar","macro_fred","fred_release_dates","sec_edgar","defillama_usdt_supply","coinmarketcap","cryptoetf","gdelt_geo_shock","v1_funding","v1_hloi","v1_riskregime","v1_macro_proxies","v1_etfflows","v1_onchain"];
+    const expectedSources = ["fng","decrypt","bitcoinmagazine","cryptoslate","sec_press","cftc_press","fed_press","ecb_press","mstr_8k","deribit_dvol","deribit_options_oi","deribit_options","okx_liquidations","binance_liquidation_sample","fred_dgs2","fred_dgs10","fred_release_calendar","macro_fred","fred_release_dates","sec_edgar","defillama_usdt_supply","coinmarketcap","cryptoetf","gdelt_geo_shock","v1_funding","v1_hloi","v1_riskregime","v1_macro_proxies","v1_etfflows","v1_onchain"];
     expect(expectedSources.every(id => ids.includes(id))).toBe(true);
   });
 

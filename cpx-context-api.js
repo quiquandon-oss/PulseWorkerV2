@@ -13,7 +13,7 @@ const FRED_SERIES_BY_WORKER = {
 };
 
 const V1_CATALOG = [
-  ["fng","Alternative.me","market_sentiment","raw","metadata_only","daily","provider timestamp"],
+  ["fng","Alternative.me","market_sentiment","raw","excluded","daily","provider timestamp","sentiment excluded by project policy"],
   ["funding","Hyperliquid","derivatives","raw","metadata_only","hourly","provider observation time"],
   ["longshort","Hyperliquid","derivatives","raw","metadata_only","hourly","provider observation time"],
   ["global","CoinGecko","market","raw","raw_api_allowed","provider update","last_updated"],
@@ -47,6 +47,7 @@ const V1_CATALOG = [
 }));
 
 const V2_CATALOG = [
+  ["fng","Alternative.me","market_sentiment","raw","excluded","daily","provider timestamp","sentiment excluded by project policy"],
   ["decrypt","Decrypt","news","raw","metadata_only","feed cadence","published_at"],
   ["bitcoinmagazine","Bitcoin Magazine","news","raw","disabled","feed cadence","published_at","feed redirects to HTTP"],
   ["cryptoslate","CryptoSlate","news","raw","metadata_only","feed cadence","published_at"],

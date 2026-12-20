@@ -48,7 +48,14 @@ describe("CryptoPredict X context API", () => {
   it("does not allow arbitrary CoinGecko IDs or periods", async () => {
     const a = await handleCryptoPredictContextApi(req("/v1/context/coingecko/markets?ids=bitcoin,unknown"),env,"pulseworker-v1");
     const b = await handleCryptoPredictContextApi(req("/v1/context/coingecko/coins/bitcoin/market-chart?days=365"),env,"pulseworker-v1");
-    expect(a.status).toBe(400); expect(b.status).toBe(400);
+    const duplicate = await handleCryptoPredictContextApi(req("/v1/context/coingecko/markets?ids=bitcoin,bitcoin"),env,"pulseworker-v1");
+    expect(a.status).toBe(400); expect(b.status).toBe(400); expect(duplicate.status).toBe(400);
+  });
+  it("enforces the upstream response cap in UTF-8 bytes, not JavaScript characters", async () => {
+    vi.stubGlobal("fetch",vi.fn(async () => new Response("🙂".repeat(600_000),{status:200})));
+    const r = await handleCryptoPredictContextApi(req("/v1/context/coingecko/markets?ids=bitcoin"),env,"pulseworker-v1");
+    expect(r.status).toBe(502);
+    expect((await r.json()).error).toBe("response_too_large");
   });
   it("reports worker-specific health capabilities", async () => {
     const v1 = await (await handleCryptoPredictContextApi(req("/v1/context/health"),env,"pulseworker-v1")).json();

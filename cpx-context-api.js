@@ -142,7 +142,10 @@ async function fetchJson(url, headers = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15_000);
   try {
-    const res = await fetch(url,{headers,signal:controller.signal,redirect:"error",cache:"no-store"});
+    // Cloudflare Workers runtime limits (compatibility_date 2024-11-01): the `cache` init field is not
+    // implemented and redirect:"error" is unsupported; both throw. Use "manual" and reject any 3xx here.
+    const res = await fetch(url,{headers,signal:controller.signal,redirect:"manual"});
+    if (res.status >= 300 && res.status < 400) { await res.body?.cancel(); throw new Error("redirect"); }
     if (!res.ok) {
       const e = new Error(res.status === 429 ? "rate_limited" : "upstream");
       e.status = res.status; e.retryAfter = res.headers.get("retry-after"); throw e;

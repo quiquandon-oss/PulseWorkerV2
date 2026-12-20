@@ -14,6 +14,24 @@ describe("CryptoPredict X context API", () => {
     expect(__test.validDate("2026-13-40")).toBe(false);
     expect(__test.daysBetween("2026-01-01","2026-01-02")).toBe(1);
   });
+  it("calls upstream only with fetch options the Workers runtime supports", async () => {
+    // Mirrors workerd at compatibility_date 2024-11-01: the `cache` field and redirect:"error" throw.
+    const f = vi.fn(async (_u, init) => {
+      if ("cache" in init) throw new Error("The 'cache' field on 'RequestInitializerDict' is not implemented.");
+      if (init.redirect === "error") throw new TypeError("Invalid redirect value");
+      return new Response(JSON.stringify({observations:[{date:"2026-12-18",value:"4.2"}]}),{status:200});
+    });
+    vi.stubGlobal("fetch",f);
+    const r = await handleCryptoPredictContextApi(req("/v1/context/fred/series/DGS10/observations?observation_start=2026-12-01&observation_end=2026-12-19"),env,"pulseworker-v2");
+    expect(r.status).toBe(200);
+    expect(f.mock.calls[0][1].redirect).toBe("manual");
+  });
+  it("rejects an upstream redirect as provider_error", async () => {
+    vi.stubGlobal("fetch",vi.fn(async () => new Response(null,{status:302,headers:{Location:"http://example.invalid/"}})));
+    const r = await handleCryptoPredictContextApi(req("/v1/context/fred/series/DGS10/observations?observation_start=2026-12-01&observation_end=2026-12-19"),env,"pulseworker-v2");
+    expect(r.status).toBe(502);
+    expect((await r.json()).error).toBe("provider_error");
+  });
   it("requires a dedicated bearer token", async () => {
     const r = await handleCryptoPredictContextApi(req("/v1/context/health","Bearer wrong"),env,"pulseworker-v1");
     expect(r.status).toBe(401);

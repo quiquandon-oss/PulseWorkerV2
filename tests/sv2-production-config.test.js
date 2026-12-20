@@ -123,7 +123,9 @@ describe('production wrangler.toml: GLM is OFF; the collector is ON behind its s
       // CMC integration abuse protection; production-only namespaces 7311/7312. [[unsafe.bindings]] form because wrangler 3.90.0
       // (deploy.yml, wrangler-action@v3) drops a top-level [[ratelimits]] table. No other unsafe binding is allowed.
       unsafe: { bindings: [{ name: 'CMC_RATE_LIMITER', type: 'ratelimit', namespace_id: '7311', simple: { limit: 30, period: 60 } },
-        { name: 'CMC_GLOBAL_RATE_LIMITER', type: 'ratelimit', namespace_id: '7312', simple: { limit: 300, period: 60 } }] },
+        { name: 'CMC_GLOBAL_RATE_LIMITER', type: 'ratelimit', namespace_id: '7312', simple: { limit: 300, period: 60 } },
+        // QUI-66: CryptoPredict X context API platform limit (fails closed without it); production-only namespace 7421.
+        { name: 'CPX_RATE_LIMITER', type: 'ratelimit', namespace_id: '7421', simple: { limit: 60, period: 60 } }] },
     });
   });
   it('the parser itself rejects constructs it does not understand (so nothing can hide behind unsupported syntax)', () => {
@@ -148,7 +150,7 @@ describe('production wrangler.toml: GLM is OFF; the collector is ON behind its s
       .toEqual({ binding: 'DB', database_name: 'sentiment-history', database_id: 'f91ca980-b886-423a-bd6f-f3baea46d181' });
     // the same set of tables as before plus the two CMC rate-limit bindings: no other binding, trigger table, service, route or build step
     expect([...code.matchAll(/^\[{1,2}([\w.]+)\]{1,2}/gm)].map((m) => m[1]).sort())
-      .toEqual(['ai', 'd1_databases', 'observability.logs', 'observability.traces', 'triggers', 'unsafe.bindings', 'unsafe.bindings', 'vars']);
+      .toEqual(['ai', 'd1_databases', 'observability.logs', 'observability.traces', 'triggers', 'unsafe.bindings', 'unsafe.bindings', 'unsafe.bindings', 'vars']);   // + CPX_RATE_LIMITER (QUI-66)
     expect(code).not.toMatch(/^(routes?|services|kv_namespaces|r2_buckets|queues|durable_objects|build|env)\b/m);
   });
 });
@@ -192,7 +194,7 @@ describe('production deploy stays behind the approval gate (deploy.yml)', () => 
   it('the production deploy command changes no configuration: it sets only GIT_COMMIT_SHA and never a GLM, collector or secret override', () => {
     expect(deployCode).toContain('command: deploy --var GIT_COMMIT_SHA:${{ github.sha }}');
     expect(deployCode).not.toMatch(/SV2_|SENTIMENT_V2|--var (?!GIT_COMMIT_SHA)/);
-    expect([...new Set([...deployCode.matchAll(/secrets\.([A-Z0-9_]+)/g)].map((m) => m[1]))].sort()).toEqual(['CLOUDFLARE_API_TOKEN', 'GEMINI_API_KEY']);   // V1's existing secrets only
+    expect([...new Set([...deployCode.matchAll(/secrets\.([A-Z0-9_]+)/g)].map((m) => m[1]))].sort()).toEqual(['CLOUDFLARE_API_TOKEN', 'CPX_READ_TOKEN_V2', 'GEMINI_API_KEY']);   // V1's existing secrets + the QUI-66 read token (uploaded as a Worker secret, never a --var)
   });
   it('the new evidence modules trigger the same gated deploy, not a separate or ungated one', () => {
     expect(deployCode).toContain("- 'sentiment-v2/**'");

@@ -1,19 +1,19 @@
 # Export status (auto-generated, do not hand-edit)
 
-Last export: 2026-12-20T14:16:15.818Z
+Last export: 2026-12-21T17:46:49.672Z
 
 | File | Rows | Earliest | Latest |
 |---|---|---|---|
-| btc_predictions.csv | 2291 | 2026-08-01T11:08:28.231Z | 2026-12-20T12:00:56.662Z |
-| link_predictions.csv | 2076 | 2026-08-02T03:38:20.856Z | 2026-12-20T12:00:58.971Z |
-| eth_predictions.csv | 1370 | 2026-08-17T00:33:59.337Z | 2026-12-20T12:01:00.632Z |
-| challenger_predictions.csv | 5038 | 2026-08-07T00:20:03.983Z | 2026-12-20T12:01:00.632Z |
-| selection_decisions.csv | 4909 | 2026-08-17T06:00:21.646Z | 2026-12-20T12:01:00.837Z |
+| btc_predictions.csv | 2309 | 2026-08-01T11:08:28.231Z | 2026-12-21T15:01:06.904Z |
+| link_predictions.csv | 2094 | 2026-08-02T03:38:20.856Z | 2026-12-21T15:01:14.652Z |
+| eth_predictions.csv | 1388 | 2026-08-17T00:33:59.337Z | 2026-12-21T15:01:21.685Z |
+| challenger_predictions.csv | 5092 | 2026-08-07T00:20:03.983Z | 2026-12-21T15:01:21.685Z |
+| selection_decisions.csv | 4963 | 2026-08-17T06:00:21.646Z | 2026-12-21T15:01:22.651Z |
 | selection_decisions_momentum.csv | 86 | 2026-09-26T07:01:09.002Z | 2026-11-16T07:01:02.117Z |
 | selection_decisions_anomaly.csv | 114 | 2026-09-01T07:00:06.665Z | 2026-11-16T07:01:02.117Z |
-| selection_provenance.csv | 1741 | 2026-11-12T18:01:05.341Z | 2026-12-20T12:01:00.884Z |
-| btc_data.csv | 3634 | 2026-05-05T00:00:00.000Z | 2026-12-20T12:00:56.565Z |
-| eth_data.csv | 1976 | 2026-05-19T00:00:00.000Z | 2026-12-20T12:01:00.572Z |
-| link_data.csv | 3292 | 2026-05-04T00:00:00.000Z | 2026-12-20T12:00:58.898Z |
+| selection_provenance.csv | 1795 | 2026-11-12T18:01:05.341Z | 2026-12-21T15:01:22.869Z |
+| btc_data.csv | 3652 | 2026-05-05T00:00:00.000Z | 2026-12-21T15:01:06.515Z |
+| eth_data.csv | 1994 | 2026-05-19T00:00:00.000Z | 2026-12-21T15:01:21.342Z |
+| link_data.csv | 3310 | 2026-05-04T00:00:00.000Z | 2026-12-21T15:01:14.220Z |
 
 See README.md in this directory for column documentation and context.

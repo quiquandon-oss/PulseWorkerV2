@@ -1,0 +1,58 @@
+[
+{
+"table": "btc_data",
+"rows": 336,
+"wall_s": 0.3,
+"rows_read": 672,
+"rows_written": 0
+},
+{
+"table": "server_source_observations",
+"rows": 5000,
+"wall_s": 0.41,
+"rows_read": 23184,
+"rows_written": 0
+},
+{
+"table": "server_source_observations",
+"rows": 5000,
+"wall_s": 0.36,
+"rows_read": 18184,
+"rows_written": 0
+},
+{
+"table": "server_source_observations",
+"rows": 1592,
+"wall_s": 0.31,
+"rows_read": 13184,
+"rows_written": 0
+},
+{
+"table": "server_composite_readings",
+"rows": 504,
+"wall_s": 0.51,
+"rows_read": 504,
+"rows_written": 0
+},
+{
+"table": "sentiment_v2_results",
+"rows": 369,
+"wall_s": 0.26,
+"rows_read": 966,
+"rows_written": 0
+},
+{
+"table": "sv2_evidence",
+"rows": 424,
+"wall_s": 0.19,
+"rows_read": 848,
+"rows_written": 0
+},
+{
+"table": "glm_signals",
+"rows": 472,
+"wall_s": 0.19,
+"rows_read": 1016,
+"rows_written": 0
+}
+]

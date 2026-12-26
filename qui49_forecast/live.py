@@ -247,6 +247,12 @@ def build_payload(rows: list[dict], origin: int, result: dict, *, code_sha: str,
     }
 
 
+def pending_origin(store: str, *, now_ms: int) -> tuple[int, bool]:
+    """The latest settled origin and whether it still needs an issue (cheap: no D1, no models)."""
+    origin = latest_origin(now_ms)
+    return origin, not (Path(store) / "issues" / f"{origin}.json").exists()
+
+
 def run(store: str, *, now_ms: int, code_sha: str, query: Callable = d1_query, models=A.MODELS,
         load_backend=A.load_backend, force: bool = False) -> dict[str, Any] | None:
     origin = latest_origin(now_ms)
@@ -294,12 +300,21 @@ def run(store: str, *, now_ms: int, code_sha: str, query: Callable = d1_query, m
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--store", required=True, help="directory for latest.json, issues/ and runs/")
-    ap.add_argument("--code-sha", required=True)
+    ap.add_argument("--code-sha", default=None, help="required unless --check")
+    ap.add_argument("--check", action="store_true",
+                    help="only print origin=<ts> and pending=true|false (no D1 read, no model run)")
     ap.add_argument("--now-ms", type=int, default=None, help="override the clock (tests and replays)")
     ap.add_argument("--models", default=",".join(A.MODELS))
     ap.add_argument("--force", action="store_true", help="re-issue an origin that already has a file")
     a = ap.parse_args(argv)
     now = a.now_ms if a.now_ms is not None else int(time.time() * 1000)
+    if a.check:
+        origin, pending = pending_origin(a.store, now_ms=now)
+        print(f"origin={origin}")
+        print(f"pending={'true' if pending else 'false'}")
+        return 0
+    if not a.code_sha:
+        ap.error("--code-sha is required unless --check")
     try:
         run(a.store, now_ms=now, code_sha=a.code_sha, models=tuple(a.models.split(",")), force=a.force)
     except LiveError as e:

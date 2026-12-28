@@ -1,0 +1,20 @@
+{
+ "completeness": "COMPLETE",
+ "expected_slots": 48,
+ "file_sha256": "cd094431acf6764e92f5ad4f09524313509c8533f34ebe7e90b6f9c8a8bf27e0",
+ "fingerprint": "91e64258e36529bc73aaae5edb62aef91e79b38eda56f2c4677e6958ac055fa2",
+ "first_collected_at": "2026-12-28T21:05:34.899000+00:00",
+ "last_run_id": "52385410248",
+ "last_written_at": "2026-12-28T21:05:34.899000+00:00",
+ "missing_ranges": {},
+ "missing_slots": 0,
+ "observations": 48,
+ "partition": "2026-12-27",
+ "raw_sha256": "be5049007c1373c00c3114c3014ef233ffa538f3ee6d504b4b296ff87a873f43",
+ "source": "hyperliquid_btc_funding",
+ "superseded": [],
+ "units": {
+  "funding_rate": "rate/1h",
+  "premium": "fraction"
+ }
+}

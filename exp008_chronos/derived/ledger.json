@@ -4016,10 +4016,15 @@
    "timesfm_ts": 1798426917368
   },
   {
+   "absolute_error": 1.0852096193941376,
+   "actual_direction": "DOWN",
+   "actual_price": 48391.0,
+   "actual_return_pct": -1.0854012509709334,
    "code_sha": "ab9c46231f0cbb1c3b5f6a91ef2c341cfe548c60",
    "coin": "BTC",
    "context_length": 128,
    "context_sha256": "fdd262e8f70a854aeb38c3b4d133db9f19e132ac40f4e85fa93dff45e88a5d4f",
+   "correct": 1,
    "direction": "DOWN",
    "forecast_file": "forecasts/BTC/12h/2026-12-29T030105Z.json",
    "forecast_horizon_steps": 4,
@@ -4036,6 +4041,7 @@
    "model_revision": "29ec3766d36d6f73f0696f85560a422f50e8498c",
    "model_revision_resolved": "29ec3766d36d6f73f0696f85560a422f50e8498c",
    "model_version": "chronos-2",
+   "persistence_correct": 1,
    "persistence_direction": "DOWN",
    "population": "prospective",
    "predicted_return_pct": -0.00019163157679571565,
@@ -4162,7 +4168,11 @@
     0.95,
     0.99
    ],
-   "status": "pending",
+   "resolution_file": "resolutions/BTC/12h/2026-12-29T030105Z.json",
+   "resolution_price_ts": 1798556469741,
+   "resolved_ts": 1798559698134,
+   "signed_error": 1.0852096193941376,
+   "status": "resolved",
    "step_ms": 10799738,
    "target_ts": 1798556465828,
    "timesfm_ts": 1798513316517
@@ -9530,19 +9540,9 @@
   }
  ],
  "format": "exp008-chronos-ledger-v1",
- "generated_ts": 1798556249209,
+ "generated_ts": 1798559701011,
  "prospective_start_ts": 1793491200000,
  "recent_runs": [
-  {
-   "code_sha": "2ec22b025abee2666c826cf2d73302520ab57ff7",
-   "errors": 0,
-   "file": "runs/2026-12-27T010237Z.json",
-   "forecasts_made": 0,
-   "pending": 1,
-   "resolved": 1,
-   "run_id": "52035197045",
-   "run_ts": 1798333357681
-  },
   {
    "code_sha": "2ec22b025abee2666c826cf2d73302520ab57ff7",
    "errors": 0,
@@ -9732,6 +9732,16 @@
    "resolved": 0,
    "run_id": "52546518999",
    "run_ts": 1798556246964
+  },
+  {
+   "code_sha": "ab9c46231f0cbb1c3b5f6a91ef2c341cfe548c60",
+   "errors": 0,
+   "file": "runs/2026-12-29T155458Z.json",
+   "forecasts_made": 0,
+   "pending": 1,
+   "resolved": 1,
+   "run_id": "52557339053",
+   "run_ts": 1798559698134
   }
  ],
  "seal_end_ts": 1791579600000,

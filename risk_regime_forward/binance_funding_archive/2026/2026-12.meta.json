@@ -1,0 +1,19 @@
+{
+ "completeness": "COMPLETE",
+ "expected_slots": 93,
+ "file_sha256": "4fce0fa009a4e722a9396b6e2192cead6c11fb158417d9c0f650cdb3dad5d402",
+ "fingerprint": "3bac69128421b3f25acc08ba9d9382bc328df2f150af34d1d5d82b39462f7bd0",
+ "first_collected_at": "2027-01-01T18:28:17.964000+00:00",
+ "last_run_id": "53180611776",
+ "last_written_at": "2027-01-01T18:28:17.964000+00:00",
+ "missing_ranges": {},
+ "missing_slots": 0,
+ "observations": 93,
+ "partition": "2026-12",
+ "raw_sha256": "5f1234c3c668b5514cbfcd3756bfb1a35c33747c280bbcedf948c12c81279961",
+ "source": "binance_funding_archive",
+ "superseded": [],
+ "units": {
+  "funding_rate": "rate per funding interval (8h)"
+ }
+}
